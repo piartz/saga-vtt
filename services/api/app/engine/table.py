@@ -23,6 +23,7 @@ from dataclasses import dataclass, replace
 from typing import Generic, Literal
 
 from app.engine.contract import Command, Decision, DomainEvent, Plan, Rejection, Rules, StateT
+from app.engine.rng import Rng
 from app.engine.runtime import GameEngine
 from app.engine.store import EventStore
 
@@ -73,12 +74,10 @@ class SeatedRules(Generic[StateT]):
         if state.status == "paused":
             return Rejection("game_paused", "The game is paused until every seat reconnects.")
 
-        decision = self.rules.decide(state.rules, command)
-        if isinstance(decision, Plan):
-            reserved = sorted({e.type for e in decision.events} & TABLE_EVENT_TYPES)
-            if reserved:
-                raise ValueError(f"Rules runtime planned reserved table events: {reserved}")
-        return decision
+        return _checked(self.rules.decide(state.rules, command))
+
+    def resume(self, state: TableState[StateT]) -> Decision:
+        return _checked(self.rules.resume(state.rules))
 
     def reduce(self, state: TableState[StateT], event: DomainEvent) -> TableState[StateT]:
         if event.type == SEAT_CLAIMED:
@@ -110,14 +109,22 @@ class SeatedRules(Generic[StateT]):
         return Plan()
 
 
+def _checked(decision: Decision) -> Decision:
+    if isinstance(decision, Plan):
+        reserved = sorted({e.type for e in decision.events} & TABLE_EVENT_TYPES)
+        if reserved:
+            raise ValueError(f"Rules runtime planned reserved table events: {reserved}")
+    return decision
+
+
 def seated_engine(
     game_id: str,
     rules: Rules[StateT],
     initial_state: StateT,
     store: EventStore,
     seat_ids: tuple[str, ...] = SEAT_IDS,
+    rng: Rng | None = None,
 ) -> GameEngine[TableState[StateT]]:
     """An engine whose state is a table of seats around ``rules``."""
-    return GameEngine(
-        game_id, SeatedRules(rules), TableState(rules=initial_state, seat_ids=seat_ids), store
-    )
+    table = TableState(rules=initial_state, seat_ids=seat_ids)
+    return GameEngine(game_id, SeatedRules(rules), table, store, rng)

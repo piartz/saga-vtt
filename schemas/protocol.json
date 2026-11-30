@@ -577,8 +577,10 @@
     "TABLE_SNAPSHOT": {
       "payload": {
         "type": "object",
-        "required": ["status", "seats", "self_seat_id"],
+        "required": ["state_version", "position", "status", "seats", "self_seat_id"],
         "properties": {
+          "state_version": {"type": "integer", "minimum": 0},
+          "position": {"type": "integer", "minimum": 0},
           "status": {"$ref": "#/definitions/TableStatus"},
           "seats": {
             "type": "array",
@@ -659,6 +661,23 @@
       "payload": {
         "type": "object",
         "properties": {},
+        "additionalProperties": false
+      }
+    },
+
+    "COMMAND_RECEIPT": {
+      "payload": {
+        "type": "object",
+        "required": ["client_msg_id", "state_version", "positions", "duplicate"],
+        "properties": {
+          "client_msg_id": {"type": "string"},
+          "state_version": {"type": "integer", "minimum": 1},
+          "positions": {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 1}
+          },
+          "duplicate": {"type": "boolean"}
+        },
         "additionalProperties": false
       }
     }

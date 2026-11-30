@@ -1,6 +1,6 @@
 # Agent Context
 
-Last updated: 2026-11-30 (P01.2 complete: stable seats, private resume credentials, spectators, and pause/resume for enforced rooms; additive protocol messages for enforced rooms only, no sandbox behavior change)
+Last updated: 2026-11-30 (P01.3 part 1: per-room lock, injected RNG with recorded draws, dedupe receipts, expected versions, and domain cursors for enforced rooms; no sandbox behavior change)
 
 Purpose: persistent, fast-loading context for agentic coding tools so each new session can avoid rescanning the whole repo.
 
@@ -66,7 +66,7 @@ Primary references:
   - P00.2 added `interpretations.json` (I01: p.26 melee pre-pool cap over the p.29 example; I02: unitless shooting rolls source-granted dice without a figure cap), `content_gates.json` (G01-G06 mirroring the missing-content table; the `GENERIC-BOARD` source is missing and open G01 blocks P12.1-P12.3), and `regression_cases.json` (RC01-RC16 indexing the validation table's rows for owner rulings/interpretations, each with requirements and owning slices)
   - additional checks: an open gate's blocked slices cannot be `complete`; a satisfied gate needs available sources; every resolved owner ruling and recorded interpretation has a regression case; a case's slices belong to its requirements' packages; `verified` cases need test paths
   - P00.3 linked D-decisions to ADRs via the `adr` field (restricted to `docs/adrs/NNNN-*.md`)
-  - P00 (P00.1-P00.3), P01.1, and P01.2 are marked complete in `work_packages.json`; R27, R28, R29, R30, and R32 are `in_progress` with engine/seat/boundary implementation and test paths; every other requirement and every regression case remains `planned`
+  - P00 (P00.1-P00.3), P01.1, and P01.2 are marked complete in `work_packages.json` and P01.3 `in_progress`; R27, R28, R29, R30, and R32 are `in_progress` with engine/seat/boundary implementation and test paths; every other requirement and every regression case remains `planned`
 - ADRs in `docs/adrs/` (all Accepted 2026-11-24, recording plan defaults):
   - 0001 fixed seats, private resume credentials (hashed, sent in the first websocket message), presence/spectators separate, pause on disconnect (D01, D06)
   - 0002 decide/reduce split, one writer per room, dedupe inside the transaction, domain cursor separate from transport `seq`, injectable RNG, in-memory store then Postgres (D08, D09)
@@ -104,7 +104,12 @@ Primary references:
 
 ### Backend (`services/api/app/main.py`, `rooms.py`, `commands/`, `engine/`, `connections.py`)
 - Module layout (P01.1):
-  - `app/main.py`: FastAPI app, HTTP endpoints, and the websocket transport only. `game_ws` registers the connection, then delivers the emits returned by `connection_opened`, `dispatch_message` (per message), and `connection_closed`; `deliver` builds each event with `make_event` at send time so `seq` follows send order. Re-exports `ROOMS` and `validate_unit_state` for existing callers
+  - `app/main.py`: FastAPI app, HTTP endpoints, and the websocket transport only.
+    - `game_ws` joins the room under `room.lock` (registering the connection and sending `connection_opened`'s emits), runs each message through `handle_text`, and leaves through `leave_room`. All three hold the room lock while they decide and send, so a room has one writer and every connection receives events in commit order (ADR 0002).
+    - Joining re-checks after taking the lock that the room is still registered.
+    - `leave_room` removes a sandbox room only if it is still the registered one.
+    - `deliver` builds each event with `make_event` at send time so `seq` follows send order, and adds `position`/`state_version` for emits that carry a domain cursor.
+    - Re-exports `ROOMS` and `validate_unit_state` for existing callers.
   - `app/rooms.py`: `GameRoom`, the in-memory `ROOMS` registry, `make_event`, room creation/lookup, default tokens/units, unit validation, and state snapshots. `GameRoom.mode` is `sandbox` (default) or `enforced` and, with `GameRoom.engine` and `GameRoom.seat_credentials`, cannot be reassigned after creation; an enforced room requires a seated engine (`seated_engine`) for the same game id and a sandbox room refuses one. `create_room(..., mode=, engine=)` is server-side only: `POST /games` and websocket auto-creation always make sandbox rooms
   - `app/commands/emit.py`: `Emit(event_type, payload, audience, actor_player_id)` with audience `sender`/`room`/`others`, plus the private `error()` helper
   - `app/commands/dispatch.py`: JSON/envelope parsing and mode-aware routing. `TRANSPORT_HANDLERS` (`PING`) work in every room; sandbox rooms then use `SANDBOX_COMMAND_HANDLERS`, one handler per command returning emits; enforced rooms go to `dispatch_enforced`. Handlers never touch sockets
@@ -112,14 +117,26 @@ Primary references:
     - `CLAIM_SEAT` goes through the engine, then the room issues a resume credential, binds the connection, and sends a private `SEAT_CREDENTIAL`.
     - `RESUME_SEAT` checks a credential and binds the connection to that seat.
     - A connection that already holds a seat cannot claim or resume another one.
-    - Spectators cannot issue gameplay commands. A seated connection's command goes to `room.engine.execute` with the seat ID as actor; committed events are broadcast to the room in stream order, and a rejection is a private `ERROR` with its message (the rejection `code` is not sent yet).
+    - Spectators cannot issue gameplay commands.
+    - A seated connection's command must carry a non-empty `client_msg_id` and an integer `expected_state_version`, and goes to `room.engine.execute` with the seat ID as actor.
+    - Committed events are broadcast to the room in stream order with their cursor, then a private `COMMAND_RECEIPT` goes to the sender. A duplicate gets only the original receipt (`duplicate: true`).
+    - A rejection is a private `ERROR` with its message and `client_msg_id` (the rejection `code` is not sent yet).
     - `sync_presence` reports the connected seats to the table after every claim, resume, and seat disconnect; `table_snapshot` builds the `TABLE_SNAPSHOT` payload.
   - `app/commands/lifecycle.py`: HELLO and presence notices in every room. Sandbox rooms run the join policy (lobby initiative reset) and leave policy (undo cancellation, initiative reset, active-turn pass). Enforced rooms instead send a private `TABLE_SNAPSHOT` on join; when a seat loses its last connection they send `SEAT_PRESENCE` and commit the pause even if nobody is left. `connection_closed` takes the seat the connection held, read in `game_ws` before removal
   - `app/connections.py`: `RoomConnectionManager` also keeps enforced-room seat bindings (`bind_seat`, `seat_of`, `connected_seat_ids`); removing a connection drops its binding
   - `app/engine/` (generic, no SAGA or room knowledge, ADR 0002):
     - `contract.py`: `Command`, `DomainEvent`, `Plan` (ordered events), `Rejection(code, message)`, the `Rules` protocol (`decide`, `reduce`), and canonical JSON encoding of events
-    - `store.py`: `EventStore` protocol and `InMemoryEventStore`. Per-game append-only streams; `append(game_id, expected_state_version, events)` commits all events or none and raises `VersionConflict` on a stale version; `state_version` counts commits, `position` counts events; stored history is detached from caller objects
-    - `runtime.py`: `GameEngine.execute(command)` decides, reduces the canonical events into a working state, commits, then swaps state; rejections, empty plans, reducer failures, and conflicts change nothing. Constructing an engine over an existing stream rehydrates it with `replay`, which never calls `decide`
+    - `store.py`: `EventStore` protocol and `InMemoryEventStore`. Per-game append-only streams; `append(game_id, expected_state_version, events, receipt_key)` commits all events or none, together with the command's `Receipt` (state version and positions), and raises `VersionConflict` on a stale version or `DuplicateReceipt` on a reused key; `receipt(game_id, actor, client_msg_id)` looks one up; `state_version` counts commits, `position` counts events; stored history is detached from caller objects
+    - `runtime.py`: `GameEngine.execute(command)` is one transaction, run in this order:
+      1. Look up the dedupe receipt (actor + `client_msg_id`): a same-payload retry returns `Duplicate(receipt)` before any version check, and a different payload is rejected (`client_msg_id_reused`).
+      2. Check `expected_state_version` (`stale_version`).
+      3. Decide, then reduce the canonical events into a working state.
+      4. Draw any `DrawRequest`s from the injected `Rng`, recording and reducing each as a `RANDOM_DRAWN` fact, then call `rules.resume`, for at most 64 rounds. Rules cannot plan `RANDOM_DRAWN`, and rejecting after drawing is a bug that commits nothing.
+      5. Commit the events with the receipt, then swap state.
+
+      Rejections, empty plans, reducer failures, and conflicts change nothing. Constructing an engine over an existing stream rehydrates it with `replay`, which never calls `decide` or draws.
+    - `rng.py`: `Rng` protocol (`randbelow`), `SystemRng` (`secrets`), `ScriptedRng` (tests; counts draws)
+    - the `Rules` protocol is now `decide`, `reduce`, and `resume`; `Command` has `expected_state_version`; `command_digest` identifies a command for dedupe
     - `table.py` (ADR 0001): `SeatedRules` wraps any rules runtime with `TableState` (fixed `seat_ids` `seat-1`/`seat-2`, `claimed_seat_ids`, `status` `seating`/`active`/`paused`, and the wrapped `rules` state).
       - `CLAIM_SEAT` emits `SEAT_CLAIMED`; claiming every seat makes the table active.
       - Gameplay commands need a claimed-seat actor and an active table.
@@ -262,6 +279,10 @@ Primary references:
   - serves as CI smoke test for end-to-end system validation
 - `services/api/tests/test_engine.py`
   - commits, state version versus event position, rejections and empty plans changing nothing, reducer failure committing nothing, replay/rehydration without `decide`, live and replay reducers seeing identical canonical events, stale-writer conflicts, all-or-nothing appends, unstorable events, detached history, per-game streams and cursor reads
+- `services/api/tests/test_transactions.py`
+  - draws recorded as facts and resumed, replay without drawing, rules unable to fake draws or reject after drawing or draw forever, draw validation, RNG sources
+  - retries returning the original receipt before the version check without redrawing, reused IDs, stale versions refused before deciding, receipts only for commits and per actor, receipts written only with their commit
+  - enforced rooms: duplicate gameplay command gets the same receipt and rolls once, two seats cannot act on the same version, the room lock keeps every connection in commit order under concurrent senders, and private traffic never creates domain cursor gaps (while transport `seq` does)
 - `services/api/tests/test_seats.py`
   - table rules: seat claims in fixed order, bad claims, gameplay needing a seat and an active table, pause/resume only on real presence changes, players unable to send server commands, replay across pause/resume, rules runtimes unable to plan table events
   - credentials (random, digest-only storage) and connection seat bindings
@@ -298,10 +319,15 @@ Primary references:
 ## Next Recommended Tasks
 - Follow `rules-roadmap/README.md` and the P00-P15 plan; the old Phase 0-10 numbering is superseded.
 - The generic activation/board specification (G01, source `GENERIC-BOARD`) is the open owner-content input; it blocks only P12.1-P12.3. Named faction sources are later work. No further owner rule decision blocks P00/P01.
-- P00, P01.1, and P01.2 are complete. Next, P01.3 (ADR 0002): per-room serialized transactions, typed schema validation of incoming envelopes (also fixes the `[1]` crash and the `ERROR.received` schema mismatch), dedupe receipts looked up inside the transaction, client `expected_state_version`, a domain event cursor and full snapshot/resync for enforced rooms, and an injected RNG. Fix the Python generator's all-or-nothing `total=False` for mixed required/optional fields. Sandbox behavior and the golden transcript must stay unchanged unless a change is deliberate and documented.
+- P00, P01.1, and P01.2 are complete; P01.3 part 1 (lock, RNG, receipts, versions, cursors) is done. Next, P01.3 part 2:
+  - typed schema validation of incoming envelopes in every room, which also fixes the `[1]` crash and the `ERROR.received` schema mismatch;
+  - the Python generator's all-or-nothing `total=False` for mixed required/optional fields;
+  - a full snapshot/resync command for enforced rooms, with a rules-state projection hook.
+
+  Envelope validation changes what sandbox clients see on malformed input, so update the golden transcript deliberately and get the owner's OK before merging.
 - Every slice from now on updates requirement status/evidence, regression case status/test paths, and slice status in `services/api/app/rules/provenance/data/`. When a new source ambiguity appears, add an open Q-question or an I-interpretation there rather than hiding it in code.
 - Apply corrected Q05 throughout P10/P11: definition-level close-ranks prohibitions include Improvised Projectiles; test every listed restriction, combinations, additional restricting definitions, and an eligible ordinary foot defender.
-- Continue P01 with the per-room lock, dedupe receipts, client expected versions, snapshot/resync, and injected RNG (P01.3, ADR 0002), and typed error codes plus the protocol-version handshake (P01.4, ADR 0003) before adding rules-dependent commands. The enforced routing boundary, sandbox-only command refusal, seats, and pause/resume already exist.
+- Continue P01 with the rest of P01.3 (above) and typed error codes plus the protocol-version handshake (P01.4, ADR 0003) before adding rules-dependent commands. The enforced routing boundary, sandbox-only command refusal, seats, pause/resume, room lock, receipts, versions, cursors, and recorded draws already exist.
 - Use P02-P03 for source-backed base profiles, inherited rules and derived equipment characteristics, actual ownership, recruitment versus surviving-unit validation, individual figures, and exact geometry. Follow corrected Q06 and the generic-warband tables; passive metadata does not count as completed rules enforcement.
 - **Complete remaining Phase 1 adoption and begin Phase 2 cleanup** (remove remaining duplicate inline protocol types/parsers in `apps/web/src/ui/App.tsx` and `services/api/app/main.py`).
 - Add WS reconnect/backoff client wrapper with resync behavior.
@@ -324,7 +350,9 @@ Primary references:
 - Presence identities are ephemeral per websocket and not stable across reconnect.
 - In-memory room state means process restart loses all games.
 - The websocket handler is now transport-only; command dispatch and join/leave policy live in `app/commands/`. The sandbox leave policy still auto-passes the active player's turn (by design; enforced rooms pause instead), and handlers still run unserialized across a room's connections (P01.3).
-- Enforced rooms exist only server-side and in tests (via the non-SAGA `TallyRules`). Until P01.3 they still send the sandbox-shaped HELLO (tokens, units, turn, undo) before `TABLE_SNAPSHOT`, and do not expose `state_version` or the event cursor to clients. A reducer exception propagates out of `dispatch_message` and closes that connection (nothing is committed).
+- Enforced rooms exist only server-side and in tests (via the non-SAGA `TallyRules`). They still send the sandbox-shaped HELLO (tokens, units, turn, undo) before `TABLE_SNAPSHOT`; there is no rules-state snapshot or resync command yet (P01.3 part 2). A reducer exception propagates out of `dispatch_message` and closes that connection (nothing is committed).
+- The room lock is held while events are sent, so one slow client slows its whole room. Engine draws come from `SystemRng` unless a room's engine is given another `Rng`. Sandbox `ROLL_DICE` and initiative still use `secrets` directly; they are bootstrap-only and refused in enforced rooms.
+- Receipts live in memory with their streams and grow without bound per game; durable receipts and retention are P14.
 - Seat limits:
   - Enforced rooms are kept forever once created; there is no retention policy or cleanup yet.
   - Seat credentials, like the rooms and their streams, are lost on restart (durable in P14).

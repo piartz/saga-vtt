@@ -22,6 +22,8 @@ class Emit:
     payload: dict[str, Any]
     audience: Audience
     actor_player_id: str | None = None
+    # Domain events only: (position, state_version) in the game's event stream.
+    cursor: tuple[int, int] | None = None
 
 
 def error(actor_player_id: str, message: str, **details: Any) -> list[Emit]:

@@ -2,21 +2,25 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-from app.engine import Command, Decision, DomainEvent, Plan, Rejection
+from app.engine import RANDOM_DRAWN, Command, Decision, DomainEvent, DrawRequest, Plan, Rejection
 
 
 @dataclass(frozen=True)
 class TallyState:
     total: int = 0
     contributors: tuple[str | None, ...] = ()
+    # ADD_ROLLED in progress: who asked, and the die once the engine has drawn it.
+    rolling_for: str | None = None
+    rolled: int | None = None
 
 
 @dataclass
 class TallyRules:
     """``ADD`` adds a positive amount; ``ADD_EACH`` adds several in one transaction;
-    ``ADD_TAGGED`` adds one with a tuple in its payload.
+    ``ADD_TAGGED`` adds one with a tuple in its payload; ``ADD_ROLLED`` asks the engine for a
+    d6 and adds the result in ``resume``.
 
     ``NOOP`` is accepted with no events; ``BREAK`` plans an event its own reducer refuses.
     Every command seen by ``decide`` and every event seen by ``reduce`` is recorded.
@@ -42,6 +46,9 @@ class TallyRules:
             # The tuple becomes a JSON list once stored; reducers must only ever see the list.
             tags = tuple(command.payload.get("tags", ()))
             return Plan((DomainEvent("ADDED", {"amount": 1, "tags": tags}, actor),))
+        if command.type == "ADD_ROLLED":
+            requested = DomainEvent("ROLL_REQUESTED", {}, actor)
+            return Plan((requested,), draws=(DrawRequest("tally", sides=6),))
         if command.type == "NOOP":
             return Plan()
         if command.type == "BREAK":
@@ -55,7 +62,16 @@ class TallyRules:
                 total=state.total + event.payload["amount"],
                 contributors=(*state.contributors, event.actor_player_id),
             )
+        if event.type == "ROLL_REQUESTED":
+            return replace(state, rolling_for=event.actor_player_id)
+        if event.type == RANDOM_DRAWN:
+            return replace(state, rolled=event.payload["values"][0])
         raise ValueError(f"Tally cannot apply {event.type}.")
+
+    def resume(self, state: TallyState) -> Decision:
+        if state.rolled is None:
+            return Plan()
+        return Plan((DomainEvent("ADDED", {"amount": state.rolled}, state.rolling_for),))
 
 
 def _is_positive_int(value: object) -> bool:

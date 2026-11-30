@@ -6,6 +6,7 @@ bootstrap commands live in ``app.commands.sandbox``.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, TypedDict, get_args
@@ -182,7 +183,7 @@ def default_units_for_rules_module(
     return units
 
 
-_FIXED_ROOM_FIELDS = frozenset({"mode", "engine", "seat_credentials"})
+_FIXED_ROOM_FIELDS = frozenset({"mode", "engine", "seat_credentials", "lock"})
 
 
 @dataclass
@@ -193,6 +194,9 @@ class GameRoom:
     mode: GameMode = "sandbox"
     engine: GameEngine[TableState[Any]] | None = None
     seat_credentials: SeatCredentials = field(default_factory=SeatCredentials)
+    # One writer per room (ADR 0002): the transport holds this while it runs a command and
+    # sends its events, so every connection receives events in commit order.
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
     seq: int = 0
     connections: RoomConnectionManager = field(default_factory=RoomConnectionManager)
     tokens: Dict[str, TokenState] = field(default_factory=default_tokens)
