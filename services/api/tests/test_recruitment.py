@@ -6,11 +6,12 @@ import json
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.commands import Emit, dispatch_message
 from app.engine import Command, InMemoryEventStore, replay
 from app.engine.table import SeatedRules, TableState
-from app.rooms import GameRoom
+from app.rooms import ROOMS, GameRoom
 from app.rules import DEFAULT_RULES_MODULE_ID, require_rules_module
 from app.rules.packs import load_pack
 from app.rules.saga import GameConfig, SagaRules, project, saga_engine
@@ -176,7 +177,14 @@ def test_both_seats_recruit_and_the_game_moves_to_deployment() -> None:
 
     view = project(room.engine.state.rules)
     assert view["phase"] == "deployment"
-    assert view["pools"]["seat-2"] == {"levies": 6, "warlord": 1, "warriors": 44}
+    assert view["pools"][1] == {
+        "seat_id": "seat-2",
+        "figures": [
+            {"profile_id": "levies", "count": 6},
+            {"profile_id": "warlord", "count": 1},
+            {"profile_id": "warriors", "count": 44},
+        ],
+    }
 
     rebuilt = replay(
         SeatedRules(SagaRules(PACK)),
@@ -229,3 +237,48 @@ def test_a_saga_engine_rehydrates_from_its_store() -> None:
 
     assert saga_engine("saga-3", store=store).state == engine.state
     assert engine.state.rules.recruited("seat-1")
+
+
+def test_clients_can_create_and_set_up_a_saga_game(client: TestClient) -> None:
+    created = client.post("/games", json={"mode": "saga", "points": 5}).json()
+    game_id = created["game_id"]
+    try:
+        assert created["mode"] == "enforced"
+        assert client.post("/games", json={"mode": "saga", "points": 9}).status_code == 400
+        assert client.post("/games", json={"mode": "chess"}).status_code == 400
+
+        with client.websocket_connect(f"/games/{game_id}/ws?protocol_version=2") as ws:
+            assert ws.receive_json()["type"] == "HELLO"
+            snapshot = ws.receive_json()["payload"]
+            assert snapshot["game"] == {
+                "pack_id": "generic",
+                "pack_version": "1",
+                "points": 5,
+                "phase": "recruitment",
+                "pools": [],
+            }
+            ws.send_json(
+                {"kind": "COMMAND", "type": "CLAIM_SEAT", "payload": {"seat_id": "seat-1"}}
+            )
+            assert [ws.receive_json()["type"] for _ in range(2)] == [
+                "SEAT_CLAIMED",
+                "SEAT_CREDENTIAL",
+            ]
+            ws.send_json(
+                {
+                    "kind": "COMMAND",
+                    "type": "SUBMIT_RECRUITMENT",
+                    "client_msg_id": "r1",
+                    "expected_state_version": 1,
+                    "payload": {
+                        "bundles": [{"profile_id": "levies", "points": 5}],
+                        "exchange": None,
+                    },
+                }
+            )
+            assert ws.receive_json()["payload"]["code"] == "seats_open"  # one seat is still free
+            ws.send_json({"kind": "COMMAND", "type": "RESYNC", "payload": {}})
+            replayed = [ws.receive_json() for _ in range(2)]
+            assert replayed[-1]["payload"]["self_seat_id"] == "seat-1"
+    finally:
+        ROOMS.pop(game_id, None)

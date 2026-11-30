@@ -339,6 +339,7 @@ def test_a_seat_survives_reconnecting_and_pauses_the_game_meanwhile(table: Table
             {"seat_id": "seat-2", "claimed": False, "connected": False},
         ],
         "self_seat_id": None,
+        "game": None,  # the tally runtime has no SAGA game state
     }
     a.send("ADD", {"amount": 1})
     a.error("Spectators cannot issue gameplay commands.", "spectator")

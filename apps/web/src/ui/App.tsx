@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board, type ActivationType, type BoardToken } from "./Board";
+import { SagaTable } from "./SagaTable";
 import { PROTOCOL_VERSION } from "../protocol.generated";
 import type {
   CommandEnvelope,
@@ -466,6 +467,7 @@ export function App() {
   const [inviteCopyMessage, setInviteCopyMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const isSagaGame = useMemo(() => events.some((e) => e.type === "TABLE_SNAPSHOT"), [events]);
 
   const wsRef = useRef<WebSocket | null>(null);
   const clientId = useMemo(() => getOrCreateClientId(), []);
@@ -763,7 +765,7 @@ export function App() {
     });
   }
 
-  async function createRoom() {
+  async function createRoom(mode: "sandbox" | "saga" = "sandbox") {
     setCreateRoomPending(true);
     setErrorMessage(null);
     setInfoMessage(null);
@@ -771,7 +773,8 @@ export function App() {
     try {
       const response = await fetch(`${apiBaseUrl}/games`, {
         method: "POST",
-        headers: { "X-Client-Id": clientId },
+        headers: { "X-Client-Id": clientId, "Content-Type": "application/json" },
+        body: JSON.stringify(mode === "saga" ? { mode: "saga", points: 6 } : {}),
       });
       if (!response.ok) {
         throw new Error(`Could not create room (${response.status}).`);
@@ -884,7 +887,21 @@ export function App() {
         <header style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <h1 style={{ margin: 0 }}>Skirmish VTT Lobby</h1>
           <button
-            onClick={createRoom}
+            onClick={() => void createRoom("saga")}
+            disabled={createRoomPending}
+            style={{
+              padding: "6px 10px",
+              borderRadius: 6,
+              border: `1px solid ${theme.accent}`,
+              background: theme.surfaceAlt,
+              color: theme.text,
+              cursor: createRoomPending ? "not-allowed" : "pointer",
+            }}
+          >
+            Create SAGA Game (6 pts)
+          </button>
+          <button
+            onClick={() => void createRoom()}
             disabled={createRoomPending}
             style={{
               padding: "6px 10px",
@@ -1204,14 +1221,18 @@ export function App() {
 
       <main style={{ display: "grid", gridTemplateColumns: "1fr 420px", gap: 16 }}>
         <section>
-          <Board
-            tokens={tokens}
-            canMoveTokens={status === "CONNECTED"}
-            canActivateTokens={status === "CONNECTED"}
-            confirmMoves={confirmMoves}
-            onMoveToken={sendMoveToken}
-            onActivateToken={sendActivateToken}
-          />
+          {isSagaGame && gameId ? (
+            <SagaTable gameId={gameId} events={events} send={send} theme={theme} />
+          ) : (
+            <Board
+              tokens={tokens}
+              canMoveTokens={status === "CONNECTED"}
+              canActivateTokens={status === "CONNECTED"}
+              confirmMoves={confirmMoves}
+              onMoveToken={sendMoveToken}
+              onActivateToken={sendActivateToken}
+            />
+          )}
         </section>
 
         <aside

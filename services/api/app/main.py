@@ -13,6 +13,7 @@ from app.rooms import (
     BOARD_WIDTH_MM,
     PROTOCOL_VERSION,
     ROOMS,
+    GameMode,
     GameRoom,
     active_lobby_rooms_snapshot,
     create_room,
@@ -25,6 +26,7 @@ from app.rooms import (
 from app.rooms import validate_unit_state as validate_unit_state  # re-exported for callers
 from app.protocol_generated import Player as PlayerState
 from app.rules.packs import available_packs, load_pack, pack_snapshot
+from app.rules.saga import GameConfig, saga_engine
 from app.rules import (
     DEFAULT_RULES_MODULE_ID,
     RulesModule,
@@ -98,18 +100,32 @@ def rules_pack(pack_id: str, version: str) -> Dict[str, Any]:
     return pack_snapshot(load_pack(pack_id, version))
 
 
+def selected_game_kind_from_body(body: Any) -> tuple[GameMode, GameConfig | None]:
+    """``mode: "saga"`` starts an enforced SAGA game; anything else is today's sandbox."""
+    if not isinstance(body, dict) or body.get("mode", "sandbox") == "sandbox":
+        return "sandbox", None
+    if body.get("mode") != "saga":
+        raise HTTPException(status_code=400, detail="mode must be 'sandbox' or 'saga'.")
+    points = body.get("points", GameConfig().points)
+    if isinstance(points, bool) or not isinstance(points, int) or not 4 <= points <= 8:
+        raise HTTPException(status_code=400, detail="points must be an integer from 4 to 8.")
+    return "enforced", GameConfig(points=points)
+
+
 @app.post("/games")
 def create_game(
     body: Dict[str, Any] | None = Body(default=None),
     x_client_id: str | None = Header(default=None),
 ) -> Dict[str, Any]:
     rules_module = selected_rules_module_from_body(body)
+    mode, saga_config = selected_game_kind_from_body(body)
     creator_client_id = x_client_id.strip() if isinstance(x_client_id, str) and x_client_id.strip() else None
     if creator_client_id is not None:
-        existing_room = room_by_creator_client_id(creator_client_id)
+        existing_room = room_by_creator_client_id(creator_client_id, mode)
         if existing_room is not None:
             return {
                 "game_id": existing_room.game_id,
+                "mode": existing_room.mode,
                 "protocol_version": PROTOCOL_VERSION,
                 "board": {"width_mm": BOARD_WIDTH_MM, "height_mm": BOARD_HEIGHT_MM},
                 "tokens": list(existing_room.tokens.values()),
@@ -123,9 +139,17 @@ def create_game(
         if game_id not in ROOMS:
             break
 
-    room = create_room(game_id, creator_client_id=creator_client_id, rules_module=rules_module)
+    engine = saga_engine(game_id, saga_config) if saga_config is not None else None
+    room = create_room(
+        game_id,
+        creator_client_id=creator_client_id,
+        rules_module=rules_module,
+        mode=mode,
+        engine=engine,
+    )
     return {
         "game_id": game_id,
+        "mode": room.mode,
         "protocol_version": PROTOCOL_VERSION,
         "board": {"width_mm": BOARD_WIDTH_MM, "height_mm": BOARD_HEIGHT_MM},
         "tokens": list(room.tokens.values()),

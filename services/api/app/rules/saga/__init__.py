@@ -24,6 +24,7 @@ from app.engine import (
     seated_engine,
 )
 from app.engine.table import SEAT_IDS
+from app.protocol_generated import SagaGame
 from app.rules.packs import load_pack
 from app.rules.packs.models import Pack
 from app.rules.saga.recruitment import (
@@ -108,17 +109,23 @@ class SagaRules:
         return Plan(tuple(events))
 
 
-def project(state: SagaState) -> dict[str, Any]:
+def project(state: SagaState) -> SagaGame:
     """The public view of the game: config, setup phase, and each seat's undeployed figures."""
     return {
         "pack_id": state.config.pack_id,
         "pack_version": state.config.pack_version,
         "points": state.config.points,
         "phase": state.phase,
-        "pools": {
-            seat_id: {profile_id: len(ids) for profile_id, ids in pool.items()}
+        "pools": [
+            {
+                "seat_id": seat_id,
+                "figures": [
+                    {"profile_id": profile_id, "count": len(ids)}
+                    for profile_id, ids in sorted(pool.items())
+                ],
+            }
             for seat_id, pool in sorted(state.pools.items())
-        },
+        ],
     }
 
 

@@ -126,6 +126,7 @@ function generateCommands(commands, definitions) {
   lines.push('  kind: "COMMAND";');
   lines.push('  type: CommandType;');
   lines.push('  client_msg_id: string;');
+  lines.push('  expected_state_version?: number;');
   lines.push('  payload: unknown;');
   lines.push('}');
   lines.push('');
@@ -168,6 +169,8 @@ function generateEvents(events, definitions) {
   lines.push('  seq: number;');
   lines.push('  server_time: string;');
   lines.push('  actor_player_id?: string;');
+  lines.push('  position?: number;');
+  lines.push('  state_version?: number;');
   lines.push('  payload: unknown;');
   lines.push('}');
   lines.push('');
