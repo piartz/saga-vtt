@@ -24,6 +24,7 @@ from app.rooms import (
 )
 from app.rooms import validate_unit_state as validate_unit_state  # re-exported for callers
 from app.protocol_generated import Player as PlayerState
+from app.rules.packs import available_packs, load_pack, pack_snapshot
 from app.rules import (
     DEFAULT_RULES_MODULE_ID,
     RulesModule,
@@ -78,6 +79,23 @@ def rules_module_manifest(module_id: str) -> RulesModuleManifest:
     if module is None:
         raise HTTPException(status_code=404, detail=f"Unknown rules module '{module_id}'.")
     return module.manifest()
+
+
+@app.get("/rules/packs")
+def rules_packs() -> Dict[str, Any]:
+    packs = [load_pack(pack_id, version).manifest for pack_id, version in available_packs()]
+    return {
+        "packs": [
+            {"id": m.id, "version": m.version, "name": m.name, "status": m.status} for m in packs
+        ]
+    }
+
+
+@app.get("/rules/packs/{pack_id}/{version}")
+def rules_pack(pack_id: str, version: str) -> Dict[str, Any]:
+    if (pack_id, version) not in available_packs():
+        raise HTTPException(status_code=404, detail=f"Unknown pack '{pack_id}/{version}'.")
+    return pack_snapshot(load_pack(pack_id, version))
 
 
 @app.post("/games")

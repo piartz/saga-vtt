@@ -1,0 +1,8 @@
+[
+  {"id": "determination", "name": "Determination", "parameter": null, "capability": "rule.determination", "source": {"source_id": "CORE-2022", "pages": [36, 37, 44]}},
+  {"id": "we_obey", "name": "We Obey", "parameter": null, "capability": "rule.we_obey", "source": {"source_id": "CORE-2022", "pages": [36, 37, 44]}},
+  {"id": "presence", "name": "Presence", "parameter": null, "capability": "rule.presence", "source": {"source_id": "CORE-2022", "pages": [36, 37, 44]}},
+  {"id": "bodyguards", "name": "Bodyguards", "parameter": null, "capability": "rule.bodyguards", "source": {"source_id": "CORE-2022", "pages": [36, 37, 44]}},
+  {"id": "pride", "name": "Pride", "parameter": null, "capability": "rule.pride", "source": {"source_id": "CORE-2022", "pages": [36, 37, 44]}},
+  {"id": "resilience", "name": "Resilience", "parameter": 1, "capability": "rule.resilience", "source": {"source_id": "CORE-2022", "pages": [36, 37, 44]}}
+]

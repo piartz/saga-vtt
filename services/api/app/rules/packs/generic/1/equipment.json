@@ -1,0 +1,24 @@
+[
+  {
+    "id": "horse",
+    "name": "Horses",
+    "kind": "mount",
+    "melee_armour_modifier": 0,
+    "shooting_armour_modifier": -1,
+    "ranged_range": null,
+    "foot_only": false,
+    "capability": "equipment.horse",
+    "source": {"source_id": "CORE-2022", "pages": [39]}
+  },
+  {
+    "id": "bow",
+    "name": "Bows",
+    "kind": "ranged_weapon",
+    "melee_armour_modifier": -1,
+    "shooting_armour_modifier": -1,
+    "ranged_range": "L",
+    "foot_only": true,
+    "capability": "equipment.bow",
+    "source": {"source_id": "CORE-2022", "pages": [37]}
+  }
+]

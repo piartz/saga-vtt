@@ -1,0 +1,9 @@
+[
+  {"id": "warlord-foot", "name": "Warlord, foot", "profile_id": "warlord", "equipment_ids": []},
+  {"id": "warlord-horse", "name": "Warlord, horse", "profile_id": "warlord", "equipment_ids": ["horse"]},
+  {"id": "hearthguards-foot", "name": "Hearthguards, foot", "profile_id": "hearthguards", "equipment_ids": []},
+  {"id": "hearthguards-horse", "name": "Hearthguards, horse", "profile_id": "hearthguards", "equipment_ids": ["horse"]},
+  {"id": "warriors-foot", "name": "Warriors, foot", "profile_id": "warriors", "equipment_ids": []},
+  {"id": "levies-foot", "name": "Levies, foot", "profile_id": "levies", "equipment_ids": []},
+  {"id": "levies-bow", "name": "Levies, foot with bow", "profile_id": "levies", "equipment_ids": ["bow"]}
+]

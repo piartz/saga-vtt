@@ -102,6 +102,14 @@ Rules-facing distances should use SAGA range labels and convert to board units a
 - connected_via (websocket session, in-memory only)
 - in enforced rooms, optionally the seat this connection holds (server-side binding, not part of `Player`); a connection without one is a spectator
 
+### Content pack (ADR 0005)
+`services/api/app/rules/packs/<pack-id>/<version>/`: strict JSON, every definition citing a registry source and pages. No rules prose.
+- Profile: immutable base Armour, melee/shooting Aggression as exact fractions (`"1/3"`), optional melee Aggression without ranged weapons (Levies), SAGA dice generation (`dice`, `min_figures`), unit figure range, figures per point (none for the free Warlord), special rule IDs, allowed equipment
+- Equipment: `mount` or `ranged_weapon`, melee/shooting Armour modifiers, ranged range band, `foot_only`, capability ID
+- Loadout: profile plus equipment; characteristics are always derived from the base profile, never stored
+- SpecialRule: canonical name, optional parameter (Resilience(1)), capability ID
+- Capability statuses (`missing`/`preview`/`enforced`) live in code (`CAPABILITIES`); readiness is computed from them and open registry gates
+
 ### Table (enforced rooms, engine state; ADR 0001)
 - seat_ids: fixed seat order, `seat-1`, `seat-2`
 - claimed_seat_ids: in seat order

@@ -1,0 +1,65 @@
+{
+  "dice_count": 8,
+  "faces": {"1": "normal", "2": "normal", "3": "normal", "4": "uncommon", "5": "uncommon", "6": "rare"},
+  "abilities": [
+    {
+      "id": "activate_hero_or_hearthguards",
+      "name": "Activate Hero or Hearthguards",
+      "timings": ["activation"],
+      "costs": [["normal"], ["uncommon"], ["rare"]],
+      "effect": "activate_unit",
+      "troop_classes": ["hero", "hearthguards"],
+      "dice": null,
+      "rare_dice": null,
+      "capability": "board.activation"
+    },
+    {
+      "id": "activate_warriors",
+      "name": "Activate Warriors",
+      "timings": ["activation"],
+      "costs": [["normal"], ["rare"]],
+      "effect": "activate_unit",
+      "troop_classes": ["warriors"],
+      "dice": null,
+      "rare_dice": null,
+      "capability": "board.activation"
+    },
+    {
+      "id": "activate_levies",
+      "name": "Activate Levies",
+      "timings": ["activation"],
+      "costs": [["uncommon"], ["rare"]],
+      "effect": "activate_unit",
+      "troop_classes": ["levies"],
+      "dice": null,
+      "rare_dice": null,
+      "capability": "board.activation"
+    },
+    {
+      "id": "combat_bonus",
+      "name": "Combat Bonus",
+      "timings": ["melee", "shooting", "shooting_reaction"],
+      "costs": [["normal"], ["uncommon"], ["rare"]],
+      "effect": "combat_dice",
+      "troop_classes": [],
+      "dice": 1,
+      "rare_dice": 2,
+      "capability": "board.combat_bonus"
+    },
+    {
+      "id": "activation_pool",
+      "name": "Activation Pool",
+      "timings": ["orders"],
+      "costs": [["rare"]],
+      "effect": "roll_available_dice",
+      "troop_classes": [],
+      "dice": 2,
+      "rare_dice": null,
+      "capability": "board.activation_pool"
+    }
+  ],
+  "sources": [
+    {"source_id": "GENERIC-BOARD", "pages": []},
+    {"source_id": "CORE-2022", "pages": [10]}
+  ]
+}
