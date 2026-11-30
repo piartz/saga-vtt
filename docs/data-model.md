@@ -25,11 +25,14 @@ Rules-facing distances should use SAGA range labels and convert to board units a
 - id
 - created_at
 - rules_module
+- mode (`sandbox` / `enforced`; fixed when the room is created, see ADR 0003)
+  - `sandbox` (default): the bootstrap tabletop commands mutate the fields below directly
+  - `enforced`: every gameplay command runs through the room's rules engine and its domain event stream; the bootstrap token, dice, and undo commands are refused. Server-side only so far: clients cannot create enforced rooms, and no rules runtime is registered yet
 - players[]
 - phase (lobby / running / finished)
 - active_player_id
 - round
-- state_version
+- state_version (enforced rooms: the stream head below; not yet sent to clients)
 
 ### RulesModule
 - id
@@ -105,6 +108,16 @@ Rules-facing distances should use SAGA range labels and convert to board units a
 - server_time
 - actor_player_id (optional)
 - client_msg_id (optional echo when tied to a client command)
+
+`seq` is transport sequencing: it advances on every event sent, including private HELLO and ERROR messages.
+
+### Domain event stream (enforced rooms, server-side)
+Kept by the engine in `services/api/app/engine/` (ADR 0002); the in-memory store is not durable.
+- DomainEvent: `type`, `payload` (JSON object), `actor_player_id` (optional). Stored and replayed as canonical JSON, so reducers see the same input live and in replay
+- StoredEvent: `position` (1-based domain event cursor, contiguous per game), `state_version` (of the commit that wrote it), `event`
+- Commit: all events from one accepted command, written atomically only if the caller's expected `state_version` matches the stream head
+- StreamHead: `state_version` (number of commits) and `position` (number of events). Rejected commands and accepted commands with no events change neither
+- Dedupe receipts and snapshot checkpoints join the commit in P01.3; a durable store follows in P14
 
 ### Connectivity payloads
 - `PING.payload`: `{ client_time?: string }`
