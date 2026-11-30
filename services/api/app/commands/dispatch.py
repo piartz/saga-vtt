@@ -175,11 +175,11 @@ def dispatch_message(room: GameRoom, actor: str, text: str) -> list[Emit]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError:
-        return error(actor, "Invalid JSON")
+        return error(actor, "Invalid JSON", "invalid_json")
 
     envelope = parse_envelope(data)
     if isinstance(envelope, EnvelopeError):
-        return _envelope_error(actor, envelope.message, envelope.client_msg_id)
+        return _envelope_error(actor, envelope.message, envelope.code, envelope.client_msg_id)
 
     transport_handler = TRANSPORT_HANDLERS.get(envelope.type)
     if transport_handler is not None:
@@ -190,11 +190,12 @@ def dispatch_message(room: GameRoom, actor: str, text: str) -> list[Emit]:
 
     handler = SANDBOX_COMMAND_HANDLERS.get(envelope.type)
     if handler is None:
-        return _envelope_error(actor, f"Unknown command {envelope.type}", envelope.client_msg_id)
+        message = f"Unknown command {envelope.type}"
+        return _envelope_error(actor, message, "unknown_command", envelope.client_msg_id)
     return handler(room, actor, data)
 
 
-def _envelope_error(actor: str, message: str, client_msg_id: str | None) -> list[Emit]:
+def _envelope_error(actor: str, message: str, code: str, client_msg_id: str | None) -> list[Emit]:
     if client_msg_id is None:
-        return error(actor, message)
-    return error(actor, message, client_msg_id=client_msg_id)
+        return error(actor, message, code)
+    return error(actor, message, code, client_msg_id=client_msg_id)

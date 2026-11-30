@@ -264,7 +264,33 @@ Rooms have a fixed mode (ADR 0003). Every room a client can create today is a `s
 - `RESYNC { after_position? }` (any connection): the server privately resends every domain event after `after_position` (default `0`), with its cursor, then sends a current `TABLE_SNAPSHOT` whose `self_seat_id` is the caller's seat. Use it after a gap in `position` or on reconnect. An `after_position` beyond the stream head is refused.
 - **Ordering:** commands in one room run one at a time, and each command's events are sent before the next command starts, so every client receives domain events in `position` order.
 
+## Errors
+Every `ERROR.payload` has a human-readable `message` and a stable `code`, plus `client_msg_id` when the command had one. Clients should branch on `code`, not on `message`.
+
+| Code | Meaning |
+| --- | --- |
+| `invalid_json` | The message is not JSON |
+| `invalid_envelope` | The envelope shape is wrong (see Validation) |
+| `invalid_payload` | A schema-defined command's payload breaks its schema |
+| `unknown_command` | Unknown command type (sandbox), or unknown to the rules runtime (enforced) |
+| `rejected` | A sandbox command its rules refused (wrong turn, phase, undo state, and so on) |
+| `protocol_version_mismatch` | The client asked for another protocol version; the socket then closes with code 4400 |
+| `sandbox_only` | Token, dice, or undo command sent to an enforced room |
+| `spectator` | Gameplay command from a connection without a seat |
+| `seat_held` | The connection already holds a seat |
+| `unknown_seat`, `seat_taken` | Bad `CLAIM_SEAT` |
+| `unknown_credential` | `RESUME_SEAT` credential not recognized |
+| `missing_client_msg_id`, `missing_expected_state_version` | Enforced gameplay command without its dedupe ID or version |
+| `client_msg_id_reused` | Same `client_msg_id`, different command |
+| `stale_version` | `expected_state_version` is not the current version |
+| `not_seated`, `seats_open`, `game_paused` | Table refusals (enforced rooms) |
+| `resync_out_of_range` | `RESYNC` past the stream head |
+
+Rules runtimes add their own codes for their rejections.
+
 ## Versioning
-When you introduce breaking changes:
-- bump a `protocol_version` constant
-- include it in the initial `HELLO` event
+The protocol version lives in `schemas/protocol.json` (`protocol_version`, currently `2`). Both generators emit it as `PROTOCOL_VERSION`, and `HELLO` and `POST /games` report it.
+- Clients connect to `/games/{game_id}/ws?protocol_version=N`; the web client does.
+- A different `N` gets a private `ERROR` (`protocol_version_mismatch`) and the socket closes with code 4400 before the client joins a room.
+- Omitting the parameter is still accepted, for tools and tests.
+- Bump the version for breaking envelope, identity, or snapshot changes. Version 2 added seats, receipts, cursors, envelope validation, and error codes.

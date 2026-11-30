@@ -196,7 +196,8 @@ function main() {
   const commands = generateCommands(schema.commands, schema.definitions);
   const events = generateEvents(schema.events, schema.definitions);
 
-  const output = header + definitions + '\n' + commands + '\n' + events;
+  const version = `export const PROTOCOL_VERSION = ${schema.protocol_version};\n\n`;
+  const output = header + version + definitions + '\n' + commands + '\n' + events;
 
   // Write output
   fs.writeFileSync(OUTPUT_PATH, output, 'utf-8');

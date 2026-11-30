@@ -256,8 +256,9 @@ class Client:
         assert [e["type"] for e in events] == list(event_types)
         return events
 
-    def error(self, message: str, **details: Any) -> None:
-        assert self.expect("ERROR")[0]["payload"] == {"message": message, **details}
+    def error(self, message: str, code: str, **details: Any) -> None:
+        payload = self.expect("ERROR")[0]["payload"]
+        assert payload == {"message": message, "code": code, **details}
 
     def close(self) -> None:
         # Close before leaving the context: on exit the test client cancels the server task,
@@ -340,10 +341,10 @@ def test_a_seat_survives_reconnecting_and_pauses_the_game_meanwhile(table: Table
         "self_seat_id": None,
     }
     a.send("ADD", {"amount": 1})
-    a.error("Spectators cannot issue gameplay commands.")
+    a.error("Spectators cannot issue gameplay commands.", "spectator")
     credential_a = table.claim(a, "seat-1")
     a.send("CLAIM_SEAT", {"seat_id": "seat-2"})
-    a.error("This connection already holds seat-1.")
+    a.error("This connection already holds seat-1.", "seat_held")
 
     b = table.connect(a)
     assert table.snapshot(b)["seats"][0] == {
@@ -352,7 +353,7 @@ def test_a_seat_survives_reconnecting_and_pauses_the_game_meanwhile(table: Table
         "connected": True,
     }
     b.send("CLAIM_SEAT", {"seat_id": "seat-1"})
-    b.error("seat-1 is already claimed.")
+    b.error("seat-1 is already claimed.", "seat_taken")
     credential_b = table.claim(b, "seat-2", a)
 
     table.play(a, "ADD", {"amount": 2})
@@ -365,13 +366,13 @@ def test_a_seat_survives_reconnecting_and_pauses_the_game_meanwhile(table: Table
     assert absent[0]["payload"] == {"seat_id": "seat-1", "connected": False}
     assert absent[1]["payload"] == {"absent_seat_ids": ["seat-1"]}
     msg_id = table.play(b, "ADD", {"amount": 1})
-    b.error("The game is paused until every seat reconnects.", client_msg_id=msg_id)
+    b.error("The game is paused until every seat reconnects.", "game_paused", client_msg_id=msg_id)
 
     c = table.connect(b)
     snapshot = table.snapshot(c)
     assert (snapshot["status"], snapshot["state_version"], snapshot["position"]) == ("paused", 4, 4)
     c.send("RESUME_SEAT", {"resume_credential": "not-a-credential"})
-    c.error("Resume credential not recognized.")
+    c.error("Resume credential not recognized.", "unknown_credential")
     c.send("RESUME_SEAT", {"resume_credential": credential_a})
     resumed = c.expect("SEAT_RESUMED", "SEAT_PRESENCE", "GAME_RESUMED")
     assert resumed[0]["payload"] == {"seat_id": "seat-1"}
@@ -407,7 +408,7 @@ def test_extra_connections_share_their_seat(table: Table) -> None:
         assert each.expect("ADDED")[0]["actor_player_id"] == "seat-1"
     a2.expect("COMMAND_RECEIPT")
     a2.send("RESUME_SEAT", {"resume_credential": credential_a})
-    a2.error("This connection already holds seat-1.")
+    a2.error("This connection already holds seat-1.", "seat_held")
 
     a2.close()
     a.expect("PLAYER_LEFT")

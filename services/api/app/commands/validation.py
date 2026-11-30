@@ -30,6 +30,7 @@ class Envelope:
 class EnvelopeError:
     message: str
     client_msg_id: str | None = None
+    code: str = "invalid_envelope"
 
 
 def schema_error(value: Any, schema: dict[str, Any], path: str) -> str | None:
@@ -126,5 +127,5 @@ def parse_envelope(data: Any) -> Envelope | EnvelopeError:
     if command_schema is not None:
         problem = schema_error(payload, command_schema["payload"], "payload")
         if problem is not None:
-            return EnvelopeError(f"Invalid {command_type}: {problem}.", msg_id)
+            return EnvelopeError(f"Invalid {command_type}: {problem}.", msg_id, "invalid_payload")
     return Envelope(command_type, payload, msg_id, version)

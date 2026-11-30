@@ -280,6 +280,7 @@ def test_two_seats_cannot_both_act_on_the_same_state_version() -> None:
             "ERROR",
             {
                 "message": "Expected state version 2, but the game is at 3.",
+                "code": "stale_version",
                 "client_msg_id": "b1",
             },
             "sender",

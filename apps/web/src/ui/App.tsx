@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board, type ActivationType, type BoardToken } from "./Board";
+import { PROTOCOL_VERSION } from "../protocol.generated";
 import type {
   CommandEnvelope,
   EventEnvelope,
@@ -475,7 +476,10 @@ export function App() {
 
   const apiBaseUrl = useMemo(() => `${browserProtocol}://${apiHost}:8000`, [apiHost, browserProtocol]);
   const wsUrl = useMemo(
-    () => (gameId ? `${wsProtocol}://${apiHost}:8000/games/${gameId}/ws` : null),
+    () =>
+      gameId
+        ? `${wsProtocol}://${apiHost}:8000/games/${gameId}/ws?protocol_version=${PROTOCOL_VERSION}`
+        : null,
     [apiHost, gameId, wsProtocol]
   );
 

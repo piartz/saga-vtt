@@ -15,7 +15,10 @@ from fastapi import WebSocket
 
 from app.connections import RoomConnectionManager
 from app.engine import GameEngine, SeatCredentials, TableState
+# PROTOCOL_VERSION comes from schemas/protocol.json; bump it there when envelopes or identity
+# change incompatibly.
 from app.protocol_generated import (
+    PROTOCOL_VERSION as PROTOCOL_VERSION,
     InitiativeState,
     Phase,
     Player as PlayerState,
@@ -35,7 +38,6 @@ from app.rules import (
 from app.rules.types import UnitTypeDefinition
 
 
-PROTOCOL_VERSION = 1
 BOARD_WIDTH_MM = 800
 BOARD_HEIGHT_MM = 500
 

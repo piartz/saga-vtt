@@ -7,6 +7,8 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
+PROTOCOL_VERSION = 2
+
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
 TurnChoice = Literal["FIRST", "SECOND"]
@@ -201,6 +203,7 @@ class DICE_ROLLEDPayload(TypedDict):
 
 class ERRORPayload(TypedDict):
     message: str
+    code: str
     client_msg_id: NotRequired[str]
 
 class TABLE_SNAPSHOTPayload(TypedDict):
@@ -245,6 +248,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
+    "protocol_version": 2,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -1128,10 +1132,14 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
             "payload": {
                 "type": "object",
                 "required": [
-                    "message"
+                    "message",
+                    "code"
                 ],
                 "properties": {
                     "message": {
+                        "type": "string"
+                    },
+                    "code": {
                         "type": "string"
                     },
                     "client_msg_id": {

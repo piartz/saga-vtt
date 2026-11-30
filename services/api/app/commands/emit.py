@@ -26,6 +26,13 @@ class Emit:
     cursor: tuple[int, int] | None = None
 
 
-def error(actor_player_id: str, message: str, **details: Any) -> list[Emit]:
-    """A private ERROR event for the sender."""
-    return [Emit("ERROR", {"message": message, **details}, "sender", actor_player_id)]
+def error(
+    actor_player_id: str, message: str, code: str = "rejected", **details: Any
+) -> list[Emit]:
+    """A private ERROR event for the sender.
+
+    ``code`` is a stable machine-readable reason (see ``docs/protocol.md``); ``rejected`` is
+    the generic code for a sandbox command its rules refused.
+    """
+    payload = {"message": message, "code": code, **details}
+    return [Emit("ERROR", payload, "sender", actor_player_id)]
