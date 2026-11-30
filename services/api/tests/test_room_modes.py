@@ -214,13 +214,16 @@ def test_sandbox_only_commands_are_refused_in_enforced_rooms(
     assert engine_of(room).head == SEATED_HEAD
 
 
-@pytest.mark.parametrize("command_type", ["START_GAME", "CHOOSE_TURN_ORDER", "END_TURN"])
+@pytest.mark.parametrize(
+    ("command_type", "payload"),
+    [("START_GAME", {}), ("CHOOSE_TURN_ORDER", {"choice": "FIRST"}), ("END_TURN", {})],
+)
 def test_other_commands_in_enforced_rooms_go_to_the_rules_not_the_sandbox(
-    command_type: str,
+    command_type: str, payload: dict[str, Any]
 ) -> None:
     room, rules, player = seated_room()
 
-    emits = dispatch_message(room, player, play(command_type, {"choice": "FIRST"}))
+    emits = dispatch_message(room, player, play(command_type, payload))
 
     assert emits == private_error(player, f"Unknown command {command_type}", client_msg_id="m1")
     assert [c.type for c in rules.commands] == [command_type]
@@ -245,13 +248,22 @@ def test_enforced_rooms_check_the_payload_and_envelope_shape() -> None:
     assert dispatch_message(room, player, command("ADD", [1])) == private_error(
         player, "Command payload must be an object."
     )
-    for msg_id in (None, 42, ""):
+    bad_version = "expected_state_version must be a non-negative integer."
+    for msg_id in (None, ""):
         message = command("ADD", {"amount": 1}, client_msg_id=msg_id, expected_state_version=2)
         assert dispatch_message(room, player, message) == private_error(player, need_id)
-    for version in (None, True, -1, "2", 2.0):
+    message = command("ADD", {"amount": 1}, client_msg_id=42, expected_state_version=2)
+    assert dispatch_message(room, player, message) == private_error(
+        player, "client_msg_id must be a string."
+    )
+    message = command("ADD", {"amount": 1}, client_msg_id="m1", expected_state_version=None)
+    assert dispatch_message(room, player, message) == private_error(
+        player, need_version, client_msg_id="m1"
+    )
+    for version in (True, -1, "2", 2.0):
         message = command("ADD", {"amount": 1}, client_msg_id="m1", expected_state_version=version)
         assert dispatch_message(room, player, message) == private_error(
-            player, need_version, client_msg_id="m1"
+            player, bad_version, client_msg_id="m1"
         )
     assert rules.commands == []
     assert engine_of(room).head == SEATED_HEAD
@@ -260,13 +272,52 @@ def test_enforced_rooms_check_the_payload_and_envelope_shape() -> None:
     assert rules.commands == [Command("ADD", "seat-1", {}, "m1", 2)]
 
 
-def test_envelope_errors_are_the_same_in_both_modes() -> None:
+@pytest.mark.parametrize(
+    ("message", "error", "details"),
+    [
+        ("{", "Invalid JSON", {}),
+        ("[1]", "Envelope must be a JSON object.", {}),
+        ('"PING"', "Envelope must be a JSON object.", {}),
+        ('{"kind": "EVENT", "type": "PING"}', "Envelope kind must be COMMAND.", {}),
+        ('{"kind": "COMMAND", "type": 7}', "Envelope type must be a non-empty string.", {}),
+        (
+            '{"kind": "COMMAND", "type": "PING", "client_msg_id": "m9", "extra": 1}',
+            "Unknown envelope field: extra.",
+            {"client_msg_id": "m9"},
+        ),
+        (
+            '{"kind": "COMMAND", "type": "PING", "payload": {"marker": 1}}',
+            "Invalid PING: payload.marker is not allowed.",
+            {},
+        ),
+        (
+            '{"kind": "COMMAND", "type": "MOVE_TOKEN", "payload": {"token_id": "A", "x_mm": true, "y_mm": 1}}',
+            "Invalid MOVE_TOKEN: payload.x_mm must be an integer.",
+            {},
+        ),
+        (
+            '{"kind": "COMMAND", "type": "CLAIM_SEAT", "payload": {}}',
+            "Invalid CLAIM_SEAT: payload.seat_id is required.",
+            {},
+        ),
+    ],
+)
+def test_envelopes_and_schema_payloads_are_validated_in_both_modes(
+    message: str, error: str, details: dict[str, Any]
+) -> None:
     for room in (sandbox_room(), enforced_room()[0]):
-        assert dispatch_message(room, "p1", "{") == private_error("p1", "Invalid JSON")
-        received = {"kind": "COMMAND", "type": 7}
-        assert dispatch_message(room, "p1", json.dumps(received)) == [
-            Emit("ERROR", {"message": "Unknown command", "received": received}, "sender", "p1")
-        ]
+        assert dispatch_message(room, "p1", message) == private_error("p1", error, **details)
+
+
+def test_unknown_commands_differ_by_mode() -> None:
+    message = command("SURRENDER", {}, client_msg_id="m1")
+    assert dispatch_message(sandbox_room(), "p1", message) == private_error(
+        "p1", "Unknown command SURRENDER", client_msg_id="m1"
+    )
+    # Enforced rooms hand commands outside the schema to the rules runtime (spectators stop here).
+    assert dispatch_message(enforced_room()[0], "p1", message) == private_error(
+        "p1", "Spectators cannot issue gameplay commands."
+    )
 
 
 def lobby_initiative(winner: str, loser: str) -> InitiativeState:

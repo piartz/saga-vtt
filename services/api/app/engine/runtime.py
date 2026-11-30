@@ -98,6 +98,10 @@ class GameEngine(Generic[StateT]):
     def head(self) -> StreamHead:
         return self._head
 
+    def store_events(self, after_position: int = 0) -> tuple[StoredEvent, ...]:
+        """Committed events after a cursor, for clients catching up."""
+        return self._store.read(self.game_id, after_position)
+
     def execute(self, command: Command) -> ExecuteResult:
         receipt_key = None
         actor, msg_id = command.actor_player_id, command.client_msg_id

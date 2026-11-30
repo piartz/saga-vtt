@@ -60,6 +60,19 @@ This is the current MVP protocol implemented by the API/web app.
 }
 ```
 
+### Validation
+Every incoming message is checked before any handler runs, in every room. The first problem found is returned as a private `ERROR`:
+- The message must be JSON (`Invalid JSON`), and it must be an object (`Envelope must be a JSON object.`).
+- Allowed envelope fields are `kind`, `type`, `payload`, `client_msg_id`, and `expected_state_version`; any other field is refused.
+  - `kind` must be `COMMAND`.
+  - `type` must be a non-empty string.
+  - `client_msg_id`, if present, must be a string.
+  - `expected_state_version`, if present, must be a non-negative integer.
+  - `payload`, if present, must be an object; a missing payload means `{}`.
+- Payloads of commands defined in `schemas/protocol.json` must match their schema: types, required and unknown fields, enums, and bounds. Booleans are never integers. Errors read like `Invalid ROLL_DICE: payload.count must be at least 1.`
+- Errors echo the command's `client_msg_id` when there is one. They no longer include the offending message as `received`.
+- In sandbox rooms an unknown `type` gets `Unknown command <TYPE>`. In enforced rooms, commands outside the schema go to the rules runtime, which validates its own payloads.
+
 ### Event
 ```json
 {
@@ -248,6 +261,7 @@ Rooms have a fixed mode (ADR 0003). Every room a client can create today is a `s
 
   Private replies and presence notices have neither, so other clients' private traffic never looks like a gap. Clients detect missed events from `position`, not from `seq` (which still counts every event sent, including private ones).
 - **Domain event types:** `SEAT_CLAIMED`, `GAME_PAUSED`, `GAME_RESUMED`, the rules runtime's events, and `RANDOM_DRAWN { purpose, sides, values }`. The server records a `RANDOM_DRAWN` whenever the rules ask for randomness. Presence notices (`SEAT_PRESENCE`, `PLAYER_JOINED`, `PLAYER_LEFT`) and private replies are not domain events.
+- `RESYNC { after_position? }` (any connection): the server privately resends every domain event after `after_position` (default `0`), with its cursor, then sends a current `TABLE_SNAPSHOT` whose `self_seat_id` is the caller's seat. Use it after a gap in `position` or on reconnect. An `after_position` beyond the stream head is refused.
 - **Ordering:** commands in one room run one at a time, and each command's events are sent before the next command starts, so every client receives domain events in `position` order.
 
 ## Versioning

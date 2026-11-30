@@ -16,6 +16,9 @@ decided against (ADR 0002). Committed events are broadcast in stream order, each
 retry with the same ``client_msg_id`` and payload gets that same receipt again and changes
 nothing; rejections go privately to the sender.
 
+``RESYNC`` (any connection) privately resends the domain events after ``after_position`` and
+then a current ``TABLE_SNAPSHOT``, so a client that saw a gap in ``position`` can catch up.
+
 Typed error codes on the wire and the protocol-version handshake arrive in P01.4.
 """
 
@@ -24,6 +27,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.commands.emit import Emit, error
+from app.commands.validation import Envelope
 from app.engine import (
     CLAIM_SEAT,
     SYNC_PRESENCE,
@@ -43,6 +47,7 @@ SANDBOX_ONLY_COMMANDS = frozenset(
     {"MOVE_TOKEN", "ACTIVATE_TOKEN", "ROLL_DICE", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST"}
 )
 RESUME_SEAT = "RESUME_SEAT"
+RESYNC = "RESYNC"
 
 
 def room_engine(room: GameRoom) -> GameEngine[TableState[Any]]:
@@ -96,10 +101,6 @@ def receipt_emit(receipt: Receipt, duplicate: bool) -> Emit:
     return Emit("COMMAND_RECEIPT", payload, "sender", receipt.actor_player_id)
 
 
-def _is_version(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
-
-
 def sync_presence(room: GameRoom) -> list[Emit]:
     """Tell the table which seats are connected; it pauses or resumes the game if needed."""
     connected = room.connections.connected_seat_ids()
@@ -111,32 +112,27 @@ def sync_presence(room: GameRoom) -> list[Emit]:
     return committed_emits(result)
 
 
-def dispatch_enforced(
-    room: GameRoom, actor: str, command_type: str, data: dict[str, Any]
-) -> list[Emit]:
+def dispatch_enforced(room: GameRoom, actor: str, envelope: Envelope) -> list[Emit]:
     engine = room_engine(room)
+    command_type, payload, msg_id = envelope.type, envelope.payload, envelope.client_msg_id
     if command_type in SANDBOX_ONLY_COMMANDS:
         return error(actor, f"{command_type} is only available in sandbox games.")
 
-    payload = data.get("payload", {})
-    if not isinstance(payload, dict):
-        return error(actor, "Command payload must be an object.")
-    client_msg_id = data.get("client_msg_id")
-    msg_id = client_msg_id if isinstance(client_msg_id, str) else None
     seat_id = room.connections.seat_of(actor)
-
     if command_type in (CLAIM_SEAT, RESUME_SEAT) and seat_id is not None:
         return error(actor, f"This connection already holds {seat_id}.")
     if command_type == RESUME_SEAT:
         return _resume_seat(room, actor, payload)
     if command_type == CLAIM_SEAT:
         return _claim_seat(room, actor, Command(CLAIM_SEAT, actor, payload))
+    if command_type == RESYNC:
+        return _resync(room, actor, seat_id, payload)
     if seat_id is None:
         return error(actor, "Spectators cannot issue gameplay commands.")
     if not msg_id:
         return error(actor, "Gameplay commands in enforced games need a client_msg_id.")
-    expected = data.get("expected_state_version")
-    if not _is_version(expected):
+    expected = envelope.expected_state_version
+    if expected is None:
         return error(
             actor,
             "Gameplay commands in enforced games need an expected_state_version.",
@@ -153,6 +149,26 @@ def dispatch_enforced(
     if result.receipt is not None:
         emits.append(receipt_emit(result.receipt, duplicate=False))
     return emits
+
+
+def _resync(room: GameRoom, actor: str, seat_id: str | None, payload: dict[str, Any]) -> list[Emit]:
+    """Resend the domain events after a cursor privately, then a current table snapshot."""
+    after = payload.get("after_position", 0)
+    engine = room_engine(room)
+    if after > engine.head.position:
+        return error(actor, f"after_position {after} is beyond the stream head.")
+    replayed = [
+        Emit(
+            stored.event.type,
+            dict(stored.event.payload),
+            "sender",
+            stored.event.actor_player_id,
+            cursor=(stored.position, stored.state_version),
+        )
+        for stored in engine.store_events(after)
+    ]
+    snapshot: dict[str, Any] = {**table_snapshot(room, seat_id)}
+    return [*replayed, Emit("TABLE_SNAPSHOT", snapshot, "sender")]
 
 
 def _claim_seat(room: GameRoom, actor: str, command: Command) -> list[Emit]:

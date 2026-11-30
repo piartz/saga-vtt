@@ -1,6 +1,6 @@
 # Agent Context
 
-Last updated: 2026-11-30 (P01.3 part 1: per-room lock, injected RNG with recorded draws, dedupe receipts, expected versions, and domain cursors for enforced rooms; no sandbox behavior change)
+Last updated: 2026-11-30 (P01.3 complete: envelope/payload validation in every room, generator NotRequired fields, RESYNC; earlier: room lock, recorded draws, receipts, versions, cursors)
 
 Purpose: persistent, fast-loading context for agentic coding tools so each new session can avoid rescanning the whole repo.
 
@@ -66,7 +66,7 @@ Primary references:
   - P00.2 added `interpretations.json` (I01: p.26 melee pre-pool cap over the p.29 example; I02: unitless shooting rolls source-granted dice without a figure cap), `content_gates.json` (G01-G06 mirroring the missing-content table; the `GENERIC-BOARD` source is missing and open G01 blocks P12.1-P12.3), and `regression_cases.json` (RC01-RC16 indexing the validation table's rows for owner rulings/interpretations, each with requirements and owning slices)
   - additional checks: an open gate's blocked slices cannot be `complete`; a satisfied gate needs available sources; every resolved owner ruling and recorded interpretation has a regression case; a case's slices belong to its requirements' packages; `verified` cases need test paths
   - P00.3 linked D-decisions to ADRs via the `adr` field (restricted to `docs/adrs/NNNN-*.md`)
-  - P00 (P00.1-P00.3), P01.1, and P01.2 are marked complete in `work_packages.json` and P01.3 `in_progress`; R27, R28, R29, R30, and R32 are `in_progress` with engine/seat/boundary implementation and test paths; every other requirement and every regression case remains `planned`
+  - P00 (P00.1-P00.3), P01.1, and P01.2 and P01.3 are marked complete in `work_packages.json`; R27, R28, R29, R30, and R32 are `in_progress` with engine/seat/boundary implementation and test paths; every other requirement and every regression case remains `planned`
 - ADRs in `docs/adrs/` (all Accepted 2026-11-24, recording plan defaults):
   - 0001 fixed seats, private resume credentials (hashed, sent in the first websocket message), presence/spectators separate, pause on disconnect (D01, D06)
   - 0002 decide/reduce split, one writer per room, dedupe inside the transaction, domain cursor separate from transport `seq`, injectable RNG, in-memory store then Postgres (D08, D09)
@@ -112,7 +112,8 @@ Primary references:
     - Re-exports `ROOMS` and `validate_unit_state` for existing callers.
   - `app/rooms.py`: `GameRoom`, the in-memory `ROOMS` registry, `make_event`, room creation/lookup, default tokens/units, unit validation, and state snapshots. `GameRoom.mode` is `sandbox` (default) or `enforced` and, with `GameRoom.engine` and `GameRoom.seat_credentials`, cannot be reassigned after creation; an enforced room requires a seated engine (`seated_engine`) for the same game id and a sandbox room refuses one. `create_room(..., mode=, engine=)` is server-side only: `POST /games` and websocket auto-creation always make sandbox rooms
   - `app/commands/emit.py`: `Emit(event_type, payload, audience, actor_player_id)` with audience `sender`/`room`/`others`, plus the private `error()` helper
-  - `app/commands/dispatch.py`: JSON/envelope parsing and mode-aware routing. `TRANSPORT_HANDLERS` (`PING`) work in every room; sandbox rooms then use `SANDBOX_COMMAND_HANDLERS`, one handler per command returning emits; enforced rooms go to `dispatch_enforced`. Handlers never touch sockets
+  - `app/commands/validation.py`: `parse_envelope` validates every incoming envelope (object, allowed fields, `kind`, `type`, `client_msg_id`, `expected_state_version`, object payload) and, for commands in the schema, the payload against the embedded `PROTOCOL_SCHEMA` via a small JSON Schema subset validator (`schema_error`)
+  - `app/commands/dispatch.py`: JSON parsing, envelope validation, and mode-aware routing. `TRANSPORT_HANDLERS` (`PING`) work in every room; sandbox rooms then use `SANDBOX_COMMAND_HANDLERS`, one handler per command returning emits; enforced rooms go to `dispatch_enforced`. Handlers never touch sockets
   - `app/commands/enforced.py`: `dispatch_enforced` refuses `SANDBOX_ONLY_COMMANDS` (`MOVE_TOKEN`, `ACTIVATE_TOKEN`, `ROLL_DICE`, `REQUEST_UNDO`, `RESPOND_UNDO_REQUEST`) before the rules see them and requires an object payload.
     - `CLAIM_SEAT` goes through the engine, then the room issues a resume credential, binds the connection, and sends a private `SEAT_CREDENTIAL`.
     - `RESUME_SEAT` checks a credential and binds the connection to that seat.
@@ -202,7 +203,7 @@ Primary references:
     - enforces bounds (`count: 1..20`, `sides: 2..1000`, `modifier: -1000..1000`)
     - rolls server-side via `secrets`
     - broadcasts `DICE_ROLLED` with `rolls`, `total`, `notation`, and `client_msg_id`
-  - emits `ERROR` events for bad input/unknown commands
+  - emits `ERROR` events for bad input/unknown commands; every envelope and schema-defined payload is validated first (see `docs/protocol.md`, Validation), so handler-level type checks are now mostly a second line of defence
   - cleans up a sandbox room when its last connection leaves; enforced rooms are kept (see `docs/protocol.md`, Enforced rooms)
 
 ### Frontend (`apps/web/src/ui`)
@@ -279,6 +280,8 @@ Primary references:
   - serves as CI smoke test for end-to-end system validation
 - `services/api/tests/test_engine.py`
   - commits, state version versus event position, rejections and empty plans changing nothing, reducer failure committing nothing, replay/rehydration without `decide`, live and replay reducers seeing identical canonical events, stale-writer conflicts, all-or-nothing appends, unstorable events, detached history, per-game streams and cursor reads
+- `services/api/tests/test_validation.py`
+  - generated types match the schema file and keep mixed required/optional keys, every command the web client sends validates, payload problems are named, the schema subset (oneOf/null, arrays, `$ref` enums), and enforced-room `RESYNC`
 - `services/api/tests/test_transactions.py`
   - draws recorded as facts and resumed, replay without drawing, rules unable to fake draws or reject after drawing or draw forever, draw validation, RNG sources
   - retries returning the original receipt before the version check without redrawing, reused IDs, stale versions refused before deciding, receipts only for commits and per actor, receipts written only with their commit
@@ -319,12 +322,7 @@ Primary references:
 ## Next Recommended Tasks
 - Follow `rules-roadmap/README.md` and the P00-P15 plan; the old Phase 0-10 numbering is superseded.
 - The generic activation/board specification (G01, source `GENERIC-BOARD`) is the open owner-content input; it blocks only P12.1-P12.3. Named faction sources are later work. No further owner rule decision blocks P00/P01.
-- P00, P01.1, and P01.2 are complete; P01.3 part 1 (lock, RNG, receipts, versions, cursors) is done. Next, P01.3 part 2:
-  - typed schema validation of incoming envelopes in every room, which also fixes the `[1]` crash and the `ERROR.received` schema mismatch;
-  - the Python generator's all-or-nothing `total=False` for mixed required/optional fields;
-  - a full snapshot/resync command for enforced rooms, with a rules-state projection hook.
-
-  Envelope validation changes what sandbox clients see on malformed input, so update the golden transcript deliberately and get the owner's OK before merging.
+- P00 and P01.1-P01.3 are complete. Priority now is a playable MVP (owner, 2026-11-30): finish P01.4 (typed error codes on the wire and the protocol-version handshake) compactly, then move to P02 (generic profiles/warbands) and the web client for enforced rooms, rather than further hardening.
 - Every slice from now on updates requirement status/evidence, regression case status/test paths, and slice status in `services/api/app/rules/provenance/data/`. When a new source ambiguity appears, add an open Q-question or an I-interpretation there rather than hiding it in code.
 - Apply corrected Q05 throughout P10/P11: definition-level close-ranks prohibitions include Improvised Projectiles; test every listed restriction, combinations, additional restricting definitions, and an eligible ordinary foot defender.
 - Continue P01 with the rest of P01.3 (above) and typed error codes plus the protocol-version handshake (P01.4, ADR 0003) before adding rules-dependent commands. The enforced routing boundary, sandbox-only command refusal, seats, pause/resume, room lock, receipts, versions, cursors, and recorded draws already exist.
@@ -350,7 +348,7 @@ Primary references:
 - Presence identities are ephemeral per websocket and not stable across reconnect.
 - In-memory room state means process restart loses all games.
 - The websocket handler is now transport-only; command dispatch and join/leave policy live in `app/commands/`. The sandbox leave policy still auto-passes the active player's turn (by design; enforced rooms pause instead), and handlers still run unserialized across a room's connections (P01.3).
-- Enforced rooms exist only server-side and in tests (via the non-SAGA `TallyRules`). They still send the sandbox-shaped HELLO (tokens, units, turn, undo) before `TABLE_SNAPSHOT`; there is no rules-state snapshot or resync command yet (P01.3 part 2). A reducer exception propagates out of `dispatch_message` and closes that connection (nothing is committed).
+- Enforced rooms exist only server-side and in tests (via the non-SAGA `TallyRules`). They still send the sandbox-shaped HELLO (tokens, units, turn, undo) before `TABLE_SNAPSHOT`; `RESYNC` replays events and the table snapshot, but there is no projection of rules state until a real rules runtime exists. A reducer exception propagates out of `dispatch_message` and closes that connection (nothing is committed).
 - The room lock is held while events are sent, so one slow client slows its whole room. Engine draws come from `SystemRng` unless a room's engine is given another `Rng`. Sandbox `ROLL_DICE` and initiative still use `secrets` directly; they are bootstrap-only and refused in enforced rooms.
 - Receipts live in memory with their streams and grow without bound per game; durable receipts and retention are P14.
 - Seat limits:
@@ -360,10 +358,8 @@ Primary references:
   - Credential issuance happens right after the `SEAT_CLAIMED` commit rather than inside it; P14 must store the digest in the same transaction.
 - Test harness: leaving a websocket context in the test client cancels the server task after its first send, cutting disconnect handling short. Tests that check several disconnect messages must `close(1000)` the socket and read the other clients before leaving the context (see `Client.close` in `test_seats.py` and the transcript's `disconnect`).
 - `InMemoryEventStore` streams are not removed with their room and are lost on restart; durability is P14.
-- Pre-existing schema mismatch: `ERROR.payload` in `schemas/protocol.json` has `additionalProperties: false`, but unknown-command and bad-kind errors also send `received`. Resolve with typed envelope validation in P01.3 or the error-code change in P01.4.
 - Test harness: a `TestClient` used without `with` gives every websocket its own event-loop thread, so server handlers for different clients run on different loops and a cross-loop broadcast can lose a wake-up and hang. On CI's Python 3.11 with locked dependencies, `main` hung in about 12% of full-suite runs (7 of 60), always in multi-client tests. All API tests now use the shared `client` fixture in `services/api/tests/conftest.py`, which enters `with TestClient(app)` so every connection shares one loop; new websocket tests must use it.
-- Pre-existing: a websocket message that is valid JSON but not an object (e.g. `[1]`) raises in `dispatch_message` and closes that connection, running the leave policy. Kept unchanged by the behavior-preserving extraction; fix with typed envelope validation in P01.3.
-- Generated protocol types are now partially adopted, but runtime validation still relies on custom parsing/guards; full Phase 2 duplicate-type cleanup is still pending.
+- Generated protocol types are partially adopted. Incoming commands are now schema-validated, but outgoing events are not, and the web client still has its own parsers; full Phase 2 duplicate-type cleanup is still pending. Sandbox handler error messages for bad payload types are now mostly unreachable (schema errors come first).
 - Unit ownership is currently nullable and default units are temporarily anchored to single visual tokens; setup/deployment needs to assign owners before unit state can drive SAGA dice or activation legality.
 - Rules-module work may use canonical game names/labels for units, terrain, special rules, battle-board abilities, scenarios, and similar terms. The remaining content boundary is copied prose, published examples, battle-board layout, artwork, and other expressive source material.
 - Full rules enforcement will require richer unit geometry than the current single-token movement model, including formation, base footprint, contact, line-of-sight, terrain overlap, and casualty-removal validation.

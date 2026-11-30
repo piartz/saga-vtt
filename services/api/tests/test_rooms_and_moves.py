@@ -424,7 +424,7 @@ def test_roll_dice_rejects_invalid_payload(client: TestClient) -> None:
 
         event: Dict[str, Any] = ws.receive_json()
         assert event["type"] == "ERROR"
-        assert event["payload"]["message"] == "ROLL_DICE count must be an integer between 1 and 20."
+        assert event["payload"]["message"] == "Invalid ROLL_DICE: payload.count must be at least 1."
 
 
 def test_activate_token_rejects_when_game_not_running(client: TestClient) -> None:
