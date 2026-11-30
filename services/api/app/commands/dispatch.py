@@ -16,6 +16,7 @@ from typing import Any
 
 from app.commands.emit import Emit, error
 from app.commands.enforced import dispatch_enforced
+from app.commands.validation import EnvelopeError, parse_envelope
 from app.commands.sandbox import (
     apply_activate_token,
     apply_choose_turn_order,
@@ -170,27 +171,30 @@ SANDBOX_COMMAND_HANDLERS: dict[str, CommandHandler] = {
 
 
 def dispatch_message(room: GameRoom, actor: str, text: str) -> list[Emit]:
-    """Parse one websocket text message and return the events it produces."""
+    """Parse and validate one websocket text message and return the events it produces."""
     try:
         data = json.loads(text)
     except json.JSONDecodeError:
         return error(actor, "Invalid JSON")
 
-    if data.get("kind") != "COMMAND":
-        return error(actor, "Envelope kind must be COMMAND.", received=data)
+    envelope = parse_envelope(data)
+    if isinstance(envelope, EnvelopeError):
+        return _envelope_error(actor, envelope.message, envelope.client_msg_id)
 
-    command_type = data.get("type")
-    if not isinstance(command_type, str):
-        return error(actor, "Unknown command", received=data)
-
-    transport_handler = TRANSPORT_HANDLERS.get(command_type)
+    transport_handler = TRANSPORT_HANDLERS.get(envelope.type)
     if transport_handler is not None:
         return transport_handler(room, actor, data)
 
     if room.mode == "enforced":
-        return dispatch_enforced(room, actor, command_type, data)
+        return dispatch_enforced(room, actor, envelope)
 
-    handler = SANDBOX_COMMAND_HANDLERS.get(command_type)
+    handler = SANDBOX_COMMAND_HANDLERS.get(envelope.type)
     if handler is None:
-        return error(actor, "Unknown command", received=data)
+        return _envelope_error(actor, f"Unknown command {envelope.type}", envelope.client_msg_id)
     return handler(room, actor, data)
+
+
+def _envelope_error(actor: str, message: str, client_msg_id: str | None) -> list[Emit]:
+    if client_msg_id is None:
+        return error(actor, message)
+    return error(actor, message, client_msg_id=client_msg_id)

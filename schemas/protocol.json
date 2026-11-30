@@ -330,6 +330,16 @@
         },
         "additionalProperties": false
       }
+    },
+
+    "RESYNC": {
+      "payload": {
+        "type": "object",
+        "properties": {
+          "after_position": {"type": "integer", "minimum": 0}
+        },
+        "additionalProperties": false
+      }
     }
   },
 

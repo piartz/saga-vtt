@@ -191,7 +191,9 @@ The infrastructure is ready, but the codebase still uses inline types. Here's th
 
 **Testing**: All existing tests should pass without modification
 
-### Phase 3: Runtime Validation (Optional, Future)
+### Phase 3: Runtime Validation (incoming commands done)
+
+**Status**: incoming commands are validated (P01.3). `tools/generate_types.py` embeds the schema as `PROTOCOL_SCHEMA` in `protocol_generated.py`, and `services/api/app/commands/validation.py` checks every envelope and every schema-defined command payload against it with a small validator for the JSON Schema subset the protocol uses (no new dependency). Optional properties are generated as `NotRequired[...]`, so mixed required/optional payloads keep their required keys. Outgoing events and the web client are not validated yet.
 
 **Goal**: Validate incoming commands and outgoing events against schema
 

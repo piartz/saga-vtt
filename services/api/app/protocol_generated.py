@@ -5,7 +5,7 @@ This file is generated from schemas/protocol.json
 Run 'poetry run python tools/generate_types.py' to regenerate
 """
 
-from typing import List, Literal, TypedDict
+from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -67,8 +67,8 @@ class UndoState(TypedDict):
     pending_request: UndoRequest | None
     undo_used_this_turn_player_ids: List[str]
 
-class PingPayload(TypedDict, total=False):
-    client_time: str
+class PingPayload(TypedDict):
+    client_time: NotRequired[str]
 
 TableStatus = Literal["seating", "active", "paused"]
 class SeatState(TypedDict):
@@ -79,8 +79,8 @@ class SeatState(TypedDict):
 
 # Command Payloads
 
-class PINGPayload(TypedDict, total=False):
-    client_time: str
+class PINGPayload(TypedDict):
+    client_time: NotRequired[str]
 
 class MOVE_TOKENPayload(TypedDict):
     token_id: str
@@ -106,10 +106,10 @@ class REQUEST_UNDOPayload(TypedDict):
 class RESPOND_UNDO_REQUESTPayload(TypedDict):
     accept: bool
 
-class ROLL_DICEPayload(TypedDict, total=False):
+class ROLL_DICEPayload(TypedDict):
     count: int
     sides: int
-    modifier: int
+    modifier: NotRequired[int]
 
 class CLAIM_SEATPayload(TypedDict):
     seat_id: str
@@ -117,7 +117,10 @@ class CLAIM_SEATPayload(TypedDict):
 class RESUME_SEATPayload(TypedDict):
     resume_credential: str
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT"]
+class RESYNCPayload(TypedDict):
+    after_position: NotRequired[int]
+
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "RESYNC"]
 
 
 # Event Payloads
@@ -196,9 +199,9 @@ class DICE_ROLLEDPayload(TypedDict):
     notation: str
     client_msg_id: str
 
-class ERRORPayload(TypedDict, total=False):
+class ERRORPayload(TypedDict):
     message: str
-    client_msg_id: str
+    client_msg_id: NotRequired[str]
 
 class TABLE_SNAPSHOTPayload(TypedDict):
     state_version: int
@@ -234,3 +237,1070 @@ class COMMAND_RECEIPTPayload(TypedDict):
     duplicate: bool
 
 EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT"]
+
+
+# The protocol schema itself, for runtime validation.
+PROTOCOL_SCHEMA: Dict[str, Any] = {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "https://saga-vtt.dev/schemas/protocol.json",
+    "title": "Saga VTT Protocol Schema",
+    "description": "Single source of truth for all WebSocket commands and events",
+    "definitions": {
+        "ActivationType": {
+            "type": "string",
+            "enum": [
+                "move",
+                "charge",
+                "shoot",
+                "rest"
+            ]
+        },
+        "Phase": {
+            "type": "string",
+            "enum": [
+                "lobby",
+                "running"
+            ]
+        },
+        "TurnChoice": {
+            "type": "string",
+            "enum": [
+                "FIRST",
+                "SECOND"
+            ]
+        },
+        "UndoActionType": {
+            "type": "string",
+            "enum": [
+                "MOVE_TOKEN",
+                "ACTIVATE_TOKEN"
+            ]
+        },
+        "Player": {
+            "type": "object",
+            "required": [
+                "id",
+                "label"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": False
+        },
+        "Token": {
+            "type": "object",
+            "required": [
+                "id",
+                "label",
+                "x_mm",
+                "y_mm",
+                "r_mm",
+                "activation_count_this_turn",
+                "last_activation_type"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "x_mm": {
+                    "type": "integer"
+                },
+                "y_mm": {
+                    "type": "integer"
+                },
+                "r_mm": {
+                    "type": "integer"
+                },
+                "activation_count_this_turn": {
+                    "type": "integer"
+                },
+                "last_activation_type": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/ActivationType"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "additionalProperties": False
+        },
+        "Unit": {
+            "type": "object",
+            "required": [
+                "id",
+                "label",
+                "owner_player_id",
+                "unit_type_id",
+                "figure_count",
+                "fatigue",
+                "activation_count_this_turn",
+                "token_id"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "owner_player_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "unit_type_id": {
+                    "type": "string"
+                },
+                "figure_count": {
+                    "type": "integer"
+                },
+                "fatigue": {
+                    "type": "integer"
+                },
+                "activation_count_this_turn": {
+                    "type": "integer"
+                },
+                "token_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "additionalProperties": False
+        },
+        "Board": {
+            "type": "object",
+            "required": [
+                "width_mm",
+                "height_mm"
+            ],
+            "properties": {
+                "width_mm": {
+                    "type": "integer"
+                },
+                "height_mm": {
+                    "type": "integer"
+                }
+            },
+            "additionalProperties": False
+        },
+        "RulesModule": {
+            "type": "object",
+            "required": [
+                "id",
+                "name",
+                "version"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": False
+        },
+        "TurnState": {
+            "type": "object",
+            "required": [
+                "phase",
+                "round",
+                "active_player_id"
+            ],
+            "properties": {
+                "phase": {
+                    "$ref": "#/definitions/Phase"
+                },
+                "round": {
+                    "type": "integer"
+                },
+                "active_player_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "additionalProperties": False
+        },
+        "InitiativeState": {
+            "type": "object",
+            "required": [
+                "winner_player_id",
+                "loser_player_id",
+                "winner_roll",
+                "loser_roll",
+                "chooser_choice",
+                "first_player_id",
+                "second_player_id"
+            ],
+            "properties": {
+                "winner_player_id": {
+                    "type": "string"
+                },
+                "loser_player_id": {
+                    "type": "string"
+                },
+                "winner_roll": {
+                    "type": "integer"
+                },
+                "loser_roll": {
+                    "type": "integer"
+                },
+                "chooser_choice": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/TurnChoice"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "first_player_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "second_player_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "additionalProperties": False
+        },
+        "UndoRequest": {
+            "type": "object",
+            "required": [
+                "requester_player_id",
+                "responder_player_id",
+                "action_type",
+                "token_id"
+            ],
+            "properties": {
+                "requester_player_id": {
+                    "type": "string"
+                },
+                "responder_player_id": {
+                    "type": "string"
+                },
+                "action_type": {
+                    "$ref": "#/definitions/UndoActionType"
+                },
+                "token_id": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": False
+        },
+        "UndoState": {
+            "type": "object",
+            "required": [
+                "pending_request",
+                "undo_used_this_turn_player_ids"
+            ],
+            "properties": {
+                "pending_request": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/UndoRequest"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "undo_used_this_turn_player_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
+        "PingPayload": {
+            "type": "object",
+            "properties": {
+                "client_time": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": False
+        },
+        "TableStatus": {
+            "type": "string",
+            "enum": [
+                "seating",
+                "active",
+                "paused"
+            ]
+        },
+        "SeatState": {
+            "type": "object",
+            "required": [
+                "seat_id",
+                "claimed",
+                "connected"
+            ],
+            "properties": {
+                "seat_id": {
+                    "type": "string"
+                },
+                "claimed": {
+                    "type": "boolean"
+                },
+                "connected": {
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": False
+        }
+    },
+    "commands": {
+        "PING": {
+            "payload": {
+                "type": "object",
+                "properties": {
+                    "client_time": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "MOVE_TOKEN": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "token_id",
+                    "x_mm",
+                    "y_mm"
+                ],
+                "properties": {
+                    "token_id": {
+                        "type": "string"
+                    },
+                    "x_mm": {
+                        "type": "integer"
+                    },
+                    "y_mm": {
+                        "type": "integer"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ACTIVATE_TOKEN": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "token_id",
+                    "activation_type"
+                ],
+                "properties": {
+                    "token_id": {
+                        "type": "string"
+                    },
+                    "activation_type": {
+                        "$ref": "#/definitions/ActivationType"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "START_GAME": {
+            "payload": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False
+            }
+        },
+        "CHOOSE_TURN_ORDER": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "choice"
+                ],
+                "properties": {
+                    "choice": {
+                        "$ref": "#/definitions/TurnChoice"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "END_TURN": {
+            "payload": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False
+            }
+        },
+        "REQUEST_UNDO": {
+            "payload": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False
+            }
+        },
+        "RESPOND_UNDO_REQUEST": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "accept"
+                ],
+                "properties": {
+                    "accept": {
+                        "type": "boolean"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ROLL_DICE": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "sides"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                    },
+                    "sides": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 1000
+                    },
+                    "modifier": {
+                        "type": "integer",
+                        "minimum": -1000,
+                        "maximum": 1000
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "CLAIM_SEAT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "RESUME_SEAT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "resume_credential"
+                ],
+                "properties": {
+                    "resume_credential": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "RESYNC": {
+            "payload": {
+                "type": "object",
+                "properties": {
+                    "after_position": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
+                "additionalProperties": False
+            }
+        }
+    },
+    "events": {
+        "PONG": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "echo"
+                ],
+                "properties": {
+                    "echo": {
+                        "$ref": "#/definitions/PingPayload"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "HELLO": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "game_id",
+                    "protocol_version",
+                    "board",
+                    "tokens",
+                    "units",
+                    "players",
+                    "self_player_id",
+                    "turn",
+                    "initiative",
+                    "undo",
+                    "rules_module"
+                ],
+                "properties": {
+                    "game_id": {
+                        "type": "string"
+                    },
+                    "protocol_version": {
+                        "type": "integer"
+                    },
+                    "board": {
+                        "$ref": "#/definitions/Board"
+                    },
+                    "tokens": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/Token"
+                        }
+                    },
+                    "units": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/Unit"
+                        }
+                    },
+                    "players": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/Player"
+                        }
+                    },
+                    "rules_module": {
+                        "$ref": "#/definitions/RulesModule"
+                    },
+                    "self_player_id": {
+                        "type": "string"
+                    },
+                    "turn": {
+                        "$ref": "#/definitions/TurnState"
+                    },
+                    "initiative": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/definitions/InitiativeState"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "undo": {
+                        "$ref": "#/definitions/UndoState"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "PLAYER_JOINED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "player"
+                ],
+                "properties": {
+                    "player": {
+                        "$ref": "#/definitions/Player"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "PLAYER_LEFT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "player_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "INITIATIVE_ROLLED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "initiative"
+                ],
+                "properties": {
+                    "initiative": {
+                        "$ref": "#/definitions/InitiativeState"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TURN_ORDER_CHOSEN": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "initiative"
+                ],
+                "properties": {
+                    "initiative": {
+                        "$ref": "#/definitions/InitiativeState"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "GAME_STARTED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "turn",
+                    "undo"
+                ],
+                "properties": {
+                    "turn": {
+                        "$ref": "#/definitions/TurnState"
+                    },
+                    "undo": {
+                        "$ref": "#/definitions/UndoState"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "INITIATIVE_RESET": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "reason"
+                ],
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "enum": [
+                            "player_joined",
+                            "player_left"
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TURN_CHANGED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "turn",
+                    "tokens",
+                    "undo"
+                ],
+                "properties": {
+                    "turn": {
+                        "$ref": "#/definitions/TurnState"
+                    },
+                    "tokens": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/Token"
+                        }
+                    },
+                    "undo": {
+                        "$ref": "#/definitions/UndoState"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TOKEN_MOVED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "client_msg_id"
+                ],
+                "properties": {
+                    "token": {
+                        "$ref": "#/definitions/Token"
+                    },
+                    "client_msg_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TOKEN_ACTIVATED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "client_msg_id"
+                ],
+                "properties": {
+                    "token": {
+                        "$ref": "#/definitions/Token"
+                    },
+                    "client_msg_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNDO_REQUESTED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "request",
+                    "undo"
+                ],
+                "properties": {
+                    "request": {
+                        "$ref": "#/definitions/UndoRequest"
+                    },
+                    "undo": {
+                        "$ref": "#/definitions/UndoState"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNDO_APPLIED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "request",
+                    "token",
+                    "undo"
+                ],
+                "properties": {
+                    "request": {
+                        "$ref": "#/definitions/UndoRequest"
+                    },
+                    "token": {
+                        "$ref": "#/definitions/Token"
+                    },
+                    "undo": {
+                        "$ref": "#/definitions/UndoState"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNDO_REJECTED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "request",
+                    "undo"
+                ],
+                "properties": {
+                    "request": {
+                        "$ref": "#/definitions/UndoRequest"
+                    },
+                    "undo": {
+                        "$ref": "#/definitions/UndoState"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNDO_CANCELLED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "reason",
+                    "undo"
+                ],
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "enum": [
+                            "player_left"
+                        ]
+                    },
+                    "undo": {
+                        "$ref": "#/definitions/UndoState"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "DICE_ROLLED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "sides",
+                    "modifier",
+                    "rolls",
+                    "total",
+                    "notation",
+                    "client_msg_id"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "sides": {
+                        "type": "integer"
+                    },
+                    "modifier": {
+                        "type": "integer"
+                    },
+                    "rolls": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "notation": {
+                        "type": "string"
+                    },
+                    "client_msg_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ERROR": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "client_msg_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TABLE_SNAPSHOT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "state_version",
+                    "position",
+                    "status",
+                    "seats",
+                    "self_seat_id"
+                ],
+                "properties": {
+                    "state_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "position": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "status": {
+                        "$ref": "#/definitions/TableStatus"
+                    },
+                    "seats": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/SeatState"
+                        }
+                    },
+                    "self_seat_id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "SEAT_CLAIMED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "SEAT_CREDENTIAL": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "resume_credential"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "resume_credential": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "SEAT_RESUMED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "SEAT_PRESENCE": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "connected"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "connected": {
+                        "type": "boolean"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "GAME_PAUSED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "absent_seat_ids"
+                ],
+                "properties": {
+                    "absent_seat_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "GAME_RESUMED": {
+            "payload": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False
+            }
+        },
+        "COMMAND_RECEIPT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "client_msg_id",
+                    "state_version",
+                    "positions",
+                    "duplicate"
+                ],
+                "properties": {
+                    "client_msg_id": {
+                        "type": "string"
+                    },
+                    "state_version": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "positions": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    "duplicate": {
+                        "type": "boolean"
+                    }
+                },
+                "additionalProperties": False
+            }
+        }
+    }
+}

@@ -99,14 +99,14 @@ class Session:
         """
         if not self.sockets:
             return
-        marker = next(self.markers)
+        marker = f"sync-{next(self.markers)}"
         sender = sender or next(iter(self.sockets))
         self.sockets[sender].send_text(
-            json.dumps({"kind": "COMMAND", "type": "PING", "payload": {"marker": marker}})
+            json.dumps({"kind": "COMMAND", "type": "PING", "payload": {"client_time": marker}})
         )
         for name in self.sockets:
             self._read_until(
-                name, lambda e: e["type"] == "PONG" and e["payload"]["echo"] == {"marker": marker}
+                name, lambda e: e["type"] == "PONG" and e["payload"]["echo"] == {"client_time": marker}
             )
 
     def _read_until(self, name: str, is_last: Callable[[dict[str, Any]], bool]) -> None:

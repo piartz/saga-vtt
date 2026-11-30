@@ -53,6 +53,23 @@ def json_schema_type_to_python(schema: Dict[str, Any], definitions: Dict[str, An
     return "Any"
 
 
+def typed_dict(name: str, schema: Dict[str, Any], definitions: Dict[str, Any]) -> str:
+    """A TypedDict for an object schema. Optional properties are NotRequired, so required ones
+    stay required even when a schema mixes both."""
+    props = schema.get("properties", {})
+    required = set(schema.get("required", []))
+    lines = [f"class {name}(TypedDict):\n"]
+    if not props:
+        lines.append("    pass\n")
+    for key, prop_schema in props.items():
+        py_type = json_schema_type_to_python(prop_schema, definitions)
+        if key not in required:
+            py_type = f"NotRequired[{py_type}]"
+        lines.append(f"    {key}: {py_type}\n")
+    lines.append("\n")
+    return "".join(lines)
+
+
 def generate_definitions(definitions: Dict[str, Any]) -> str:
     """Generate Python TypedDicts for schema definitions"""
     lines = []
@@ -66,99 +83,38 @@ def generate_definitions(definitions: Dict[str, Any]) -> str:
             lines.append(f"{name} = Literal[{values}]\n")
 
         elif schema_type == "object":
-            # Generate TypedDict
-            props = schema.get("properties", {})
-            required = set(schema.get("required", []))
-
-            if len(required) < len(props) and len(props) > 0:
-                lines.append(f"class {name}(TypedDict, total=False):\n")
-            else:
-                lines.append(f"class {name}(TypedDict):\n")
-
-            if not props:
-                lines.append("    pass\n")
-            else:
-                # All fields
-                for key, prop_schema in props.items():
-                    py_type = json_schema_type_to_python(prop_schema, definitions)
-                    lines.append(f"    {key}: {py_type}\n")
-
-            lines.append("\n")
+            lines.append(typed_dict(name, schema, definitions))
 
     return "".join(lines)
 
 
 def generate_command_payloads(commands: Dict[str, Any], definitions: Dict[str, Any]) -> str:
     """Generate TypedDicts for command payloads"""
-    lines = []
-    lines.append("# Command Payloads\n\n")
-
+    lines = ["# Command Payloads\n\n"]
     for name, command_schema in commands.items():
-        payload_type_name = f"{name}Payload"
-        payload_schema = command_schema["payload"]
-        props = payload_schema.get("properties", {})
-        required = set(payload_schema.get("required", []))
+        lines.append(typed_dict(f"{name}Payload", command_schema["payload"], definitions))
 
-        if not props:
-            # Empty payload
-            lines.append(f"class {payload_type_name}(TypedDict):\n")
-            lines.append("    pass\n")
-        else:
-            # Generate TypedDict with proper required/optional handling
-            has_optional = len(required) < len(props)
-
-            if has_optional:
-                lines.append(f"class {payload_type_name}(TypedDict, total=False):\n")
-            else:
-                lines.append(f"class {payload_type_name}(TypedDict):\n")
-
-            for key, prop_schema in props.items():
-                py_type = json_schema_type_to_python(prop_schema, definitions)
-                lines.append(f"    {key}: {py_type}\n")
-
-        lines.append("\n")
-
-    # Generate CommandType literal
     command_names = ", ".join(f'"{name}"' for name in commands.keys())
     lines.append(f"CommandType = Literal[{command_names}]\n\n")
-
     return "".join(lines)
 
 
 def generate_event_payloads(events: Dict[str, Any], definitions: Dict[str, Any]) -> str:
     """Generate TypedDicts for event payloads"""
-    lines = []
-    lines.append("# Event Payloads\n\n")
-
+    lines = ["# Event Payloads\n\n"]
     for name, event_schema in events.items():
-        payload_type_name = f"{name}Payload"
-        payload_schema = event_schema["payload"]
-        props = payload_schema.get("properties", {})
-        required = set(payload_schema.get("required", []))
+        lines.append(typed_dict(f"{name}Payload", event_schema["payload"], definitions))
 
-        if not props:
-            # Empty payload
-            lines.append(f"class {payload_type_name}(TypedDict):\n")
-            lines.append("    pass\n")
-        else:
-            has_optional = len(required) < len(props)
-
-            if has_optional:
-                lines.append(f"class {payload_type_name}(TypedDict, total=False):\n")
-            else:
-                lines.append(f"class {payload_type_name}(TypedDict):\n")
-
-            for key, prop_schema in props.items():
-                py_type = json_schema_type_to_python(prop_schema, definitions)
-                lines.append(f"    {key}: {py_type}\n")
-
-        lines.append("\n")
-
-    # Generate EventType literal
     event_names = ", ".join(f'"{name}"' for name in events.keys())
     lines.append(f"EventType = Literal[{event_names}]\n")
-
     return "".join(lines)
+
+
+def generate_schema_literal(schema: Dict[str, Any]) -> str:
+    """Embed the schema so the server validates incoming commands against the same source."""
+    body = json.dumps(schema, indent=4, sort_keys=False)
+    body = body.replace(": true", ": True").replace(": false", ": False").replace(": null", ": None")
+    return f"\n\n# The protocol schema itself, for runtime validation.\nPROTOCOL_SCHEMA: Dict[str, Any] = {body}\n"
 
 
 def main():
@@ -176,7 +132,7 @@ This file is generated from schemas/protocol.json
 Run 'poetry run python tools/generate_types.py' to regenerate
 """
 
-from typing import List, Literal, TypedDict
+from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
 '''
 
@@ -185,6 +141,7 @@ from typing import List, Literal, TypedDict
     events = generate_event_payloads(schema["events"], schema["definitions"])
 
     output = header + definitions + "\n" + commands + "\n" + events
+    output += generate_schema_literal(schema)
 
     # Write output
     with open(OUTPUT_PATH, "w") as f:
