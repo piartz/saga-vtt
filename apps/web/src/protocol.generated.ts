@@ -86,6 +86,21 @@ export interface PingPayload {
 
 export type TableStatus = "seating" | "active" | "paused";
 
+export interface BundlePurchase {
+  profile_id: string;
+  points: number;
+}
+
+export interface BundleExchange {
+  give: string;
+  take: string;
+}
+
+export interface FigureCount {
+  profile_id: string;
+  count: number;
+}
+
 export interface SeatState {
   seat_id: string;
   claimed: boolean;
@@ -137,11 +152,16 @@ export type RESUME_SEATPayload = {
   resume_credential: string;
 };
 
+export type SUBMIT_RECRUITMENTPayload = {
+  bundles: BundlePurchase[];
+  exchange: BundleExchange | null;
+};
+
 export type RESYNCPayload = {
   after_position?: number;
 };
 
-export type CommandType = "PING" | "MOVE_TOKEN" | "ACTIVATE_TOKEN" | "START_GAME" | "CHOOSE_TURN_ORDER" | "END_TURN" | "REQUEST_UNDO" | "RESPOND_UNDO_REQUEST" | "ROLL_DICE" | "CLAIM_SEAT" | "RESUME_SEAT" | "RESYNC";
+export type CommandType = "PING" | "MOVE_TOKEN" | "ACTIVATE_TOKEN" | "START_GAME" | "CHOOSE_TURN_ORDER" | "END_TURN" | "REQUEST_UNDO" | "RESPOND_UNDO_REQUEST" | "ROLL_DICE" | "CLAIM_SEAT" | "RESUME_SEAT" | "SUBMIT_RECRUITMENT" | "RESYNC";
 
 export interface CommandEnvelope {
   kind: "COMMAND";
@@ -287,7 +307,18 @@ export type COMMAND_RECEIPTPayload = {
   duplicate: boolean;
 };
 
-export type EventType = "PONG" | "HELLO" | "PLAYER_JOINED" | "PLAYER_LEFT" | "INITIATIVE_ROLLED" | "TURN_ORDER_CHOSEN" | "GAME_STARTED" | "INITIATIVE_RESET" | "TURN_CHANGED" | "TOKEN_MOVED" | "TOKEN_ACTIVATED" | "UNDO_REQUESTED" | "UNDO_APPLIED" | "UNDO_REJECTED" | "UNDO_CANCELLED" | "DICE_ROLLED" | "ERROR" | "TABLE_SNAPSHOT" | "SEAT_CLAIMED" | "SEAT_CREDENTIAL" | "SEAT_RESUMED" | "SEAT_PRESENCE" | "GAME_PAUSED" | "GAME_RESUMED" | "COMMAND_RECEIPT";
+export type RECRUITMENT_SUBMITTEDPayload = {
+  seat_id: string;
+  bundles: BundlePurchase[];
+  exchange: BundleExchange | null;
+  figures: FigureCount[];
+};
+
+export type PHASE_CHANGEDPayload = {
+  phase: "recruitment" | "deployment";
+};
+
+export type EventType = "PONG" | "HELLO" | "PLAYER_JOINED" | "PLAYER_LEFT" | "INITIATIVE_ROLLED" | "TURN_ORDER_CHOSEN" | "GAME_STARTED" | "INITIATIVE_RESET" | "TURN_CHANGED" | "TOKEN_MOVED" | "TOKEN_ACTIVATED" | "UNDO_REQUESTED" | "UNDO_APPLIED" | "UNDO_REJECTED" | "UNDO_CANCELLED" | "DICE_ROLLED" | "ERROR" | "TABLE_SNAPSHOT" | "SEAT_CLAIMED" | "SEAT_CREDENTIAL" | "SEAT_RESUMED" | "SEAT_PRESENCE" | "GAME_PAUSED" | "GAME_RESUMED" | "COMMAND_RECEIPT" | "RECRUITMENT_SUBMITTED" | "PHASE_CHANGED";
 
 export interface EventEnvelope {
   kind: "EVENT";

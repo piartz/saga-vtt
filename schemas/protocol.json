@@ -192,6 +192,36 @@
       "enum": ["seating", "active", "paused"]
     },
 
+    "BundlePurchase": {
+      "type": "object",
+      "required": ["profile_id", "points"],
+      "properties": {
+        "profile_id": {"type": "string"},
+        "points": {"type": "integer", "minimum": 1, "maximum": 8}
+      },
+      "additionalProperties": false
+    },
+
+    "BundleExchange": {
+      "type": "object",
+      "required": ["give", "take"],
+      "properties": {
+        "give": {"type": "string"},
+        "take": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+
+    "FigureCount": {
+      "type": "object",
+      "required": ["profile_id", "count"],
+      "properties": {
+        "profile_id": {"type": "string"},
+        "count": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": false
+    },
+
     "SeatState": {
       "type": "object",
       "required": ["seat_id", "claimed", "connected"],
@@ -328,6 +358,26 @@
         "required": ["resume_credential"],
         "properties": {
           "resume_credential": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "SUBMIT_RECRUITMENT": {
+      "payload": {
+        "type": "object",
+        "required": ["bundles", "exchange"],
+        "properties": {
+          "bundles": {
+            "type": "array",
+            "items": {"$ref": "#/definitions/BundlePurchase"}
+          },
+          "exchange": {
+            "oneOf": [
+              {"$ref": "#/definitions/BundleExchange"},
+              {"type": "null"}
+            ]
+          }
         },
         "additionalProperties": false
       }
@@ -689,6 +739,42 @@
             "items": {"type": "integer", "minimum": 1}
           },
           "duplicate": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "RECRUITMENT_SUBMITTED": {
+      "payload": {
+        "type": "object",
+        "required": ["seat_id", "bundles", "exchange", "figures"],
+        "properties": {
+          "seat_id": {"type": "string"},
+          "bundles": {
+            "type": "array",
+            "items": {"$ref": "#/definitions/BundlePurchase"}
+          },
+          "exchange": {
+            "oneOf": [
+              {"$ref": "#/definitions/BundleExchange"},
+              {"type": "null"}
+            ]
+          },
+          "figures": {
+            "type": "array",
+            "items": {"$ref": "#/definitions/FigureCount"}
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "PHASE_CHANGED": {
+      "payload": {
+        "type": "object",
+        "required": ["phase"],
+        "properties": {
+          "phase": {"type": "string", "enum": ["recruitment", "deployment"]}
         },
         "additionalProperties": false
       }

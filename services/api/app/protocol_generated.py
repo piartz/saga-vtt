@@ -73,6 +73,18 @@ class PingPayload(TypedDict):
     client_time: NotRequired[str]
 
 TableStatus = Literal["seating", "active", "paused"]
+class BundlePurchase(TypedDict):
+    profile_id: str
+    points: int
+
+class BundleExchange(TypedDict):
+    give: str
+    take: str
+
+class FigureCount(TypedDict):
+    profile_id: str
+    count: int
+
 class SeatState(TypedDict):
     seat_id: str
     claimed: bool
@@ -119,10 +131,14 @@ class CLAIM_SEATPayload(TypedDict):
 class RESUME_SEATPayload(TypedDict):
     resume_credential: str
 
+class SUBMIT_RECRUITMENTPayload(TypedDict):
+    bundles: List[BundlePurchase]
+    exchange: BundleExchange | None
+
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "RESYNC"]
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "SUBMIT_RECRUITMENT", "RESYNC"]
 
 
 # Event Payloads
@@ -239,7 +255,16 @@ class COMMAND_RECEIPTPayload(TypedDict):
     positions: List[int]
     duplicate: bool
 
-EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT"]
+class RECRUITMENT_SUBMITTEDPayload(TypedDict):
+    seat_id: str
+    bundles: List[BundlePurchase]
+    exchange: BundleExchange | None
+    figures: List[FigureCount]
+
+class PHASE_CHANGEDPayload(TypedDict):
+    phase: Literal["recruitment", "deployment"]
+
+EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "PHASE_CHANGED"]
 
 
 # The protocol schema itself, for runtime validation.
@@ -580,6 +605,57 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "paused"
             ]
         },
+        "BundlePurchase": {
+            "type": "object",
+            "required": [
+                "profile_id",
+                "points"
+            ],
+            "properties": {
+                "profile_id": {
+                    "type": "string"
+                },
+                "points": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                }
+            },
+            "additionalProperties": False
+        },
+        "BundleExchange": {
+            "type": "object",
+            "required": [
+                "give",
+                "take"
+            ],
+            "properties": {
+                "give": {
+                    "type": "string"
+                },
+                "take": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": False
+        },
+        "FigureCount": {
+            "type": "object",
+            "required": [
+                "profile_id",
+                "count"
+            ],
+            "properties": {
+                "profile_id": {
+                    "type": "string"
+                },
+                "count": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": False
+        },
         "SeatState": {
             "type": "object",
             "required": [
@@ -752,6 +828,34 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "properties": {
                     "resume_credential": {
                         "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "SUBMIT_RECRUITMENT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "bundles",
+                    "exchange"
+                ],
+                "properties": {
+                    "bundles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/BundlePurchase"
+                        }
+                    },
+                    "exchange": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/definitions/BundleExchange"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "additionalProperties": False
@@ -1305,6 +1409,63 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     },
                     "duplicate": {
                         "type": "boolean"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "RECRUITMENT_SUBMITTED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "bundles",
+                    "exchange",
+                    "figures"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "bundles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/BundlePurchase"
+                        }
+                    },
+                    "exchange": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/definitions/BundleExchange"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "figures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/FigureCount"
+                        }
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "PHASE_CHANGED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "phase"
+                ],
+                "properties": {
+                    "phase": {
+                        "type": "string",
+                        "enum": [
+                            "recruitment",
+                            "deployment"
+                        ]
                     }
                 },
                 "additionalProperties": False
