@@ -381,19 +381,23 @@
     "id": "R28",
     "title": "Serialized command transactions",
     "kind": "online_product",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P01", "P05"],
     "sources": [],
-    "decisions": ["D07", "D08"]
+    "decisions": ["D07", "D08"],
+    "implementation_paths": ["services/api/app/engine/runtime.py", "services/api/app/engine/store.py"],
+    "test_paths": ["services/api/tests/test_engine.py"]
   },
   {
     "id": "R29",
     "title": "Audited randomness and deterministic replay",
     "kind": "online_product",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P01", "P06", "P14"],
     "sources": [],
-    "decisions": ["D08", "D10"]
+    "decisions": ["D08", "D10"],
+    "implementation_paths": ["services/api/app/engine/runtime.py"],
+    "test_paths": ["services/api/tests/test_engine.py"]
   },
   {
     "id": "R30",
@@ -417,10 +421,12 @@
     "id": "R32",
     "title": "Preview, cancel, and safe undo",
     "kind": "online_product",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P01", "P08", "P14"],
     "sources": [],
-    "decisions": ["D07", "D12"]
+    "decisions": ["D07", "D12"],
+    "implementation_paths": ["services/api/app/commands/enforced.py"],
+    "test_paths": ["services/api/tests/test_room_modes.py"]
   },
   {
     "id": "R33",

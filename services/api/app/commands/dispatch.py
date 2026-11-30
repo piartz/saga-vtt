@@ -1,4 +1,8 @@
-"""Parse websocket messages and route commands to their handlers.
+"""Parse websocket messages and route commands by the room's mode.
+
+Transport commands (``PING``) work in every room and never touch game state. In a sandbox room,
+the remaining commands go to the bootstrap handlers below; in an enforced room they go to the
+rules engine through ``app.commands.enforced`` (ADR 0003).
 
 Handlers validate and apply a command to the room and return the events to send. They never
 touch sockets, so they can be tested and reused without a transport.
@@ -11,6 +15,7 @@ from collections.abc import Callable
 from typing import Any
 
 from app.commands.emit import Emit, error
+from app.commands.enforced import dispatch_enforced
 from app.commands.sandbox import (
     apply_activate_token,
     apply_choose_turn_order,
@@ -148,8 +153,11 @@ def handle_roll_dice(room: GameRoom, actor: str, data: dict[str, Any]) -> list[E
     return [Emit("DICE_ROLLED", payload, "room", actor)]
 
 
-COMMAND_HANDLERS: dict[str, CommandHandler] = {
+TRANSPORT_HANDLERS: dict[str, CommandHandler] = {
     "PING": handle_ping,
+}
+
+SANDBOX_COMMAND_HANDLERS: dict[str, CommandHandler] = {
     "START_GAME": handle_start_game,
     "CHOOSE_TURN_ORDER": handle_choose_turn_order,
     "REQUEST_UNDO": handle_request_undo,
@@ -172,7 +180,17 @@ def dispatch_message(room: GameRoom, actor: str, text: str) -> list[Emit]:
         return error(actor, "Envelope kind must be COMMAND.", received=data)
 
     command_type = data.get("type")
-    handler = COMMAND_HANDLERS.get(command_type) if isinstance(command_type, str) else None
+    if not isinstance(command_type, str):
+        return error(actor, "Unknown command", received=data)
+
+    transport_handler = TRANSPORT_HANDLERS.get(command_type)
+    if transport_handler is not None:
+        return transport_handler(room, actor, data)
+
+    if room.mode == "enforced":
+        return dispatch_enforced(room, actor, command_type, data)
+
+    handler = SANDBOX_COMMAND_HANDLERS.get(command_type)
     if handler is None:
         return error(actor, "Unknown command", received=data)
     return handler(room, actor, data)

@@ -1,6 +1,6 @@
 # Agent Context
 
-Last updated: 2026-11-24 (P01.1 part 1: command dispatch extracted from the websocket handler; no protocol or behavior change)
+Last updated: 2026-11-30 (P01.1 complete: generic engine with decide/reduce, in-memory event store, and immutable sandbox/enforced room mode; no protocol or sandbox behavior change)
 
 Purpose: persistent, fast-loading context for agentic coding tools so each new session can avoid rescanning the whole repo.
 
@@ -66,7 +66,7 @@ Primary references:
   - P00.2 added `interpretations.json` (I01: p.26 melee pre-pool cap over the p.29 example; I02: unitless shooting rolls source-granted dice without a figure cap), `content_gates.json` (G01-G06 mirroring the missing-content table; the `GENERIC-BOARD` source is missing and open G01 blocks P12.1-P12.3), and `regression_cases.json` (RC01-RC16 indexing the validation table's rows for owner rulings/interpretations, each with requirements and owning slices)
   - additional checks: an open gate's blocked slices cannot be `complete`; a satisfied gate needs available sources; every resolved owner ruling and recorded interpretation has a regression case; a case's slices belong to its requirements' packages; `verified` cases need test paths
   - P00.3 linked D-decisions to ADRs via the `adr` field (restricted to `docs/adrs/NNNN-*.md`)
-  - P00 (P00.1-P00.3) is marked complete in `work_packages.json`; every requirement and regression case remains `planned`
+  - P00 (P00.1-P00.3) and P01.1 are marked complete in `work_packages.json`; R28, R29, and R32 are `in_progress` with engine/boundary implementation and test paths; every other requirement and every regression case remains `planned`
 - ADRs in `docs/adrs/` (all Accepted 2026-11-24, recording plan defaults):
   - 0001 fixed seats, private resume credentials (hashed, sent in the first websocket message), presence/spectators separate, pause on disconnect (D01, D06)
   - 0002 decide/reduce split, one writer per room, dedupe inside the transaction, domain cursor separate from transport `seq`, injectable RNG, in-memory store then Postgres (D08, D09)
@@ -102,13 +102,19 @@ Primary references:
   - prompts before tool install/upgrade
   - uses installer fallbacks (pnpm prefers Homebrew on macOS)
 
-### Backend (`services/api/app/main.py`, `rooms.py`, `commands/`, `connections.py`)
-- Module layout (P01.1 part 1):
+### Backend (`services/api/app/main.py`, `rooms.py`, `commands/`, `engine/`, `connections.py`)
+- Module layout (P01.1):
   - `app/main.py`: FastAPI app, HTTP endpoints, and the websocket transport only. `game_ws` registers the connection, then delivers the emits returned by `connection_opened`, `dispatch_message` (per message), and `connection_closed`; `deliver` builds each event with `make_event` at send time so `seq` follows send order. Re-exports `ROOMS` and `validate_unit_state` for existing callers
-  - `app/rooms.py`: `GameRoom`, the in-memory `ROOMS` registry, `make_event`, room creation/lookup, default tokens/units, unit validation, and state snapshots
+  - `app/rooms.py`: `GameRoom`, the in-memory `ROOMS` registry, `make_event`, room creation/lookup, default tokens/units, unit validation, and state snapshots. `GameRoom.mode` is `sandbox` (default) or `enforced` and, with `GameRoom.engine`, cannot be reassigned after creation; an enforced room requires an engine for the same game id and a sandbox room refuses one. `create_room(..., mode=, engine=)` is server-side only: `POST /games` and websocket auto-creation always make sandbox rooms
   - `app/commands/emit.py`: `Emit(event_type, payload, audience, actor_player_id)` with audience `sender`/`room`/`others`, plus the private `error()` helper
-  - `app/commands/dispatch.py`: JSON/envelope parsing and `COMMAND_HANDLERS`, one handler per command returning emits; handlers never touch sockets
-  - `app/commands/lifecycle.py`: join policy (HELLO, lobby initiative reset) and leave policy (undo cancellation, initiative reset, active-turn pass)
+  - `app/commands/dispatch.py`: JSON/envelope parsing and mode-aware routing. `TRANSPORT_HANDLERS` (`PING`) work in every room; sandbox rooms then use `SANDBOX_COMMAND_HANDLERS`, one handler per command returning emits; enforced rooms go to `dispatch_enforced`. Handlers never touch sockets
+  - `app/commands/enforced.py`: `dispatch_enforced` refuses `SANDBOX_ONLY_COMMANDS` (`MOVE_TOKEN`, `ACTIVATE_TOKEN`, `ROLL_DICE`, `REQUEST_UNDO`, `RESPOND_UNDO_REQUEST`) before the rules see them, requires an object payload, and runs everything else through `room.engine.execute`. Committed events are broadcast to the room in stream order; a rejection is a private `ERROR` with its message (the rejection `code` is not sent yet)
+  - `app/commands/lifecycle.py`: HELLO and presence notices in every room; the sandbox join policy (lobby initiative reset) and leave policy (undo cancellation, initiative reset, active-turn pass) run only in sandbox rooms
+  - `app/engine/` (generic, no SAGA or room knowledge, ADR 0002):
+    - `contract.py`: `Command`, `DomainEvent`, `Plan` (ordered events), `Rejection(code, message)`, the `Rules` protocol (`decide`, `reduce`), and canonical JSON encoding of events
+    - `store.py`: `EventStore` protocol and `InMemoryEventStore`. Per-game append-only streams; `append(game_id, expected_state_version, events)` commits all events or none and raises `VersionConflict` on a stale version; `state_version` counts commits, `position` counts events; stored history is detached from caller objects
+    - `runtime.py`: `GameEngine.execute(command)` decides, reduces the canonical events into a working state, commits, then swaps state; rejections, empty plans, reducer failures, and conflicts change nothing. Constructing an engine over an existing stream rehydrates it with `replay`, which never calls `decide`
+    - no rules runtime is registered yet; P01.2 adds seats/pause as the first enforced domain state
   - `app/commands/sandbox.py`: bootstrap rules moved verbatim from `main.py` (`apply_*`, guards, undo history, dice)
 - `GET /health` returns status + UTC time.
 - `POST /games` creates in-memory room with:
@@ -240,6 +246,11 @@ Primary references:
   - comprehensive integration smoke test that validates complete game flow
   - tests room creation, player connection, initiative roll, turn order choice, token movement, token activation, turn progression, and round advancement
   - serves as CI smoke test for end-to-end system validation
+- `services/api/tests/test_engine.py`
+  - commits, state version versus event position, rejections and empty plans changing nothing, reducer failure committing nothing, replay/rehydration without `decide`, live and replay reducers seeing identical canonical events, stale-writer conflicts, all-or-nothing appends, unstorable events, detached history, per-game streams and cursor reads
+- `services/api/tests/test_room_modes.py`
+  - sandbox default, fixed mode/engine, invalid mode/engine combinations, enforced routing of accepted/rejected commands, refusal of every sandbox-only command without reaching the rules or sandbox state, other commands reaching the rules instead of sandbox handlers, `PING` leaving engine state alone, payload/`client_msg_id` shape checks, identical envelope errors in both modes, sandbox join/leave policies skipped in enforced rooms, and one enforced room over websockets
+- `services/api/tests/tally_rules.py`: a tiny non-SAGA rules runtime (`TallyRules`, `TallyState`) used by those tests
 - `services/api/tests/test_sandbox_transcript.py`
   - golden transcript of one scripted multi-client session (every command branch, envelope errors, initiative reset on join/leave, undo request/accept/reject/cancel, disconnect turn pass, room cleanup) compared event-by-event (type, seq, actor, payload) with `tests/fixtures/sandbox_transcript.json`
   - deterministic via patched `secrets.token_hex`/`secrets.randbelow`; runs all clients on one event loop, waits for server disconnect handling (the test client otherwise cancels it after the first broadcast), and syncs with a PING from the command's sender
@@ -269,10 +280,10 @@ Primary references:
 ## Next Recommended Tasks
 - Follow `rules-roadmap/README.md` and the P00-P15 plan; the old Phase 0-10 numbering is superseded.
 - The generic activation/board specification (G01, source `GENERIC-BOARD`) is the open owner-content input; it blocks only P12.1-P12.3. Named faction sources are later work. No further owner rule decision blocks P00/P01.
-- P00 is complete. P01.1 part 1 (behavior-preserving dispatch extraction) is done. Next, P01.1 part 2: add `app/engine/` with the decide/reduce contract and an in-memory event-store interface, and an explicit immutable sandbox/enforced room mode with mode-aware routing in `dispatch_message` (ADRs 0002/0003). Sandbox stays the default and the golden transcript must stay unchanged.
+- P00 and P01.1 are complete. Next, P01.2 (ADR 0001): stable seats and private resume credentials, presence/spectators separate from seats, fixed seat order, and enforced rooms that pause on disconnect and survive having no connections. Seats and pause/resume are the first enforced domain state and events on `app/engine/`; sandbox rooms keep their current presence behavior and the golden transcript must stay unchanged.
 - Every slice from now on updates requirement status/evidence, regression case status/test paths, and slice status in `services/api/app/rules/provenance/data/`. When a new source ambiguity appears, add an open Q-question or an I-interpretation there rather than hiding it in code.
 - Apply corrected Q05 throughout P10/P11: definition-level close-ranks prohibitions include Improvised Projectiles; test every listed restriction, combinations, additional restricting definitions, and an eligible ordinary foot defender.
-- Continue P01 with stable seats and pause/resume (P01.2, ADR 0001), transactions/dedupe/version checks (P01.3, ADR 0002), and the enforced-mode command boundary (P01.4, ADR 0003) before adding rules-dependent commands.
+- Continue P01 with stable seats and pause/resume (P01.2, ADR 0001), the per-room lock, dedupe receipts, client expected versions, snapshot/resync, and injected RNG (P01.3, ADR 0002), and typed error codes plus the protocol-version handshake (P01.4, ADR 0003) before adding rules-dependent commands. The enforced routing boundary and sandbox-only command refusal already exist.
 - Use P02-P03 for source-backed base profiles, inherited rules and derived equipment characteristics, actual ownership, recruitment versus surviving-unit validation, individual figures, and exact geometry. Follow corrected Q06 and the generic-warband tables; passive metadata does not count as completed rules enforcement.
 - **Complete remaining Phase 1 adoption and begin Phase 2 cleanup** (remove remaining duplicate inline protocol types/parsers in `apps/web/src/ui/App.tsx` and `services/api/app/main.py`).
 - Add WS reconnect/backoff client wrapper with resync behavior.
@@ -294,7 +305,10 @@ Primary references:
 - No stable seat authentication or unit ownership enforcement: current active-player restrictions alone do not provide the planned authorization model.
 - Presence identities are ephemeral per websocket and not stable across reconnect.
 - In-memory room state means process restart loses all games.
-- The websocket handler is now transport-only; command dispatch and join/leave policy live in `app/commands/`. The leave policy still auto-passes the active player's turn (replaced by pause/resume in P01.2), and handlers still run unserialized across a room's connections (P01.3).
+- The websocket handler is now transport-only; command dispatch and join/leave policy live in `app/commands/`. The sandbox leave policy still auto-passes the active player's turn (enforced rooms get pause/resume in P01.2), and handlers still run unserialized across a room's connections (P01.3).
+- Enforced rooms exist only server-side and in tests (via the non-SAGA `TallyRules`). Until P01.2/P01.3 they still send the sandbox-shaped HELLO snapshot (tokens, units, turn, undo), are removed when their last connection leaves, and do not expose `state_version` or the event cursor to clients. A reducer exception propagates out of `dispatch_message` and closes that connection (nothing is committed).
+- `InMemoryEventStore` streams are not removed with their room and are lost on restart; durability is P14.
+- Pre-existing schema mismatch: `ERROR.payload` in `schemas/protocol.json` has `additionalProperties: false`, but unknown-command and bad-kind errors also send `received`. Resolve with typed envelope validation in P01.3 or the error-code change in P01.4.
 - Test harness: a `TestClient` used without `with` gives every websocket its own event-loop thread, so server handlers for different clients run on different loops and a cross-loop broadcast can lose a wake-up and hang. On CI's Python 3.11 with locked dependencies, `main` hung in about 12% of full-suite runs (7 of 60), always in multi-client tests. All API tests now use the shared `client` fixture in `services/api/tests/conftest.py`, which enters `with TestClient(app)` so every connection shares one loop; new websocket tests must use it.
 - Pre-existing: a websocket message that is valid JSON but not an object (e.g. `[1]`) raises in `dispatch_message` and closes that connection, running the leave policy. Kept unchanged by the behavior-preserving extraction; fix with typed envelope validation in P01.3.
 - Generated protocol types are now partially adopted, but runtime validation still relies on custom parsing/guards; full Phase 2 duplicate-type cleanup is still pending.

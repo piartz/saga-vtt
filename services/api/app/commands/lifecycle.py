@@ -1,9 +1,10 @@
 """What happens to room state when a connection joins or leaves.
 
-These are the bootstrap policies: a join resets a pending lobby initiative; a leave cancels an
+Every room sends HELLO to the joining player and presence notices to the others. Sandbox rooms
+also apply the bootstrap policies: a join resets a pending lobby initiative; a leave cancels an
 undo request it was part of, resets the lobby initiative it was part of, and passes the turn if
-the active player left. ADR 0001 replaces the leave policy with pause-and-resume for enforced
-games (P01.2).
+the active player left. Enforced rooms skip those, so sandbox state never changes there; ADR
+0001's pause-and-resume policy for enforced games arrives in P01.2.
 """
 
 from __future__ import annotations
@@ -44,7 +45,7 @@ def connection_opened(room: GameRoom, player: PlayerState) -> list[Emit]:
         "self_player_id": player["id"],
     }
     emits = [Emit("HELLO", hello, "sender")]
-    if room.phase == "lobby" and room.initiative is not None:
+    if room.mode == "sandbox" and room.phase == "lobby" and room.initiative is not None:
         room.initiative = None
         emits.append(Emit("INITIATIVE_RESET", {"reason": "player_joined"}, "others"))
     emits.append(Emit("PLAYER_JOINED", {"player": player}, "others", player["id"]))
@@ -55,6 +56,15 @@ def connection_closed(room: GameRoom, player: PlayerState) -> list[Emit]:
     """Events after a player's connection has been removed from the room."""
     player_id = player["id"]
     anyone_left = room.connections.has_any()
+    emits: list[Emit] = []
+    if room.mode == "sandbox":
+        emits.extend(_sandbox_leave_policy(room, player_id, anyone_left))
+    if anyone_left:
+        emits.append(Emit("PLAYER_LEFT", {"player_id": player_id}, "room", player_id))
+    return emits
+
+
+def _sandbox_leave_policy(room: GameRoom, player_id: str, anyone_left: bool) -> list[Emit]:
     emits: list[Emit] = []
 
     pending_request = room.pending_undo_request
@@ -94,7 +104,4 @@ def connection_closed(room: GameRoom, player: PlayerState) -> list[Emit]:
             room.phase = "lobby"
             room.round = 0
             reset_undo_turn_state(room)
-
-    if anyone_left:
-        emits.append(Emit("PLAYER_LEFT", {"player_id": player_id}, "room", player_id))
     return emits

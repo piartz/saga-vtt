@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, List, TypedDict
+from typing import Any, Dict, List, Literal, TypedDict, get_args
 
 from fastapi import WebSocket
 
 from app.connections import RoomConnectionManager
+from app.engine import GameEngine
 from app.protocol_generated import (
     InitiativeState,
     Phase,
@@ -36,6 +37,11 @@ from app.rules.types import UnitTypeDefinition
 PROTOCOL_VERSION = 1
 BOARD_WIDTH_MM = 800
 BOARD_HEIGHT_MM = 500
+
+# ADR 0003: sandbox rooms run the bootstrap tabletop commands; enforced rooms run every
+# gameplay command through a rules engine. A room's mode never changes.
+GameMode = Literal["sandbox", "enforced"]
+GAME_MODES: tuple[GameMode, ...] = get_args(GameMode)
 
 
 def utc_now_iso() -> str:
@@ -176,11 +182,16 @@ def default_units_for_rules_module(
     return units
 
 
+_FIXED_ROOM_FIELDS = frozenset({"mode", "engine"})
+
+
 @dataclass
 class GameRoom:
     game_id: str
     rules_module: RulesModule
     creator_client_id: str | None = None
+    mode: GameMode = "sandbox"
+    engine: GameEngine[Any] | None = None
     seq: int = 0
     connections: RoomConnectionManager = field(default_factory=RoomConnectionManager)
     tokens: Dict[str, TokenState] = field(default_factory=default_tokens)
@@ -197,8 +208,23 @@ class GameRoom:
         await self.connections.broadcast(event, exclude_ws=exclude_ws)
 
     def __post_init__(self) -> None:
+        if self.mode not in GAME_MODES:
+            raise ValueError(f"Unknown game mode '{self.mode}'.")
+        if self.mode == "enforced" and self.engine is None:
+            raise ValueError("An enforced room needs a rules engine.")
+        if self.mode == "sandbox" and self.engine is not None:
+            raise ValueError("A sandbox room does not use a rules engine.")
+        if self.engine is not None and self.engine.game_id != self.game_id:
+            raise ValueError(
+                f"Engine game id '{self.engine.game_id}' does not match room '{self.game_id}'."
+            )
         if not self.units:
             self.units = default_units_for_rules_module(self.rules_module, self.tokens)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in _FIXED_ROOM_FIELDS and name in self.__dict__:
+            raise AttributeError(f"GameRoom.{name} cannot change after the room is created.")
+        super().__setattr__(name, value)
 
 
 # In-memory room registry (MVP only)
@@ -228,11 +254,15 @@ def create_room(
     game_id: str,
     creator_client_id: str | None = None,
     rules_module: RulesModule | None = None,
+    mode: GameMode = "sandbox",
+    engine: GameEngine[Any] | None = None,
 ) -> GameRoom:
     room = GameRoom(
         game_id=game_id,
         creator_client_id=creator_client_id,
         rules_module=rules_module or require_rules_module(DEFAULT_RULES_MODULE_ID),
+        mode=mode,
+        engine=engine,
     )
     ROOMS[game_id] = room
     return room
