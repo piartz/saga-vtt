@@ -1,0 +1,26 @@
+{
+  "id": "generic",
+  "version": "1",
+  "name": "Generic warband",
+  "status": "draft",
+  "source_id": "CORE-2022",
+  "recruitment": {
+    "default_points": 6,
+    "min_points": 4,
+    "max_points": 8,
+    "half_bundle_exchanges": 1
+  },
+  "required_capabilities": [
+    "profiles.base",
+    "loadouts.derived",
+    "recruitment.points",
+    "rule.determination",
+    "rule.we_obey",
+    "rule.presence",
+    "rule.bodyguards",
+    "rule.pride",
+    "rule.resilience",
+    "equipment.horse",
+    "equipment.bow"
+  ]
+}

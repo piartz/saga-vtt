@@ -1,6 +1,6 @@
 # Agent Context
 
-Last updated: 2026-11-30 (P01 complete: P01.4 adds a `code` on every ERROR and a protocol-version handshake; protocol version 2)
+Last updated: 2026-11-30 (P02.1: generic warband content pack with derived loadouts, capabilities, readiness, and read-only pack endpoints)
 
 Purpose: persistent, fast-loading context for agentic coding tools so each new session can avoid rescanning the whole repo.
 
@@ -66,7 +66,7 @@ Primary references:
   - P00.2 added `interpretations.json` (I01: p.26 melee pre-pool cap over the p.29 example; I02: unitless shooting rolls source-granted dice without a figure cap), `content_gates.json` (G01-G06 mirroring the missing-content table; the `GENERIC-BOARD` source is missing and open G01 blocks P12.1-P12.3), and `regression_cases.json` (RC01-RC16 indexing the validation table's rows for owner rulings/interpretations, each with requirements and owning slices)
   - additional checks: an open gate's blocked slices cannot be `complete`; a satisfied gate needs available sources; every resolved owner ruling and recorded interpretation has a regression case; a case's slices belong to its requirements' packages; `verified` cases need test paths
   - P00.3 linked D-decisions to ADRs via the `adr` field (restricted to `docs/adrs/NNNN-*.md`)
-  - P00 (P00.1-P00.3), P01.1, and P01.2 P01.3, and P01.4 are marked complete in `work_packages.json`; R27, R28, R29, R30, and R32 are `in_progress` with engine/seat/boundary implementation and test paths; every other requirement and every regression case remains `planned`
+  - P00 (P00.1-P00.3), P01.1, and P01.2 P01.3, P01.4, and P02.1 are marked complete in `work_packages.json`; R02, R27, R28, R29, R30, and R32 are `in_progress` with engine/seat/boundary implementation and test paths; every other requirement and every regression case remains `planned`
 - ADRs in `docs/adrs/` (all Accepted 2026-11-24, recording plan defaults):
   - 0001 fixed seats, private resume credentials (hashed, sent in the first websocket message), presence/spectators separate, pause on disconnect (D01, D06)
   - 0002 decide/reduce split, one writer per room, dedupe inside the transaction, domain cursor separate from transport `seq`, injectable RNG, in-memory store then Postgres (D08, D09)
@@ -74,6 +74,10 @@ Primary references:
   - 0004 per-figure geometry, integer `q` = 0.1 mm coordinates (1 inch = 254 q), band-first imperial display, exact threshold comparisons; tolerance bound left to P03.3 (D02, D03, D14)
   - 0005 content packs at `services/api/app/rules/packs/<pack-id>/<version>/` as strict-validated JSON, handler IDs instead of executable content, released versions immutable with locked SHA-256, capability status `missing`/`preview`/`enforced` with computed preview- and enforced-readiness (D10, D13)
 - `rules-roadmap/rules-module-design.md` now specifies the module manifest's planned `source`, `capabilities`, `packs`, and `readiness` fields; not implemented yet
+- Generic warband content pack (P02.1, ADR 0005): `services/api/app/rules/packs/generic/1/` (draft) with `pack.json`, `profiles.json` (Warlord, Hearthguards, Warriors, Levies), `equipment.json` (Horses, Bows), `loadouts.json` (seven loadouts), and `special_rules.json` (the six Warlord rules).
+  - `app/rules/packs/models.py`: strict pydantic models; references, legal equipment per profile (one mount, one ranged weapon, foot-only versus mount), and the free Warlord are validated on load.
+  - `app/rules/packs/__init__.py`: `load_pack` (citations checked against the registry), `derive`/`derive_loadout` (each modifier once from the unchanged base, with breakdown and the Levy no-ranged-weapon exception), `attack_dice` (round up), `saga_dice` (generation thresholds), `CAPABILITIES` (all rule/equipment behavior `missing`; profiles/loadouts `preview`), `readiness` (enforced-ready needs every required capability enforced and G01 satisfied), and `pack_snapshot`.
+  - HTTP: `GET /rules/packs`, `GET /rules/packs/{pack_id}/{version}`. Nothing in rooms or games uses the pack yet.
 - Rules-module scaffolding has started (Phase 0 in the previous roadmap):
   - `services/api/app/rules/` contains a placeholder rules module interface, registry, and passive `saga-core` module metadata
   - `GET /rules/modules` lists registered modules
@@ -280,6 +284,8 @@ Primary references:
   - serves as CI smoke test for end-to-end system validation
 - `services/api/tests/test_engine.py`
   - commits, state version versus event position, rejections and empty plans changing nothing, reducer failure committing nothing, replay/rehydration without `decide`, live and replay reducers seeing identical canonical events, stale-writer conflicts, all-or-nothing appends, unstorable events, detached history, per-game streams and cursor reads
+- `services/api/tests/test_generic_pack.py`
+  - base profiles and all seven derived loadouts against `rules-roadmap/generic-warband.md`, no double application or base mutation, illegal equipment, dice rounding, generation thresholds, Warlord rules and no implicit shooting, readiness, invalid pack data refused, pack endpoints
 - `services/api/tests/test_validation.py`
   - generated types match the schema file and keep mixed required/optional keys, every command the web client sends validates, payload problems are named, the schema subset (oneOf/null, arrays, `$ref` enums), and enforced-room `RESYNC`
 - `services/api/tests/test_transactions.py`
@@ -322,7 +328,7 @@ Primary references:
 ## Next Recommended Tasks
 - Follow `rules-roadmap/README.md` and the P00-P15 plan; the old Phase 0-10 numbering is superseded.
 - The generic activation/board specification (G01, source `GENERIC-BOARD`) is the open owner-content input; it blocks only P12.1-P12.3. Named faction sources are later work. No further owner rule decision blocks P00/P01.
-- P00 and P01 are complete. Priority now is a playable MVP (owner, 2026-11-30): move to P02 (generic profiles/warbands) and enough web client to play an enforced room, rather than further hardening.
+- P00, P01, and P02.1 are complete. Priority now is a playable MVP (owner, 2026-11-30). Next: P02.2 (recruitment ledger: points, the single half-bundle exchange, unit organization, stable owners) as enforced-room domain state on `app/engine/`, then P02.3 and the web client for enforced rooms (seats, roster). A complete generic game still needs the owner's generic board/activation spec (content gate G01).
 - Every slice from now on updates requirement status/evidence, regression case status/test paths, and slice status in `services/api/app/rules/provenance/data/`. When a new source ambiguity appears, add an open Q-question or an I-interpretation there rather than hiding it in code.
 - Apply corrected Q05 throughout P10/P11: definition-level close-ranks prohibitions include Improvised Projectiles; test every listed restriction, combinations, additional restricting definitions, and an eligible ordinary foot defender.
 - Use P02-P03 for source-backed base profiles, inherited rules and derived equipment characteristics, actual ownership, recruitment versus surviving-unit validation, individual figures, and exact geometry. Follow corrected Q06 and the generic-warband tables; passive metadata does not count as completed rules enforcement.

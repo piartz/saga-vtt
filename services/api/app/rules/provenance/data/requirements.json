@@ -17,7 +17,7 @@
     "id": "R02",
     "title": "Troop profiles and individual figures",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P02", "P11"],
     "sources": [
       {
@@ -30,7 +30,9 @@
         "role": "cross_check"
       }
     ],
-    "decisions": ["D02", "Q06"]
+    "decisions": ["D02", "Q06"],
+    "implementation_paths": ["services/api/app/rules/packs/__init__.py", "services/api/app/rules/packs/models.py", "services/api/app/rules/packs/generic/1/profiles.json"],
+    "test_paths": ["services/api/tests/test_generic_pack.py"]
   },
   {
     "id": "R03",

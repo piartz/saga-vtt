@@ -1,6 +1,6 @@
 # Initial Generic Warband
 
-Status: planning only. The owner selected the seven starter loadouts and, in the latest correction on 2026-11-24, directed that their characteristics and special rules come from CORE-2022 pp.44-47 and the referenced special-rule/equipment sections (pp.36-39). This supersedes the earlier owner-supplied numerical profiles, including the earlier confirmation of equal Armour for both Levy options. Implement this generic pack first; it is not an official faction.
+Status: profiles, equipment, loadouts, and Warlord rule IDs are implemented as data in `services/api/app/rules/packs/generic/1/` with derivation in `app/rules/packs` (P02.1); rule and equipment behavior is not enforced yet. The owner selected the seven starter loadouts and, in the latest correction on 2026-11-24, directed that their characteristics and special rules come from CORE-2022 pp.44-47 and the referenced special-rule/equipment sections (pp.36-39). This supersedes the earlier owner-supplied numerical profiles, including the earlier confirmation of equal Armour for both Levy options. Implement this generic pack first; it is not an official faction.
 
 ## Base profiles and troop rules
 

@@ -37,6 +37,17 @@ This is the current MVP protocol implemented by the API/web app.
   - `scenarios[]`
 - Current manifests are passive metadata only. They do not change command legality yet.
 
+### `GET /rules/packs`
+- Lists content packs: `packs[]` with `id`, `version`, `name`, `status` (`draft`/`released`).
+
+### `GET /rules/packs/{pack_id}/{version}`
+- Returns a pack for roster preview:
+  - `pack`, `profiles`, `equipment`, `special_rules`: the definitions;
+  - `loadouts[]`, derived from the base profiles: Armour against melee and shooting, Aggression as exact fractions such as `"1/3"`, ranged range, special rule IDs, and a `breakdown` of applied modifiers;
+  - `capabilities` (`missing`/`preview`/`enforced`);
+  - `readiness`: `preview_ready`, `enforced_ready`, `unenforced_capabilities`, `open_content_gates`.
+- Unknown pack or version: `404`.
+
 ### `GET /rooms`
 - Returns active rooms (rooms with at least one connected websocket player):
   - `rooms[]` with:
