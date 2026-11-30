@@ -175,6 +175,7 @@ def test_dependencies_match_plan_graph() -> None:
     registered = {
         p.id: {d.split(".")[0] for d in p.depends_on} for p in load_registry().work_packages
     }
+
     def nonempty(graph: dict[str, set[str]]) -> dict[str, set[str]]:
         return {node: deps for node, deps in _closure(graph).items() if deps}
 
@@ -258,13 +259,14 @@ def test_content_gates_match_missing_content_table() -> None:
     assert [g.title for g in load_registry().content_gates] == rows
 
 
-def test_generic_board_gate_blocks_generic_pack_completion() -> None:
+def test_generic_board_gate_is_satisfied_by_the_owner_board() -> None:
     registry = load_registry()
     gate = next(g for g in registry.content_gates if g.id == "G01")
     board = next(s for s in registry.sources if s.id in gate.source_ids)
 
-    assert gate.status == "open"
-    assert board.status == "missing"
+    # The owner supplied the generic battle board on 2026-11-30.
+    assert gate.status == "satisfied"
+    assert board.status == "recorded"
     assert set(gate.blocks) == {"P12.1", "P12.2", "P12.3"}
 
 
@@ -367,6 +369,7 @@ def _record(data: dict[str, Any], collection: str, record_id: str) -> dict[str, 
 
 
 def _complete_blocked_slice(data: dict[str, Any]) -> None:
+    _record(data, "content_gates", "G01")["status"] = "open"
     _package(data, "P12")["slices"][0]["status"] = "complete"
 
 
@@ -402,15 +405,15 @@ INVALID_MUTATIONS: dict[str, Callable[[dict[str, Any]], None]] = {
     "unknown convention decision": lambda d: d["conventions"]["initiative"]["decisions"].append(
         "D99"
     ),
-    "interpretation page beyond source": lambda d: _record(d, "interpretations", "I01")[
-        "sources"
-    ][0]["pages"].append(60),
+    "interpretation page beyond source": lambda d: _record(d, "interpretations", "I01")["sources"][
+        0
+    ]["pages"].append(60),
     "interpretation of unknown requirement": lambda d: _record(d, "interpretations", "I02")[
         "requirements"
     ].append("R99"),
     "open gate with complete slice": _complete_blocked_slice,
-    "satisfied gate with missing source": lambda d: _record(d, "content_gates", "G01").update(
-        status="satisfied"
+    "satisfied gate with missing source": lambda d: _record(d, "sources", "GENERIC-BOARD").update(
+        status="missing"
     ),
     "gate blocking unknown slice": lambda d: _record(d, "content_gates", "G02")["blocks"].append(
         "P16.1"

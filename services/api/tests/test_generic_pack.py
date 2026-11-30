@@ -138,7 +138,39 @@ def test_the_pack_is_preview_ready_but_not_enforced_ready() -> None:
     assert state["preview_ready"] is True
     assert state["enforced_ready"] is False
     assert "rule.resilience" in state["unenforced_capabilities"]
-    assert state["open_content_gates"] == ["G01"]
+    assert state["open_content_gates"] == []  # G01 satisfied by the owner's generic board
+
+
+BOARD_COSTS = {
+    # ability: which single faces pay for it (normal 1-3, uncommon 4-5, rare 6)
+    "activate_hero_or_hearthguards": {"normal", "uncommon", "rare"},
+    "activate_warriors": {"normal", "rare"},
+    "activate_levies": {"uncommon", "rare"},
+    "combat_bonus": {"normal", "uncommon", "rare"},
+    "activation_pool": {"rare"},
+}
+
+
+def test_generic_battle_board() -> None:
+    board = PACK.battle_board
+    assert board.dice_count == 8
+    assert [board.face(n) for n in range(1, 7)] == ["normal"] * 3 + ["uncommon"] * 2 + ["rare"]
+    for ability in board.abilities:
+        payable = {f for f in ("normal", "uncommon", "rare") if ability.payable_with((f,))}
+        assert payable == BOARD_COSTS[ability.id], ability.id
+        assert not ability.payable_with(("normal", "normal"))
+    by_id = {a.id: a for a in board.abilities}
+    assert by_id["activate_hero_or_hearthguards"].troop_classes == ("hero", "hearthguards")
+    assert by_id["activate_warriors"].troop_classes == ("warriors",)
+    assert by_id["activate_levies"].troop_classes == ("levies",)
+    bonus = by_id["combat_bonus"]
+    assert (bonus.timings, bonus.dice, bonus.rare_dice) == (
+        ("melee", "shooting", "shooting_reaction"),
+        1,
+        2,
+    )
+    pool = by_id["activation_pool"]
+    assert (pool.timings, pool.effect, pool.dice) == (("orders",), "roll_available_dice", 2)
 
 
 @pytest.mark.parametrize(
@@ -163,6 +195,13 @@ def test_the_pack_is_preview_ready_but_not_enforced_ready() -> None:
             lambda d: d["required_capabilities"].append("rule.rage"),
             "unknown capability",
         ),
+        ("battle_board.json", lambda d: d["faces"].pop("6"), "faces must map"),
+        (
+            "battle_board.json",
+            lambda d: d["abilities"][0].update(troop_classes=[]),
+            "troop classes",
+        ),
+        ("battle_board.json", lambda d: d["sources"][1].update(pages=[]), "need pages"),
     ],
 )
 def test_invalid_pack_data_is_refused(tmp_path: Path, file: str, change, problem: str) -> None:  # type: ignore[no-untyped-def]

@@ -21,6 +21,10 @@
     "rule.pride",
     "rule.resilience",
     "equipment.horse",
-    "equipment.bow"
+    "equipment.bow",
+    "dice.saga",
+    "board.activation",
+    "board.combat_bonus",
+    "board.activation_pool"
   ]
 }

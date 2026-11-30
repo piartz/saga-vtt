@@ -2,7 +2,7 @@
   {
     "id": "G01",
     "title": "Generic battle board / activation economy",
-    "status": "open",
+    "status": "satisfied",
     "source_ids": ["GENERIC-BOARD"],
     "requirements": ["R10", "R33"],
     "blocks": ["P12.1", "P12.2", "P12.3"]

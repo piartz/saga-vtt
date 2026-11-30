@@ -37,8 +37,12 @@ CAPABILITIES: dict[str, CapabilityStatus] = {
     "rule.resilience": "missing",
     "equipment.horse": "missing",
     "equipment.bow": "missing",
+    "dice.saga": "missing",
+    "board.activation": "missing",
+    "board.combat_bonus": "missing",
+    "board.activation_pool": "missing",
 }
-# Open registry content gates that block enforced play of every pack (G01: generic board).
+# Registry content gates that block enforced play of every pack while open.
 BLOCKING_GATES = ("G01",)
 
 
@@ -49,6 +53,7 @@ def read_pack(path: Path) -> Pack:
         "equipment": "equipment.json",
         "loadouts": "loadouts.json",
         "special_rules": "special_rules.json",
+        "battle_board": "battle_board.json",
     }
     document = (
         "{"
@@ -66,6 +71,7 @@ def _check_citations(pack: Pack) -> None:
         *(p.source for p in pack.profiles),
         *(e.source for e in pack.equipment),
         *(r.source for r in pack.special_rules),
+        *pack.battle_board.sources,
     ]
     if pack.manifest.source_id not in sources:
         raise ValueError(f"unknown pack source {pack.manifest.source_id}")
@@ -73,12 +79,18 @@ def _check_citations(pack: Pack) -> None:
         source = sources.get(citation.source_id)
         if source is None:
             raise ValueError(f"unknown source {citation.source_id}")
-        if source.page_count is not None and citation.pages[-1] > source.page_count:
-            raise ValueError(f"{citation.source_id} has no page {citation.pages[-1]}")
+        if source.page_count is not None:
+            if not citation.pages:
+                raise ValueError(f"{citation.source_id} citations need pages")
+            if citation.pages[-1] > source.page_count:
+                raise ValueError(f"{citation.source_id} has no page {citation.pages[-1]}")
+        if source.status in ("missing", "unverified"):
+            raise ValueError(f"{citation.source_id} is {source.status}")
     for capability in [
         *pack.manifest.required_capabilities,
         *(e.capability for e in pack.equipment),
         *(r.capability for r in pack.special_rules),
+        *(a.capability for a in pack.battle_board.abilities),
     ]:
         if capability not in CAPABILITIES:
             raise ValueError(f"unknown capability {capability}")
@@ -216,6 +228,7 @@ def pack_snapshot(pack: Pack) -> dict[str, Any]:
         "profiles": [p.model_dump(mode="json") for p in pack.profiles],
         "equipment": [e.model_dump(mode="json") for e in pack.equipment],
         "special_rules": [r.model_dump(mode="json") for r in pack.special_rules],
+        "battle_board": pack.battle_board.model_dump(mode="json"),
         "loadouts": loadouts,
         "capabilities": {c: CAPABILITIES[c] for c in pack.manifest.required_capabilities},
         "readiness": readiness(pack),

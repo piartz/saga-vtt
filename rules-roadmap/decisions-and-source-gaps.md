@@ -46,11 +46,11 @@ P00 records regression cases for the now-settled cancellation priority (RC07) an
 
 ## Missing content and scope boundaries
 
-The registry tracks these rows, in order, as content gates G01-G06 in `services/api/app/rules/provenance/data/content_gates.json`, with `GENERIC-BOARD` recorded as a missing source. An open gate prevents its blocked slices (G01: P12.1-P12.3) from being marked complete; the other gates limit selectable content without blocking a slice.
+The registry tracks these rows, in order, as content gates G01-G06 in `services/api/app/rules/provenance/data/content_gates.json`, with `GENERIC-BOARD` recorded as owner content (supplied 2026-11-30, satisfying G01). An open gate prevents its blocked slices (G01: P12.1-P12.3) from being marked complete; the other gates limit selectable content without blocking a slice.
 
 | Item | Why needed | Work that can proceed | Completion condition |
 | --- | --- | --- | --- |
-| Generic battle board / activation economy | Starter loadouts and source profiles are settled; symbol costs and a full ability set are still needed | Generic roster and core engine implementation | Before P12 acceptance, specify each ability's symbol costs, eligible troops, timing, use limits, and effects; identify any dice-management/combat-bonus abilities and whether advanced abilities are included. Approve the complete shared list, not isolated sample abilities or invented unlimited activations. |
+| Generic battle board / activation economy | **Satisfied by owner on 2026-11-30** (`GENERIC-BOARD`): five basic abilities, no advanced ones; see [generic board](generic-warband.md#generic-battle-board) | Generic play through P12 | Implement the listed abilities with CORE-2022's general Saga ability rules (allocation, timing windows, use limits, R10). Any further generic ability needs a new owner record. |
 | Named faction lists and complete boards | Later faction-specific recruitment, costs/effects, dice symbols | Generic warband implementation proceeds independently | Validate each complete sourced pack before making it selectable; not an initial implementation gate. |
 | Applicable official FAQ/errata | Check for additional applicable corrections; Q01-Q11 already have owner rulings | Versioned interfaces and tests parameterized by explicit policy | Record exactly which corrections apply; do not describe the source as current without checking. |
 | Named Hero/mercenary/Legendary profiles desired for release | Core defines their framework, not their particular stats/costs/effects | Generic restrictions, profile hooks, scoring with fixtures | Only enable individually verified complete profiles; unavailable ones do not appear as usable roster choices. |

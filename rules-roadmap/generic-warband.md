@@ -1,6 +1,6 @@
 # Initial Generic Warband
 
-Status: profiles, equipment, loadouts, and Warlord rule IDs are implemented as data in `services/api/app/rules/packs/generic/1/` with derivation in `app/rules/packs` (P02.1); rule and equipment behavior is not enforced yet. The owner selected the seven starter loadouts and, in the latest correction on 2026-11-24, directed that their characteristics and special rules come from CORE-2022 pp.44-47 and the referenced special-rule/equipment sections (pp.36-39). This supersedes the earlier owner-supplied numerical profiles, including the earlier confirmation of equal Armour for both Levy options. Implement this generic pack first; it is not an official faction.
+Status: profiles, equipment, loadouts, Warlord rule IDs, and the generic battle board are implemented as data in `services/api/app/rules/packs/generic/1/` with derivation in `app/rules/packs` (P02.1); rule and equipment behavior is not enforced yet. The owner selected the seven starter loadouts and, in the latest correction on 2026-11-24, directed that their characteristics and special rules come from CORE-2022 pp.44-47 and the referenced special-rule/equipment sections (pp.36-39). This supersedes the earlier owner-supplied numerical profiles, including the earlier confirmation of equal Armour for both Levy options. Implement this generic pack first; it is not an official faction.
 
 ## Base profiles and troop rules
 
@@ -70,9 +70,29 @@ The same consumption rule applies to Old Grudge: a cancelled free first attempt 
 
 Retain Clash's initial opposed d6 procedure. On a tie, resolve one server-side fair heads/tails toss instead of rerolling d6. Bind heads to the first stable seat and tails to the other before drawing, show the assignment, and record the result and winning seat. This replaces only the tie-break, not every scenario's initiative procedure. Retries/reconnects replay the same toss; clients cannot submit its result or change the assignment afterward.
 
-## Remaining content needed for a complete generic game
+## Generic battle board
 
-This profile pack is enough to begin roster, deployment, movement, combat, and special-rule implementation. It does not define a generic battle board, symbol costs, or the full activation economy. Specify that shared generic board/cost model before claiming a complete Orders-to-result generic game. Do not silently replace SAGA dice with unlimited free activations or label synthetic test abilities as approved gameplay content. Named faction sources are a later expansion dependency, not a blocker for starting this generic pack.
+Supplied by the owner on 2026-11-30 (`GENERIC-BOARD`, satisfying content gate G01). It is stored as data in `services/api/app/rules/packs/generic/1/battle_board.json`. The layout follows the basic abilities across the top of the example board on CORE-2022 p.10; the generic board uses descriptive names instead of faction labels.
+
+SAGA dice use eight dice whose d6 results map to three face classes. These are project names for reference, not official terms:
+
+| d6 result | Face |
+| --- | --- |
+| 1, 2, 3 | normal |
+| 4, 5 | uncommon |
+| 6 | rare |
+
+The board has only basic abilities, no advanced ones. Each cost is one die of any listed face.
+
+| Ability | Timing | Cost | Effect |
+| --- | --- | --- | --- |
+| Activate Hero or Hearthguards | Activation | normal, uncommon, or rare | Activate a Hero or Hearthguards unit |
+| Activate Warriors | Activation | normal or rare | Activate a Warriors unit |
+| Activate Levies | Activation | uncommon or rare | Activate a Levies unit |
+| Combat Bonus | Melee, Shooting, or Shooting/Reaction | normal, uncommon, or rare | Gain 1 attack or defence die; 2 if paid with a rare |
+| Activation Pool | Orders | rare | Roll two available SAGA dice and add them to the inactive dice |
+
+The Activation Pool cost (rare only) and its effect (roll two available dice into the inactive pool) are taken from the p.10 example. The owner's description gave the effect as rerolling two available dice and did not state a cost. Allocation, timing windows, and use limits follow CORE-2022's general Saga ability rules (R10). Named faction sources remain a later expansion dependency.
 
 ## Acceptance cases
 
