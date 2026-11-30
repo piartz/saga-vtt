@@ -14,6 +14,7 @@ The project owner has stated that Studio Tomahawk has authorized the work. Use t
 6. [Validation and release](validation-and-release.md): test strategy and complete-game acceptance scripts.
 7. [Decisions and source gaps](decisions-and-source-gaps.md): engineering defaults, rule questions, and missing content.
 8. [Iteration playbook](iteration-playbook.md): instructions for executing one implementation slice.
+9. [MVP track](mvp-plan.md): the playable basic-rules game being built first (owner direction, 2026-11-30), and its recorded simplifications.
 
 These files replace the earlier Phase 0-10 outline. Use work-package IDs `P00`-`P15` and requirement IDs `R01`-`R34`; new package numbers do not correspond to old phases. The passive module and unit metadata are scaffolding, not completed rules enforcement.
 

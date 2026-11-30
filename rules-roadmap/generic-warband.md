@@ -92,7 +92,7 @@ The board has only basic abilities, no advanced ones. Each cost is one die of an
 | Combat Bonus | Melee, Shooting, or Shooting/Reaction | normal, uncommon, or rare | Gain 1 attack or defence die; 2 if paid with a rare |
 | Activation Pool | Orders | rare | Roll two available SAGA dice and add them to the inactive dice |
 
-The Activation Pool cost (rare only) and its effect (roll two available dice into the inactive pool) are taken from the p.10 example. The owner's description gave the effect as rerolling two available dice and did not state a cost. Allocation, timing windows, and use limits follow CORE-2022's general Saga ability rules (R10). Named faction sources remain a later expansion dependency.
+Dice states follow CORE-2022 p.11: rolled dice not yet placed on the board are *inactive*, and dice neither thrown nor on the board are *available*. Activation Pool costs one rare die placed on it (as on the p.10 example board). Using it during Orders returns that spent die to the available dice. The player then rolls two available dice, which may include that one, and they become inactive. Dice already placed on other abilities are never rerolled. Allocation, timing windows, and use limits follow CORE-2022's general Saga ability rules (R10). Named faction sources remain a later expansion dependency.
 
 ## Acceptance cases
 

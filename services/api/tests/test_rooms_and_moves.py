@@ -85,6 +85,7 @@ def test_list_rooms_includes_connected_room_and_updates_player_count(client: Tes
         assert list_one == [
             {
                 "game_id": game_id,
+                "mode": "sandbox",
                 "player_count": 1,
                 "phase": "lobby",
                 "round": 0,
@@ -99,6 +100,7 @@ def test_list_rooms_includes_connected_room_and_updates_player_count(client: Tes
             assert list_two == [
                 {
                     "game_id": game_id,
+                    "mode": "sandbox",
                     "player_count": 2,
                     "phase": "lobby",
                     "round": 0,
@@ -111,6 +113,7 @@ def test_list_rooms_includes_connected_room_and_updates_player_count(client: Tes
         assert list_back_to_one == [
             {
                 "game_id": game_id,
+                "mode": "sandbox",
                 "player_count": 1,
                 "phase": "lobby",
                 "round": 0,

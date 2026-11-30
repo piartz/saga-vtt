@@ -42,6 +42,7 @@ from app.engine import (
 )
 from app.protocol_generated import TABLE_SNAPSHOTPayload
 from app.rooms import GameRoom
+from app.rules.saga import SagaState, project
 
 SANDBOX_ONLY_COMMANDS = frozenset(
     {"MOVE_TOKEN", "ACTIVATE_TOKEN", "ROLL_DICE", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST"}
@@ -73,6 +74,7 @@ def table_snapshot(room: GameRoom, self_seat_id: str | None) -> TABLE_SNAPSHOTPa
             for seat_id in table.seat_ids
         ],
         "self_seat_id": self_seat_id,
+        "game": project(table.rules) if isinstance(table.rules, SagaState) else None,
     }
 
 

@@ -7,6 +7,8 @@ This is the current MVP protocol implemented by the API/web app.
 ### `POST /games`
 - Optional JSON body:
   - `rules_module_id` (`string`, defaults to `saga-core`)
+  - `mode`: `sandbox` (default) or `saga`. `saga` creates an enforced room running the SAGA rules on the generic pack (development MVP, see `rules-roadmap/mvp-plan.md`)
+  - `points` (`integer` 4..8, default 6; `saga` only)
 - Creates a room and returns:
   - `game_id`
   - `protocol_version`
@@ -14,10 +16,11 @@ This is the current MVP protocol implemented by the API/web app.
   - `tokens`
   - `units`
   - `rules_module`
+  - `mode` (`sandbox` or `enforced`)
   - `created` (`true` when a new room was created, `false` when an existing room was returned)
 - Optional header: `X-Client-Id`
   - If provided, the server enforces one created room per client id.
-  - Repeated `POST /games` calls with the same `X-Client-Id` return the same room.
+  - Repeated `POST /games` calls with the same `X-Client-Id` and mode return the same room.
 
 ### `GET /rules/modules`
 - Returns registered rules modules:
@@ -236,7 +239,8 @@ Rooms have a fixed mode (ADR 0003). Every room a client can create today is a `s
   - `state_version` and `position`: the game's state version and domain event cursor at the time of the snapshot
   - `status`: `seating` (a seat is free), `active` (both seats claimed), or `paused` (a claimed seat has no connection)
   - `seats[]`: `seat_id`, `claimed`, `connected`
-  - `self_seat_id`: always `null` on connect; every connection starts as a spectator
+  - `self_seat_id`: always `null` on connect (every connection starts as a spectator); in a `RESYNC` reply, the caller's seat
+  - `game`: in SAGA rooms, the public game state: `pack_id`, `pack_version`, `points`, `phase` (`recruitment`/`deployment`), and `pools[]` (`seat_id`, `figures[]` of `profile_id`/`count`); `null` for other rules runtimes
 - `CLAIM_SEAT { seat_id }` → `SEAT_CLAIMED { seat_id }` to the room, then a private `SEAT_CREDENTIAL { seat_id, resume_credential }`.
   - The credential is 256 random bits, URL-safe base64. Keep it private and never put it in a URL. The server keeps only a hash, and the credential never appears in snapshots, domain events, or other clients' messages.
   - Claiming the second seat makes the table `active`.

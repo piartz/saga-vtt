@@ -53,6 +53,7 @@ def utc_now_iso() -> str:
 
 class LobbyRoomState(TypedDict):
     game_id: str
+    mode: str
     player_count: int
     phase: Phase
     round: int
@@ -277,9 +278,11 @@ def create_room(
     return room
 
 
-def room_by_creator_client_id(creator_client_id: str) -> GameRoom | None:
+def room_by_creator_client_id(
+    creator_client_id: str, mode: GameMode | None = None
+) -> GameRoom | None:
     for room in ROOMS.values():
-        if room.creator_client_id == creator_client_id:
+        if room.creator_client_id == creator_client_id and mode in (None, room.mode):
             return room
     return None
 
@@ -287,6 +290,7 @@ def room_by_creator_client_id(creator_client_id: str) -> GameRoom | None:
 def room_lobby_snapshot(room: GameRoom) -> LobbyRoomState:
     return {
         "game_id": room.game_id,
+        "mode": room.mode,
         "player_count": room.connections.player_count(),
         "phase": room.phase,
         "round": room.round,

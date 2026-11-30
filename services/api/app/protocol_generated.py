@@ -85,6 +85,17 @@ class FigureCount(TypedDict):
     profile_id: str
     count: int
 
+class SeatPool(TypedDict):
+    seat_id: str
+    figures: List[FigureCount]
+
+class SagaGame(TypedDict):
+    pack_id: str
+    pack_version: str
+    points: int
+    phase: Literal["recruitment", "deployment"]
+    pools: List[SeatPool]
+
 class SeatState(TypedDict):
     seat_id: str
     claimed: bool
@@ -228,6 +239,7 @@ class TABLE_SNAPSHOTPayload(TypedDict):
     status: TableStatus
     seats: List[SeatState]
     self_seat_id: str | None
+    game: SagaGame | None
 
 class SEAT_CLAIMEDPayload(TypedDict):
     seat_id: str
@@ -652,6 +664,62 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "count": {
                     "type": "integer",
                     "minimum": 1
+                }
+            },
+            "additionalProperties": False
+        },
+        "SeatPool": {
+            "type": "object",
+            "required": [
+                "seat_id",
+                "figures"
+            ],
+            "properties": {
+                "seat_id": {
+                    "type": "string"
+                },
+                "figures": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/FigureCount"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaGame": {
+            "type": "object",
+            "required": [
+                "pack_id",
+                "pack_version",
+                "points",
+                "phase",
+                "pools"
+            ],
+            "properties": {
+                "pack_id": {
+                    "type": "string"
+                },
+                "pack_version": {
+                    "type": "string"
+                },
+                "points": {
+                    "type": "integer",
+                    "minimum": 4,
+                    "maximum": 8
+                },
+                "phase": {
+                    "type": "string",
+                    "enum": [
+                        "recruitment",
+                        "deployment"
+                    ]
+                },
+                "pools": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SeatPool"
+                    }
                 }
             },
             "additionalProperties": False
@@ -1261,7 +1329,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "position",
                     "status",
                     "seats",
-                    "self_seat_id"
+                    "self_seat_id",
+                    "game"
                 ],
                 "properties": {
                     "state_version": {
@@ -1285,6 +1354,16 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "oneOf": [
                             {
                                 "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "game": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/definitions/SagaGame"
                             },
                             {
                                 "type": "null"

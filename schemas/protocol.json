@@ -222,6 +222,35 @@
       "additionalProperties": false
     },
 
+    "SeatPool": {
+      "type": "object",
+      "required": ["seat_id", "figures"],
+      "properties": {
+        "seat_id": {"type": "string"},
+        "figures": {
+          "type": "array",
+          "items": {"$ref": "#/definitions/FigureCount"}
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "SagaGame": {
+      "type": "object",
+      "required": ["pack_id", "pack_version", "points", "phase", "pools"],
+      "properties": {
+        "pack_id": {"type": "string"},
+        "pack_version": {"type": "string"},
+        "points": {"type": "integer", "minimum": 4, "maximum": 8},
+        "phase": {"type": "string", "enum": ["recruitment", "deployment"]},
+        "pools": {
+          "type": "array",
+          "items": {"$ref": "#/definitions/SeatPool"}
+        }
+      },
+      "additionalProperties": false
+    },
+
     "SeatState": {
       "type": "object",
       "required": ["seat_id", "claimed", "connected"],
@@ -639,7 +668,7 @@
     "TABLE_SNAPSHOT": {
       "payload": {
         "type": "object",
-        "required": ["state_version", "position", "status", "seats", "self_seat_id"],
+        "required": ["state_version", "position", "status", "seats", "self_seat_id", "game"],
         "properties": {
           "state_version": {"type": "integer", "minimum": 0},
           "position": {"type": "integer", "minimum": 0},
@@ -651,6 +680,12 @@
           "self_seat_id": {
             "oneOf": [
               {"type": "string"},
+              {"type": "null"}
+            ]
+          },
+          "game": {
+            "oneOf": [
+              {"$ref": "#/definitions/SagaGame"},
               {"type": "null"}
             ]
           }

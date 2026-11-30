@@ -1,6 +1,6 @@
 # Agent Context
 
-Last updated: 2026-11-30 (P02.2: SAGA rules runtime with recruitment; earlier P02.1 generic pack and owner-supplied generic battle board)
+Last updated: 2026-11-30 (MVP M1: SAGA games creatable from the web app with seats and recruitment; owner direction is MVP-first, see rules-roadmap/mvp-plan.md)
 
 Purpose: persistent, fast-loading context for agentic coding tools so each new session can avoid rescanning the whole repo.
 
@@ -79,7 +79,7 @@ Primary references:
   - `app/rules/packs/__init__.py`: `load_pack` (citations checked against the registry), `derive`/`derive_loadout` (each modifier once from the unchanged base, with breakdown and the Levy no-ranged-weapon exception), `attack_dice` (round up), `saga_dice` (generation thresholds), `CAPABILITIES` (all rule/equipment behavior `missing`; profiles/loadouts `preview`), `readiness` (enforced-ready needs every required capability enforced and G01 satisfied), and `pack_snapshot`.
   - `battle_board.json` (owner-supplied generic board, G01 satisfied): d6 results 1-3/4-5/6 map to faces `normal`/`uncommon`/`rare`; five basic abilities with cost alternatives, timings, effect handler IDs (`activate_unit`, `combat_dice`, `roll_available_dice`), and capabilities (`board.*`, all `missing`). `BoardAbility.payable_with(faces)` checks a cost
   - HTTP: `GET /rules/packs`, `GET /rules/packs/{pack_id}/{version}` (includes `battle_board`). Nothing in rooms or games uses the pack yet.
-- SAGA rules runtime (P02.2): `app/rules/saga/__init__.py` (`GameConfig`, `SagaState`, `SagaRules`, `project`, `saga_engine(game_id, config)` = seated engine over the generic pack) and `recruitment.py` (`recruit`, `Exchange`, `figure_ids`, `organize_unit`). Handles `SUBMIT_RECRUITMENT` and moves setup from `recruitment` to `deployment`; no deployment, turns, or combat yet. Enforced rooms are still created only server-side/tests (`create_room(..., mode="enforced", engine=saga_engine(...))`)
+- SAGA rules runtime (P02.2): `app/rules/saga/__init__.py` (`GameConfig`, `SagaState`, `SagaRules`, `project`, `saga_engine(game_id, config)` = seated engine over the generic pack) and `recruitment.py` (`recruit`, `Exchange`, `figure_ids`, `organize_unit`). Handles `SUBMIT_RECRUITMENT` and moves setup from `recruitment` to `deployment`; no deployment, turns, or combat yet. `POST /games {"mode": "saga", "points": N}` creates such a room (MVP M1; the ADR 0005 readiness gate is reported but not enforced during development, owner direction 2026-11-30). `TABLE_SNAPSHOT.game` carries `project(state)` (typed `SagaGame`)
 - Rules-module scaffolding has started (Phase 0 in the previous roadmap):
   - `services/api/app/rules/` contains a placeholder rules module interface, registry, and passive `saga-core` module metadata
   - `GET /rules/modules` lists registered modules
@@ -213,6 +213,10 @@ Primary references:
   - cleans up a sandbox room when its last connection leaves; enforced rooms are kept (see `docs/protocol.md`, Enforced rooms)
 
 ### Frontend (`apps/web/src/ui`)
+- SAGA games (MVP M1): "Create SAGA Game (6 pts)" in the lobby; a room that sends `TABLE_SNAPSHOT` renders `SagaTable.tsx` instead of the sandbox board.
+  - `SagaTable.tsx` shows seats with claim buttons. It stores the `SEAT_CREDENTIAL` in `localStorage` (`saga-vtt:seat:<game_id>`) and sends `RESUME_SEAT` automatically after reconnecting. It also has a recruitment form (points per bundle, optional half-bundle exchange) and shows both pools and the phase.
+  - `sagaView.ts` (`deriveSagaView`) is a pure function that folds the latest snapshot plus later events into the view, tracking `state_version` for `expected_state_version`.
+  - The websocket URL carries `?protocol_version=` from the generated `PROTOCOL_VERSION`.
 - Opens WS connection for current room.
 - Displays connection status, connected players, and event log.
 - Event log shows actor attribution using `actor_player_id` plus presence labels.
@@ -332,7 +336,7 @@ Primary references:
 ## Next Recommended Tasks
 - Follow `rules-roadmap/README.md` and the P00-P15 plan; the old Phase 0-10 numbering is superseded.
 - The owner supplied the generic battle board on 2026-11-30, so G01 is satisfied. Five basic abilities (activate Hero/Hearthguards, Warriors, Levies; Combat Bonus; Activation Pool) are recorded in `rules-roadmap/generic-warband.md#generic-battle-board` and the pack's `battle_board.json`. Named faction sources are later work.
-- P00, P01, and P02.1 are complete. Priority now is a playable MVP (owner, 2026-11-30). P02.2 (recruitment) is done. Next: let clients create SAGA rooms (owner decision pending on a "preview" game while capabilities are `missing`), add a rules-state projection to `TABLE_SNAPSHOT`/`RESYNC`, and a minimal web client for enforced rooms (seats, recruitment), then deployment (P07 subset) and the turn loop. The generic board is recorded, so the Orders/Activation loop can be built from it.
+- P00, P01, and P02.1 are complete. Priority now is a playable MVP (owner, 2026-11-30). P02.2 and MVP M1 (SAGA games from the web app: seats, recruitment, game projection) are done. Follow `rules-roadmap/mvp-plan.md`: next is M2 (deployment: form units from the pool and place figures in deployment zones following the Clash sequence), then M3 (Orders/Activation turn loop with the generic board and fatigue), M4 (terrain), M5 (combat), M6 (end of game). Record each MVP simplification there. The generic board is recorded, so the Orders/Activation loop can be built from it.
 - Every slice from now on updates requirement status/evidence, regression case status/test paths, and slice status in `services/api/app/rules/provenance/data/`. When a new source ambiguity appears, add an open Q-question or an I-interpretation there rather than hiding it in code.
 - Apply corrected Q05 throughout P10/P11: definition-level close-ranks prohibitions include Improvised Projectiles; test every listed restriction, combinations, additional restricting definitions, and an eligible ordinary foot defender.
 - Use P02-P03 for source-backed base profiles, inherited rules and derived equipment characteristics, actual ownership, recruitment versus surviving-unit validation, individual figures, and exact geometry. Follow corrected Q06 and the generic-warband tables; passive metadata does not count as completed rules enforcement.

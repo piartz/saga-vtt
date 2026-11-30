@@ -101,6 +101,19 @@ export interface FigureCount {
   count: number;
 }
 
+export interface SeatPool {
+  seat_id: string;
+  figures: FigureCount[];
+}
+
+export interface SagaGame {
+  pack_id: string;
+  pack_version: string;
+  points: number;
+  phase: "recruitment" | "deployment";
+  pools: SeatPool[];
+}
+
 export interface SeatState {
   seat_id: string;
   claimed: boolean;
@@ -167,6 +180,7 @@ export interface CommandEnvelope {
   kind: "COMMAND";
   type: CommandType;
   client_msg_id: string;
+  expected_state_version?: number;
   payload: unknown;
 }
 
@@ -274,6 +288,7 @@ export type TABLE_SNAPSHOTPayload = {
   status: TableStatus;
   seats: SeatState[];
   self_seat_id: string | null;
+  game: SagaGame | null;
 };
 
 export type SEAT_CLAIMEDPayload = {
@@ -326,5 +341,7 @@ export interface EventEnvelope {
   seq: number;
   server_time: string;
   actor_player_id?: string;
+  position?: number;
+  state_version?: number;
   payload: unknown;
 }
