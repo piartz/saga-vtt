@@ -38,7 +38,7 @@
     "id": "R03",
     "title": "Recruitment and faction legality",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P02", "P07", "P12"],
     "sources": [
       {
@@ -46,7 +46,9 @@
         "pages": [7, 44, 45, 46, 47]
       }
     ],
-    "decisions": ["D05", "Q09"]
+    "decisions": ["D05", "Q09"],
+    "implementation_paths": ["services/api/app/rules/saga/recruitment.py", "services/api/app/rules/saga/__init__.py"],
+    "test_paths": ["services/api/tests/test_recruitment.py"]
   },
   {
     "id": "R04",

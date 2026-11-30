@@ -110,6 +110,12 @@ Rules-facing distances should use SAGA range labels and convert to board units a
 - SpecialRule: canonical name, optional parameter (Resilience(1)), capability ID
 - Capability statuses (`missing`/`preview`/`enforced`) live in code (`CAPABILITIES`); readiness is computed from them and open registry gates
 
+### SAGA game state (enforced rooms, `app/rules/saga/`)
+- config: `pack_id`, `pack_version`, `points` (4..8, default 6)
+- seat_ids, and setup `phase`: `recruitment` then `deployment`
+- pools: per seat, per profile, the undeployed figure IDs (`seat-1/warriors/7`); the Warlord is one figure. Units are formed from the pool during deployment and checked with `organize_unit`
+- Wrapped by the table layer (`TableState.rules`)
+
 ### Table (enforced rooms, engine state; ADR 0001)
 - seat_ids: fixed seat order, `seat-1`, `seat-2`
 - claimed_seat_ids: in seat order
