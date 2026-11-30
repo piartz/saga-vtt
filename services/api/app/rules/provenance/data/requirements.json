@@ -387,8 +387,8 @@
     "packages": ["P01", "P05"],
     "sources": [],
     "decisions": ["D07", "D08"],
-    "implementation_paths": ["services/api/app/engine/runtime.py", "services/api/app/engine/store.py"],
-    "test_paths": ["services/api/tests/test_engine.py"]
+    "implementation_paths": ["services/api/app/engine/runtime.py", "services/api/app/engine/store.py", "services/api/app/main.py"],
+    "test_paths": ["services/api/tests/test_engine.py", "services/api/tests/test_transactions.py"]
   },
   {
     "id": "R29",
@@ -398,8 +398,8 @@
     "packages": ["P01", "P06", "P14"],
     "sources": [],
     "decisions": ["D08", "D10"],
-    "implementation_paths": ["services/api/app/engine/runtime.py"],
-    "test_paths": ["services/api/tests/test_engine.py"]
+    "implementation_paths": ["services/api/app/engine/runtime.py", "services/api/app/engine/rng.py"],
+    "test_paths": ["services/api/tests/test_engine.py", "services/api/tests/test_transactions.py"]
   },
   {
     "id": "R30",

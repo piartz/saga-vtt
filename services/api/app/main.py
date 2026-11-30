@@ -23,6 +23,7 @@ from app.rooms import (
     utc_now_iso,
 )
 from app.rooms import validate_unit_state as validate_unit_state  # re-exported for callers
+from app.protocol_generated import Player as PlayerState
 from app.rules import (
     DEFAULT_RULES_MODULE_ID,
     RulesModule,
@@ -125,6 +126,8 @@ async def deliver(room: GameRoom, ws: WebSocket, emits: list[Emit]) -> None:
     """Build and send each emitted event in order, so seq follows send order."""
     for emit in emits:
         event = make_event(room, emit.event_type, emit.payload, emit.actor_player_id)
+        if emit.cursor is not None:
+            event["position"], event["state_version"] = emit.cursor
         if emit.audience == "sender":
             await ws.send_text(json.dumps(event))
         elif emit.audience == "others":
@@ -133,28 +136,48 @@ async def deliver(room: GameRoom, ws: WebSocket, emits: list[Emit]) -> None:
             await room.broadcast(event)
 
 
-@app.websocket("/games/{game_id}/ws")
-async def game_ws(ws: WebSocket, game_id: str) -> None:
-    await ws.accept()
+async def handle_text(room: GameRoom, ws: WebSocket, player_id: str, text: str) -> None:
+    """Run one message as the room's only writer, then send its events before releasing."""
+    async with room.lock:
+        await deliver(room, ws, dispatch_message(room, player_id, text))
 
-    room = ROOMS.get(game_id)
-    if room is None:
-        room = create_room(game_id)
 
-    player = room.connections.add(ws)
-
-    try:
-        await deliver(room, ws, connection_opened(room, player))
-        while True:
-            message = await ws.receive_text()
-            await deliver(room, ws, dispatch_message(room, player["id"], message))
-    except WebSocketDisconnect:
-        pass
-    finally:
+async def leave_room(room: GameRoom, ws: WebSocket, player: PlayerState) -> None:
+    async with room.lock:
         seat_id = room.connections.seat_of(player["id"])
         disconnected_player = room.connections.remove(ws)
         if disconnected_player is not None:
             await deliver(room, ws, connection_closed(room, disconnected_player, seat_id))
         # Sandbox rooms end with their last connection; enforced games wait for their seats.
-        if room.mode == "sandbox" and not room.connections.has_any():
-            ROOMS.pop(game_id, None)
+        if (
+            room.mode == "sandbox"
+            and not room.connections.has_any()
+            and ROOMS.get(room.game_id) is room
+        ):
+            ROOMS.pop(room.game_id, None)
+
+
+@app.websocket("/games/{game_id}/ws")
+async def game_ws(ws: WebSocket, game_id: str) -> None:
+    await ws.accept()
+    room: GameRoom | None = None
+    player: PlayerState | None = None
+
+    try:
+        while room is None:
+            candidate = ROOMS.get(game_id) or create_room(game_id)
+            async with candidate.lock:
+                # The room may have been removed while this connection waited for its lock.
+                if ROOMS.get(game_id) is not candidate:
+                    continue
+                room, player = candidate, candidate.connections.add(ws)
+                await deliver(room, ws, connection_opened(room, player))
+        assert player is not None
+        while True:
+            message = await ws.receive_text()
+            await handle_text(room, ws, player["id"], message)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if room is not None and player is not None:
+            await leave_room(room, ws, player)

@@ -131,7 +131,9 @@ Kept by the engine in `services/api/app/engine/` (ADR 0002); the in-memory store
 - StoredEvent: `position` (1-based domain event cursor, contiguous per game), `state_version` (of the commit that wrote it), `event`
 - Commit: all events from one accepted command, written atomically only if the caller's expected `state_version` matches the stream head
 - StreamHead: `state_version` (number of commits) and `position` (number of events). Rejected commands and accepted commands with no events change neither
-- Dedupe receipts and snapshot checkpoints join the commit in P01.3; a durable store follows in P14
+- Receipt: `actor_player_id` (seat), `client_msg_id`, `command_digest` (SHA-256 of the command type and canonical payload), `state_version`, `positions`. Written in the same commit as the command's events; unique per game, actor, and `client_msg_id`. Rejected commands and accepted commands with no events leave no receipt
+- `RANDOM_DRAWN { purpose, sides, values }`: an engine-owned fact recording each draw a rules runtime asked for (`DrawRequest(purpose, sides, count)`); values are 1..`sides`. Rules cannot plan it themselves, and replay reads it instead of drawing
+- Snapshot checkpoints and a durable store follow in P14
 
 ### Connectivity payloads
 - `PING.payload`: `{ client_time?: string }`

@@ -78,8 +78,13 @@ def command(command_type: str, payload: Any = None, **envelope: Any) -> str:
     return json.dumps(message)
 
 
-def private_error(actor: str, message: str) -> list[Emit]:
-    return [Emit("ERROR", {"message": message}, "sender", actor)]
+def play(command_type: str, payload: Any = None, msg_id: str = "m1", version: int = 2) -> str:
+    """A gameplay command with the dedupe ID and expected version enforced rooms require."""
+    return command(command_type, payload, client_msg_id=msg_id, expected_state_version=version)
+
+
+def private_error(actor: str, message: str, **details: Any) -> list[Emit]:
+    return [Emit("ERROR", {"message": message, **details}, "sender", actor)]
 
 
 @pytest.fixture
@@ -149,15 +154,15 @@ def test_enforced_rooms_need_a_seated_engine() -> None:
 def test_enforced_room_commits_accepted_commands_and_broadcasts_their_events() -> None:
     room, rules, player = seated_room()
 
-    emits = dispatch_message(
-        room, player, command("ADD_EACH", {"amounts": [2, 3]}, client_msg_id="m1")
-    )
+    emits = dispatch_message(room, player, play("ADD_EACH", {"amounts": [2, 3]}))
 
+    receipt = {"client_msg_id": "m1", "state_version": 3, "positions": [3, 4], "duplicate": False}
     assert emits == [
-        Emit("ADDED", {"amount": 2}, "room", "seat-1"),
-        Emit("ADDED", {"amount": 3}, "room", "seat-1"),
+        Emit("ADDED", {"amount": 2}, "room", "seat-1", cursor=(3, 3)),
+        Emit("ADDED", {"amount": 3}, "room", "seat-1", cursor=(4, 3)),
+        Emit("COMMAND_RECEIPT", receipt, "sender", "seat-1"),
     ]
-    assert rules.commands == [Command("ADD_EACH", "seat-1", {"amounts": [2, 3]}, "m1")]
+    assert rules.commands == [Command("ADD_EACH", "seat-1", {"amounts": [2, 3]}, "m1", 2)]
     assert engine_of(room).state.rules.total == 5
     assert engine_of(room).head == StreamHead(state_version=3, position=4)
 
@@ -165,9 +170,11 @@ def test_enforced_room_commits_accepted_commands_and_broadcasts_their_events() -
 def test_enforced_rejection_is_private_and_changes_nothing() -> None:
     room, _, player = seated_room()
 
-    emits = dispatch_message(room, player, command("ADD", {"amount": -1}))
+    emits = dispatch_message(room, player, play("ADD", {"amount": -1}))
 
-    assert emits == private_error(player, "ADD needs a positive integer amount.")
+    assert emits == private_error(
+        player, "ADD needs a positive integer amount.", client_msg_id="m1"
+    )
     assert engine_of(room).head == SEATED_HEAD
     assert engine_of(room).state.rules == TallyState()
 
@@ -213,9 +220,9 @@ def test_other_commands_in_enforced_rooms_go_to_the_rules_not_the_sandbox(
 ) -> None:
     room, rules, player = seated_room()
 
-    emits = dispatch_message(room, player, command(command_type, {"choice": "FIRST"}))
+    emits = dispatch_message(room, player, play(command_type, {"choice": "FIRST"}))
 
-    assert emits == private_error(player, f"Unknown command {command_type}")
+    assert emits == private_error(player, f"Unknown command {command_type}", client_msg_id="m1")
     assert [c.type for c in rules.commands] == [command_type]
     assert (room.phase, room.round, room.initiative) == ("lobby", 0, None)
 
@@ -230,16 +237,27 @@ def test_ping_in_an_enforced_room_does_not_touch_game_state() -> None:
     assert engine_of(room).head == SEATED_HEAD
 
 
-def test_enforced_rooms_check_the_payload_and_client_msg_id_shape() -> None:
+def test_enforced_rooms_check_the_payload_and_envelope_shape() -> None:
     room, rules, player = seated_room()
+    need_id = "Gameplay commands in enforced games need a client_msg_id."
+    need_version = "Gameplay commands in enforced games need an expected_state_version."
 
     assert dispatch_message(room, player, command("ADD", [1])) == private_error(
         player, "Command payload must be an object."
     )
+    for msg_id in (None, 42, ""):
+        message = command("ADD", {"amount": 1}, client_msg_id=msg_id, expected_state_version=2)
+        assert dispatch_message(room, player, message) == private_error(player, need_id)
+    for version in (None, True, -1, "2", 2.0):
+        message = command("ADD", {"amount": 1}, client_msg_id="m1", expected_state_version=version)
+        assert dispatch_message(room, player, message) == private_error(
+            player, need_version, client_msg_id="m1"
+        )
     assert rules.commands == []
+    assert engine_of(room).head == SEATED_HEAD
 
-    dispatch_message(room, player, command("ADD", client_msg_id=42))
-    assert rules.commands == [Command("ADD", "seat-1", {}, None)]
+    dispatch_message(room, player, play("ADD"))
+    assert rules.commands == [Command("ADD", "seat-1", {}, "m1", 2)]
 
 
 def test_envelope_errors_are_the_same_in_both_modes() -> None:
@@ -311,11 +329,13 @@ def test_enforced_room_over_websockets(client: TestClient, registered_room_ids: 
                 ]
                 assert other.receive_json()["payload"] == {"seat_id": seat_id}
 
-            ws1.send_text(command("ADD", {"amount": 2}, client_msg_id="m1"))
+            ws1.send_text(play("ADD", {"amount": 2}))
             for ws in (ws1, ws2):
                 added = ws.receive_json()
                 assert (added["type"], added["payload"]) == ("ADDED", {"amount": 2})
                 assert added["actor_player_id"] == "seat-1"
+                assert (added["position"], added["state_version"]) == (3, 3)
+            assert ws1.receive_json()["type"] == "COMMAND_RECEIPT"
 
             ws1.send_text(command("MOVE_TOKEN", {"token_id": "A", "x_mm": 200, "y_mm": 200}))
             assert ws1.receive_json()["payload"] == {

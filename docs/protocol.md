@@ -209,6 +209,7 @@ Rooms have a fixed mode (ADR 0003). Every room a client can create today is a `s
 ### Seats and presence
 - Each enforced game has two fixed seats, `seat-1` and `seat-2`; seat order never follows connection order.
 - On connect, the client gets `HELLO` and then a private `TABLE_SNAPSHOT`:
+  - `state_version` and `position`: the game's state version and domain event cursor at the time of the snapshot
   - `status`: `seating` (a seat is free), `active` (both seats claimed), or `paused` (a claimed seat has no connection)
   - `seats[]`: `seat_id`, `claimed`, `connected`
   - `self_seat_id`: always `null` on connect; every connection starts as a spectator
@@ -229,8 +230,25 @@ Rooms have a fixed mode (ADR 0003). Every room a client can create today is a `s
 - Every other command is a gameplay command for the room's rules runtime. It is refused in these cases:
   - from a spectator;
   - while the table is `seating` or `paused`.
-- An accepted gameplay command's domain events go to the whole room, with `actor_player_id` set to the seat ID. A rejection is a private `ERROR` with a message. Typed error codes arrive in P01.4.
-- `SEAT_CLAIMED`, `GAME_PAUSED`, and `GAME_RESUMED` are domain events: they advance the game's state version. Presence notices (`SEAT_PRESENCE`, `PLAYER_JOINED`, `PLAYER_LEFT`) and private replies do not.
+- Gameplay command envelopes must carry, next to `client_msg_id`:
+  - `client_msg_id`: a non-empty string, the dedupe key for that seat;
+  - `expected_state_version`: the integer `state_version` the client decided against.
+
+  ```json
+  {"kind": "COMMAND", "type": "...", "client_msg_id": "uuid", "expected_state_version": 7, "payload": {}}
+  ```
+- The server checks, in order:
+  1. A command with the same seat, `client_msg_id`, type, and payload as an accepted one gets its original receipt again (`COMMAND_RECEIPT` with `duplicate: true`). Nothing is re-run and no dice are redrawn. This happens before the version check, so retrying after a lost reply is safe.
+  2. The same `client_msg_id` with a different type or payload is refused.
+  3. An `expected_state_version` that is not the current version is refused ("Expected state version N, but the game is at M."). Of two commands decided against the same version, only the first applies.
+- An accepted gameplay command's domain events go to the whole room, with `actor_player_id` set to the seat ID, followed by a private `COMMAND_RECEIPT { client_msg_id, state_version, positions, duplicate: false }` to the sender. A rejection is a private `ERROR` with `message` and the command's `client_msg_id`. Typed error codes arrive in P01.4.
+- **Domain events** carry two extra envelope fields:
+  - `position`: the 1-based domain event cursor, contiguous per game;
+  - `state_version`: of the commit that wrote the event; one command's events share a commit.
+
+  Private replies and presence notices have neither, so other clients' private traffic never looks like a gap. Clients detect missed events from `position`, not from `seq` (which still counts every event sent, including private ones).
+- **Domain event types:** `SEAT_CLAIMED`, `GAME_PAUSED`, `GAME_RESUMED`, the rules runtime's events, and `RANDOM_DRAWN { purpose, sides, values }`. The server records a `RANDOM_DRAWN` whenever the rules ask for randomness. Presence notices (`SEAT_PRESENCE`, `PLAYER_JOINED`, `PLAYER_LEFT`) and private replies are not domain events.
+- **Ordering:** commands in one room run one at a time, and each command's events are sent before the next command starts, so every client receives domain events in `position` order.
 
 ## Versioning
 When you introduce breaking changes:

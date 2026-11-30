@@ -177,6 +177,9 @@ class ImpostorRules:
     def reduce(self, state: TallyState, event: DomainEvent) -> TallyState:
         return state
 
+    def resume(self, state: TallyState) -> Decision:
+        return Plan()
+
 
 def test_rules_runtimes_cannot_plan_table_events() -> None:
     store = InMemoryEventStore()
@@ -241,8 +244,8 @@ class Client:
         self.ws = ws
         self.received: list[dict[str, Any]] = []
 
-    def send(self, command_type: str, payload: Any = None) -> None:
-        message: dict[str, Any] = {"kind": "COMMAND", "type": command_type}
+    def send(self, command_type: str, payload: Any = None, **envelope: Any) -> None:
+        message: dict[str, Any] = {"kind": "COMMAND", "type": command_type, **envelope}
         if payload is not None:
             message["payload"] = payload
         self.ws.send_text(json.dumps(message))
@@ -253,8 +256,8 @@ class Client:
         assert [e["type"] for e in events] == list(event_types)
         return events
 
-    def error(self, message: str) -> None:
-        assert self.expect("ERROR")[0]["payload"] == {"message": message}
+    def error(self, message: str, **details: Any) -> None:
+        assert self.expect("ERROR")[0]["payload"] == {"message": message, **details}
 
     def close(self) -> None:
         # Close before leaving the context: on exit the test client cancels the server task,
@@ -271,6 +274,15 @@ class Table:
         self.engine = seated_engine(game_id, TallyRules(), TallyState(), self.store)
         self.room = create_room(game_id, mode="enforced", engine=self.engine)
         self.clients: list[Client] = []
+        self.sent = 0
+
+    def play(self, client: Client, command_type: str, payload: Any = None) -> str:
+        """Send a gameplay command decided against the current state; returns its msg id."""
+        self.sent += 1
+        msg_id = f"m{self.sent}"
+        version = self.engine.head.state_version
+        client.send(command_type, payload, client_msg_id=msg_id, expected_state_version=version)
+        return msg_id
 
     def connect(self, *others: Client) -> Client:
         stack = ExitStack()
@@ -318,6 +330,8 @@ def table(client: TestClient) -> Iterator[Table]:
 def test_a_seat_survives_reconnecting_and_pauses_the_game_meanwhile(table: Table) -> None:
     a = table.connect()
     assert table.snapshot(a) == {
+        "state_version": 0,
+        "position": 0,
         "status": "seating",
         "seats": [
             {"seat_id": "seat-1", "claimed": False, "connected": False},
@@ -341,19 +355,21 @@ def test_a_seat_survives_reconnecting_and_pauses_the_game_meanwhile(table: Table
     b.error("seat-1 is already claimed.")
     credential_b = table.claim(b, "seat-2", a)
 
-    a.send("ADD", {"amount": 2})
+    table.play(a, "ADD", {"amount": 2})
     for each in (a, b):
         assert each.expect("ADDED")[0]["actor_player_id"] == "seat-1"
+    a.expect("COMMAND_RECEIPT")
 
     a.close()
     absent = b.expect("SEAT_PRESENCE", "GAME_PAUSED", "PLAYER_LEFT")
     assert absent[0]["payload"] == {"seat_id": "seat-1", "connected": False}
     assert absent[1]["payload"] == {"absent_seat_ids": ["seat-1"]}
-    b.send("ADD", {"amount": 1})
-    b.error("The game is paused until every seat reconnects.")
+    msg_id = table.play(b, "ADD", {"amount": 1})
+    b.error("The game is paused until every seat reconnects.", client_msg_id=msg_id)
 
     c = table.connect(b)
-    assert table.snapshot(c)["status"] == "paused"
+    snapshot = table.snapshot(c)
+    assert (snapshot["status"], snapshot["state_version"], snapshot["position"]) == ("paused", 4, 4)
     c.send("RESUME_SEAT", {"resume_credential": "not-a-credential"})
     c.error("Resume credential not recognized.")
     c.send("RESUME_SEAT", {"resume_credential": credential_a})
@@ -361,9 +377,10 @@ def test_a_seat_survives_reconnecting_and_pauses_the_game_meanwhile(table: Table
     assert resumed[0]["payload"] == {"seat_id": "seat-1"}
     b.expect("SEAT_PRESENCE", "GAME_RESUMED")
 
-    c.send("ADD", {"amount": 3})
+    table.play(c, "ADD", {"amount": 3})
     for each in (b, c):
         assert each.expect("ADDED")[0]["actor_player_id"] == "seat-1"
+    c.expect("COMMAND_RECEIPT")
     table.sync(c, b)
 
     assert table.engine.state.rules == TallyState(total=5, contributors=("seat-1", "seat-1"))
@@ -385,9 +402,10 @@ def test_extra_connections_share_their_seat(table: Table) -> None:
     a2 = table.connect(a, b)
     a2.send("RESUME_SEAT", {"resume_credential": credential_a})
     a2.expect("SEAT_RESUMED")  # seat-1 was already connected: no presence change, no resume
-    a2.send("ADD", {"amount": 4})
+    table.play(a2, "ADD", {"amount": 4})
     for each in (a, b, a2):
         assert each.expect("ADDED")[0]["actor_player_id"] == "seat-1"
+    a2.expect("COMMAND_RECEIPT")
     a2.send("RESUME_SEAT", {"resume_credential": credential_a})
     a2.error("This connection already holds seat-1.")
 
