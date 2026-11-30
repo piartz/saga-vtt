@@ -70,6 +70,12 @@ class UndoState(TypedDict):
 class PingPayload(TypedDict, total=False):
     client_time: str
 
+TableStatus = Literal["seating", "active", "paused"]
+class SeatState(TypedDict):
+    seat_id: str
+    claimed: bool
+    connected: bool
+
 
 # Command Payloads
 
@@ -105,7 +111,13 @@ class ROLL_DICEPayload(TypedDict, total=False):
     sides: int
     modifier: int
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE"]
+class CLAIM_SEATPayload(TypedDict):
+    seat_id: str
+
+class RESUME_SEATPayload(TypedDict):
+    resume_credential: str
+
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT"]
 
 
 # Event Payloads
@@ -188,4 +200,29 @@ class ERRORPayload(TypedDict, total=False):
     message: str
     client_msg_id: str
 
-EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR"]
+class TABLE_SNAPSHOTPayload(TypedDict):
+    status: TableStatus
+    seats: List[SeatState]
+    self_seat_id: str | None
+
+class SEAT_CLAIMEDPayload(TypedDict):
+    seat_id: str
+
+class SEAT_CREDENTIALPayload(TypedDict):
+    seat_id: str
+    resume_credential: str
+
+class SEAT_RESUMEDPayload(TypedDict):
+    seat_id: str
+
+class SEAT_PRESENCEPayload(TypedDict):
+    seat_id: str
+    connected: bool
+
+class GAME_PAUSEDPayload(TypedDict):
+    absent_seat_ids: List[str]
+
+class GAME_RESUMEDPayload(TypedDict):
+    pass
+
+EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED"]

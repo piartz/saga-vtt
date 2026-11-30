@@ -1,7 +1,8 @@
 """Generic game engine: the decide/reduce contract, event store, and command runtime.
 
 Nothing here knows SAGA rules, rooms, or sockets. Enforced rooms run their commands through a
-``GameEngine``; sandbox rooms keep the bootstrap handlers in ``app.commands.sandbox`` (ADR 0003).
+seated ``GameEngine`` (``seated_engine``); sandbox rooms keep the bootstrap handlers in
+``app.commands.sandbox`` (ADR 0003).
 """
 
 from app.engine.contract import (
@@ -13,6 +14,7 @@ from app.engine.contract import (
     Rules,
     canonical_event,
 )
+from app.engine.credentials import SeatCredentials
 from app.engine.runtime import Accepted, ExecuteResult, GameEngine, replay
 from app.engine.store import (
     Commit,
@@ -22,8 +24,28 @@ from app.engine.store import (
     StreamHead,
     VersionConflict,
 )
+from app.engine.table import (
+    CLAIM_SEAT,
+    GAME_PAUSED,
+    GAME_RESUMED,
+    SEAT_CLAIMED,
+    SEAT_IDS,
+    SYNC_PRESENCE,
+    TABLE_EVENT_TYPES,
+    SeatedRules,
+    TableState,
+    TableStatus,
+    seated_engine,
+)
 
 __all__ = [
+    "CLAIM_SEAT",
+    "GAME_PAUSED",
+    "GAME_RESUMED",
+    "SEAT_CLAIMED",
+    "SEAT_IDS",
+    "SYNC_PRESENCE",
+    "TABLE_EVENT_TYPES",
     "Accepted",
     "Command",
     "Commit",
@@ -36,9 +58,14 @@ __all__ = [
     "Plan",
     "Rejection",
     "Rules",
+    "SeatCredentials",
+    "SeatedRules",
     "StoredEvent",
     "StreamHead",
+    "TableState",
+    "TableStatus",
     "VersionConflict",
     "canonical_event",
     "replay",
+    "seated_engine",
 ]

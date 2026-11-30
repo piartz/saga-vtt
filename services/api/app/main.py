@@ -151,9 +151,10 @@ async def game_ws(ws: WebSocket, game_id: str) -> None:
     except WebSocketDisconnect:
         pass
     finally:
+        seat_id = room.connections.seat_of(player["id"])
         disconnected_player = room.connections.remove(ws)
         if disconnected_player is not None:
-            await deliver(room, ws, connection_closed(room, disconnected_player))
-        # Cleanup empty room
-        if not room.connections.has_any():
+            await deliver(room, ws, connection_closed(room, disconnected_player, seat_id))
+        # Sandbox rooms end with their last connection; enforced games wait for their seats.
+        if room.mode == "sandbox" and not room.connections.has_any():
             ROOMS.pop(game_id, None)
