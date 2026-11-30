@@ -7,13 +7,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import WebSocketDisconnect
+from fastapi.testclient import TestClient
 from tally_rules import TallyRules, TallyState
 
 from app import protocol_generated
 from app.commands import Emit, dispatch_message
 from app.commands.validation import Envelope, EnvelopeError, parse_envelope, schema_error
 from app.engine import InMemoryEventStore, seated_engine
-from app.rooms import GameRoom
+from app.main import PROTOCOL_MISMATCH_CLOSE_CODE
+from app.protocol_generated import PROTOCOL_VERSION
+from app.rooms import ROOMS, GameRoom
 from app.rules import DEFAULT_RULES_MODULE_ID, require_rules_module
 
 SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "protocol.json"
@@ -22,7 +26,7 @@ SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "protocol.json"
 def test_generated_python_types_match_the_schema_file() -> None:
     assert protocol_generated.PROTOCOL_SCHEMA == json.loads(SCHEMA_PATH.read_text())
     # Mixed required/optional fields stay mixed instead of all becoming optional.
-    assert protocol_generated.ERRORPayload.__required_keys__ == {"message"}
+    assert protocol_generated.ERRORPayload.__required_keys__ == {"message", "code"}
     assert protocol_generated.ERRORPayload.__optional_keys__ == {"client_msg_id"}
     assert protocol_generated.ROLL_DICEPayload.__required_keys__ == {"count", "sides"}
 
@@ -58,7 +62,9 @@ def test_web_client_commands_validate(command_type: str, payload: dict[str, Any]
 )
 def test_payload_problems_are_named(payload: dict[str, Any], problem: str) -> None:
     data = {"kind": "COMMAND", "type": "ROLL_DICE", "payload": payload}
-    assert parse_envelope(data) == EnvelopeError(f"Invalid ROLL_DICE: {problem}.")
+    assert parse_envelope(data) == EnvelopeError(
+        f"Invalid ROLL_DICE: {problem}.", None, "invalid_payload"
+    )
 
 
 def test_schema_subset() -> None:
@@ -102,5 +108,31 @@ def test_resync_replays_missed_events_privately_then_snapshots() -> None:
     spectator_view = send(watcher, "RESYNC", {})
     assert len(spectator_view) == 4 and spectator_view[-1].payload["self_seat_id"] is None
     assert send(watcher, "RESYNC", {"after_position": 9}) == [
-        Emit("ERROR", {"message": "after_position 9 is beyond the stream head."}, "sender", watcher)
+        Emit(
+            "ERROR",
+            {
+                "message": "after_position 9 is beyond the stream head.",
+                "code": "resync_out_of_range",
+            },
+            "sender",
+            watcher,
+        )
     ]
+
+
+def test_clients_on_another_protocol_version_are_refused_before_joining(client: TestClient) -> None:
+    with client.websocket_connect("/games/hs/ws?protocol_version=1") as ws:
+        refused = ws.receive_json()
+        assert refused["type"] == "ERROR"
+        assert refused["payload"]["code"] == "protocol_version_mismatch"
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+    assert closed.value.code == PROTOCOL_MISMATCH_CLOSE_CODE
+    assert "hs" not in ROOMS
+
+
+@pytest.mark.parametrize("query", [f"?protocol_version={PROTOCOL_VERSION}", ""])
+def test_matching_or_unstated_protocol_versions_join(client: TestClient, query: str) -> None:
+    with client.websocket_connect(f"/games/hs-ok/ws{query}") as ws:
+        hello = ws.receive_json()
+    assert (hello["type"], hello["payload"]["protocol_version"]) == ("HELLO", PROTOCOL_VERSION)

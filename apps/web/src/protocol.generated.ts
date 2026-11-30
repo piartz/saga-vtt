@@ -5,6 +5,8 @@
  * Run 'pnpm generate-types' to regenerate
  */
 
+export const PROTOCOL_VERSION = 2;
+
 export type ActivationType = "move" | "charge" | "shoot" | "rest";
 
 export type Phase = "lobby" | "running";
@@ -242,6 +244,7 @@ export type DICE_ROLLEDPayload = {
 
 export type ERRORPayload = {
   message: string;
+  code: string;
   client_msg_id?: string;
 };
 

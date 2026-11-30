@@ -157,9 +157,39 @@ async def leave_room(room: GameRoom, ws: WebSocket, player: PlayerState) -> None
             ROOMS.pop(room.game_id, None)
 
 
+PROTOCOL_MISMATCH_CLOSE_CODE = 4400
+
+
+def protocol_mismatch(requested: str | None) -> dict[str, Any] | None:
+    """The ERROR to send a client that asked for another protocol version, if it did.
+
+    Clients pass ``?protocol_version=N`` on the websocket URL. Omitting it is still accepted.
+    """
+    if requested is None or requested == str(PROTOCOL_VERSION):
+        return None
+    return {
+        "kind": "EVENT",
+        "type": "ERROR",
+        "seq": 0,
+        "server_time": utc_now_iso(),
+        "payload": {
+            "message": (
+                f"Protocol version {requested} is not supported; this server speaks "
+                f"version {PROTOCOL_VERSION}. Reload the client."
+            ),
+            "code": "protocol_version_mismatch",
+        },
+    }
+
+
 @app.websocket("/games/{game_id}/ws")
 async def game_ws(ws: WebSocket, game_id: str) -> None:
     await ws.accept()
+    mismatch = protocol_mismatch(ws.query_params.get("protocol_version"))
+    if mismatch is not None:
+        await ws.send_text(json.dumps(mismatch))
+        await ws.close(code=PROTOCOL_MISMATCH_CLOSE_CODE)
+        return
     room: GameRoom | None = None
     player: PlayerState | None = None
 

@@ -3,6 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
+  "protocol_version": 2,
 
   "definitions": {
     "ActivationType": {
@@ -575,9 +576,10 @@
     "ERROR": {
       "payload": {
         "type": "object",
-        "required": ["message"],
+        "required": ["message", "code"],
         "properties": {
           "message": {"type": "string"},
+          "code": {"type": "string"},
           "client_msg_id": {"type": "string"}
         },
         "additionalProperties": false

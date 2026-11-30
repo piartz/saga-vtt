@@ -1,6 +1,6 @@
 # Agent Context
 
-Last updated: 2026-11-30 (P01.3 complete: envelope/payload validation in every room, generator NotRequired fields, RESYNC; earlier: room lock, recorded draws, receipts, versions, cursors)
+Last updated: 2026-11-30 (P01 complete: P01.4 adds a `code` on every ERROR and a protocol-version handshake; protocol version 2)
 
 Purpose: persistent, fast-loading context for agentic coding tools so each new session can avoid rescanning the whole repo.
 
@@ -66,7 +66,7 @@ Primary references:
   - P00.2 added `interpretations.json` (I01: p.26 melee pre-pool cap over the p.29 example; I02: unitless shooting rolls source-granted dice without a figure cap), `content_gates.json` (G01-G06 mirroring the missing-content table; the `GENERIC-BOARD` source is missing and open G01 blocks P12.1-P12.3), and `regression_cases.json` (RC01-RC16 indexing the validation table's rows for owner rulings/interpretations, each with requirements and owning slices)
   - additional checks: an open gate's blocked slices cannot be `complete`; a satisfied gate needs available sources; every resolved owner ruling and recorded interpretation has a regression case; a case's slices belong to its requirements' packages; `verified` cases need test paths
   - P00.3 linked D-decisions to ADRs via the `adr` field (restricted to `docs/adrs/NNNN-*.md`)
-  - P00 (P00.1-P00.3), P01.1, and P01.2 and P01.3 are marked complete in `work_packages.json`; R27, R28, R29, R30, and R32 are `in_progress` with engine/seat/boundary implementation and test paths; every other requirement and every regression case remains `planned`
+  - P00 (P00.1-P00.3), P01.1, and P01.2 P01.3, and P01.4 are marked complete in `work_packages.json`; R27, R28, R29, R30, and R32 are `in_progress` with engine/seat/boundary implementation and test paths; every other requirement and every regression case remains `planned`
 - ADRs in `docs/adrs/` (all Accepted 2026-11-24, recording plan defaults):
   - 0001 fixed seats, private resume credentials (hashed, sent in the first websocket message), presence/spectators separate, pause on disconnect (D01, D06)
   - 0002 decide/reduce split, one writer per room, dedupe inside the transaction, domain cursor separate from transport `seq`, injectable RNG, in-memory store then Postgres (D08, D09)
@@ -151,7 +151,7 @@ Primary references:
 - `GET /health` returns status + UTC time.
 - `POST /games` creates in-memory room with:
   - random `game_id`
-  - `protocol_version = 1`
+  - `protocol_version = 2` (from `schemas/protocol.json`; the websocket refuses `?protocol_version=` mismatches with `protocol_version_mismatch` and close code 4400)
   - board size `800x500` mm
   - default tokens A/B
   - default passive units `A-warlord` and `B-warlord`, anchored to tokens A/B with no owner assigned yet
@@ -203,7 +203,7 @@ Primary references:
     - enforces bounds (`count: 1..20`, `sides: 2..1000`, `modifier: -1000..1000`)
     - rolls server-side via `secrets`
     - broadcasts `DICE_ROLLED` with `rolls`, `total`, `notation`, and `client_msg_id`
-  - emits `ERROR` events for bad input/unknown commands; every envelope and schema-defined payload is validated first (see `docs/protocol.md`, Validation), so handler-level type checks are now mostly a second line of defence
+  - emits `ERROR` events with a stable `code` (table in `docs/protocol.md`, Errors) for bad input/unknown commands; every envelope and schema-defined payload is validated first (see `docs/protocol.md`, Validation), so handler-level type checks are now mostly a second line of defence
   - cleans up a sandbox room when its last connection leaves; enforced rooms are kept (see `docs/protocol.md`, Enforced rooms)
 
 ### Frontend (`apps/web/src/ui`)
@@ -322,10 +322,9 @@ Primary references:
 ## Next Recommended Tasks
 - Follow `rules-roadmap/README.md` and the P00-P15 plan; the old Phase 0-10 numbering is superseded.
 - The generic activation/board specification (G01, source `GENERIC-BOARD`) is the open owner-content input; it blocks only P12.1-P12.3. Named faction sources are later work. No further owner rule decision blocks P00/P01.
-- P00 and P01.1-P01.3 are complete. Priority now is a playable MVP (owner, 2026-11-30): finish P01.4 (typed error codes on the wire and the protocol-version handshake) compactly, then move to P02 (generic profiles/warbands) and the web client for enforced rooms, rather than further hardening.
+- P00 and P01 are complete. Priority now is a playable MVP (owner, 2026-11-30): move to P02 (generic profiles/warbands) and enough web client to play an enforced room, rather than further hardening.
 - Every slice from now on updates requirement status/evidence, regression case status/test paths, and slice status in `services/api/app/rules/provenance/data/`. When a new source ambiguity appears, add an open Q-question or an I-interpretation there rather than hiding it in code.
 - Apply corrected Q05 throughout P10/P11: definition-level close-ranks prohibitions include Improvised Projectiles; test every listed restriction, combinations, additional restricting definitions, and an eligible ordinary foot defender.
-- Continue P01 with the rest of P01.3 (above) and typed error codes plus the protocol-version handshake (P01.4, ADR 0003) before adding rules-dependent commands. The enforced routing boundary, sandbox-only command refusal, seats, pause/resume, room lock, receipts, versions, cursors, and recorded draws already exist.
 - Use P02-P03 for source-backed base profiles, inherited rules and derived equipment characteristics, actual ownership, recruitment versus surviving-unit validation, individual figures, and exact geometry. Follow corrected Q06 and the generic-warband tables; passive metadata does not count as completed rules enforcement.
 - **Complete remaining Phase 1 adoption and begin Phase 2 cleanup** (remove remaining duplicate inline protocol types/parsers in `apps/web/src/ui/App.tsx` and `services/api/app/main.py`).
 - Add WS reconnect/backoff client wrapper with resync behavior.

@@ -140,7 +140,8 @@ from typing import Any, Dict, List, Literal, NotRequired, TypedDict
     commands = generate_command_payloads(schema["commands"], schema["definitions"])
     events = generate_event_payloads(schema["events"], schema["definitions"])
 
-    output = header + definitions + "\n" + commands + "\n" + events
+    output = header + f"PROTOCOL_VERSION = {schema['protocol_version']}\n\n"
+    output += definitions + "\n" + commands + "\n" + events
     output += generate_schema_literal(schema)
 
     # Write output

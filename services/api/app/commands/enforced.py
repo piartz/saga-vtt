@@ -19,7 +19,7 @@ nothing; rejections go privately to the sender.
 ``RESYNC`` (any connection) privately resends the domain events after ``after_position`` and
 then a current ``TABLE_SNAPSHOT``, so a client that saw a gap in ``position`` can catch up.
 
-Typed error codes on the wire and the protocol-version handshake arrive in P01.4.
+Every ``ERROR`` carries a ``code``; engine rejections pass their own code through.
 """
 
 from __future__ import annotations
@@ -116,11 +116,11 @@ def dispatch_enforced(room: GameRoom, actor: str, envelope: Envelope) -> list[Em
     engine = room_engine(room)
     command_type, payload, msg_id = envelope.type, envelope.payload, envelope.client_msg_id
     if command_type in SANDBOX_ONLY_COMMANDS:
-        return error(actor, f"{command_type} is only available in sandbox games.")
+        return error(actor, f"{command_type} is only available in sandbox games.", "sandbox_only")
 
     seat_id = room.connections.seat_of(actor)
     if command_type in (CLAIM_SEAT, RESUME_SEAT) and seat_id is not None:
-        return error(actor, f"This connection already holds {seat_id}.")
+        return error(actor, f"This connection already holds {seat_id}.", "seat_held")
     if command_type == RESUME_SEAT:
         return _resume_seat(room, actor, payload)
     if command_type == CLAIM_SEAT:
@@ -128,21 +128,23 @@ def dispatch_enforced(room: GameRoom, actor: str, envelope: Envelope) -> list[Em
     if command_type == RESYNC:
         return _resync(room, actor, seat_id, payload)
     if seat_id is None:
-        return error(actor, "Spectators cannot issue gameplay commands.")
+        return error(actor, "Spectators cannot issue gameplay commands.", "spectator")
     if not msg_id:
-        return error(actor, "Gameplay commands in enforced games need a client_msg_id.")
+        message = "Gameplay commands in enforced games need a client_msg_id."
+        return error(actor, message, "missing_client_msg_id")
     expected = envelope.expected_state_version
     if expected is None:
         return error(
             actor,
             "Gameplay commands in enforced games need an expected_state_version.",
+            "missing_expected_state_version",
             client_msg_id=msg_id,
         )
 
     command = Command(command_type, seat_id, payload, msg_id, expected)
     result = engine.execute(command)
     if isinstance(result, Rejection):
-        return error(actor, result.message, client_msg_id=msg_id)
+        return error(actor, result.message, result.code, client_msg_id=msg_id)
     if isinstance(result, Duplicate):
         return [receipt_emit(result.receipt, duplicate=True)]
     emits = committed_emits(result)
@@ -156,7 +158,8 @@ def _resync(room: GameRoom, actor: str, seat_id: str | None, payload: dict[str, 
     after = payload.get("after_position", 0)
     engine = room_engine(room)
     if after > engine.head.position:
-        return error(actor, f"after_position {after} is beyond the stream head.")
+        message = f"after_position {after} is beyond the stream head."
+        return error(actor, message, "resync_out_of_range")
     replayed = [
         Emit(
             stored.event.type,
@@ -174,7 +177,7 @@ def _resync(room: GameRoom, actor: str, seat_id: str | None, payload: dict[str, 
 def _claim_seat(room: GameRoom, actor: str, command: Command) -> list[Emit]:
     result = room_engine(room).execute(command)
     if isinstance(result, Rejection):
-        return error(actor, result.message)
+        return error(actor, result.message, result.code)
     if not isinstance(result, Accepted):
         raise RuntimeError(f"Seat claim returned {result!r}.")
     claimed = result.events[0].event.payload["seat_id"]
@@ -192,7 +195,7 @@ def _resume_seat(room: GameRoom, actor: str, payload: dict[str, Any]) -> list[Em
     credential = payload.get("resume_credential")
     seat_id = room.seat_credentials.seat_for(credential) if isinstance(credential, str) else None
     if seat_id is None:
-        return error(actor, "Resume credential not recognized.")
+        return error(actor, "Resume credential not recognized.", "unknown_credential")
 
     was_connected = seat_id in room.connections.connected_seat_ids()
     room.connections.bind_seat(actor, seat_id)
