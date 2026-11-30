@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Literal, TypedDict, get_args
 from fastapi import WebSocket
 
 from app.connections import RoomConnectionManager
-from app.engine import GameEngine
+from app.engine import GameEngine, SeatCredentials, TableState
 from app.protocol_generated import (
     InitiativeState,
     Phase,
@@ -39,7 +39,7 @@ BOARD_WIDTH_MM = 800
 BOARD_HEIGHT_MM = 500
 
 # ADR 0003: sandbox rooms run the bootstrap tabletop commands; enforced rooms run every
-# gameplay command through a rules engine. A room's mode never changes.
+# gameplay command through a seated rules engine (ADR 0001). A room's mode never changes.
 GameMode = Literal["sandbox", "enforced"]
 GAME_MODES: tuple[GameMode, ...] = get_args(GameMode)
 
@@ -182,7 +182,7 @@ def default_units_for_rules_module(
     return units
 
 
-_FIXED_ROOM_FIELDS = frozenset({"mode", "engine"})
+_FIXED_ROOM_FIELDS = frozenset({"mode", "engine", "seat_credentials"})
 
 
 @dataclass
@@ -191,7 +191,8 @@ class GameRoom:
     rules_module: RulesModule
     creator_client_id: str | None = None
     mode: GameMode = "sandbox"
-    engine: GameEngine[Any] | None = None
+    engine: GameEngine[TableState[Any]] | None = None
+    seat_credentials: SeatCredentials = field(default_factory=SeatCredentials)
     seq: int = 0
     connections: RoomConnectionManager = field(default_factory=RoomConnectionManager)
     tokens: Dict[str, TokenState] = field(default_factory=default_tokens)
@@ -218,6 +219,8 @@ class GameRoom:
             raise ValueError(
                 f"Engine game id '{self.engine.game_id}' does not match room '{self.game_id}'."
             )
+        if self.engine is not None and not isinstance(self.engine.state, TableState):
+            raise ValueError("An enforced room needs a seated engine (see seated_engine).")
         if not self.units:
             self.units = default_units_for_rules_module(self.rules_module, self.tokens)
 
@@ -255,7 +258,7 @@ def create_room(
     creator_client_id: str | None = None,
     rules_module: RulesModule | None = None,
     mode: GameMode = "sandbox",
-    engine: GameEngine[Any] | None = None,
+    engine: GameEngine[TableState[Any]] | None = None,
 ) -> GameRoom:
     room = GameRoom(
         game_id=game_id,

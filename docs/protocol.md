@@ -202,6 +202,36 @@ This is the current MVP protocol implemented by the API/web app.
 ### Room lifecycle (later)
 - explicit lobby commands (`JOIN_GAME`, `LEAVE_GAME`) once auth/identity is added
 
+## Enforced rooms (server-side only)
+
+Rooms have a fixed mode (ADR 0003). Every room a client can create today is a `sandbox` room and uses only the messages above. `enforced` rooms exist on the server and in tests, but nothing lets a client create one yet. The messages below apply only there (ADR 0001, P01.2).
+
+### Seats and presence
+- Each enforced game has two fixed seats, `seat-1` and `seat-2`; seat order never follows connection order.
+- On connect, the client gets `HELLO` and then a private `TABLE_SNAPSHOT`:
+  - `status`: `seating` (a seat is free), `active` (both seats claimed), or `paused` (a claimed seat has no connection)
+  - `seats[]`: `seat_id`, `claimed`, `connected`
+  - `self_seat_id`: always `null` on connect; every connection starts as a spectator
+- `CLAIM_SEAT { seat_id }` → `SEAT_CLAIMED { seat_id }` to the room, then a private `SEAT_CREDENTIAL { seat_id, resume_credential }`.
+  - The credential is 256 random bits, URL-safe base64. Keep it private and never put it in a URL. The server keeps only a hash, and the credential never appears in snapshots, domain events, or other clients' messages.
+  - Claiming the second seat makes the table `active`.
+- `RESUME_SEAT { resume_credential }` binds a new connection to the seat that credential belongs to.
+  - The client gets a private `SEAT_RESUMED { seat_id }`.
+  - If the seat had no connection, the room gets `SEAT_PRESENCE { seat_id, connected: true }`, and `GAME_RESUMED {}` once every claimed seat is connected again.
+  - Several connections may hold one seat. They act as that seat and cannot create extra turns.
+- A connection that already holds a seat cannot claim or resume another one.
+- When a seat loses its last connection, the room gets `SEAT_PRESENCE { seat_id, connected: false }`. If the table was `active`, it also gets `GAME_PAUSED { absent_seat_ids }`.
+- Enforced rooms are kept when their last connection leaves; sandbox rooms are still removed.
+
+### Commands in enforced rooms
+- `PING` works as in sandbox rooms.
+- `MOVE_TOKEN`, `ACTIVATE_TOKEN`, `ROLL_DICE`, `REQUEST_UNDO`, and `RESPOND_UNDO_REQUEST` are refused with `ERROR` ("… is only available in sandbox games.").
+- Every other command is a gameplay command for the room's rules runtime. It is refused in these cases:
+  - from a spectator;
+  - while the table is `seating` or `paused`.
+- An accepted gameplay command's domain events go to the whole room, with `actor_player_id` set to the seat ID. A rejection is a private `ERROR` with a message. Typed error codes arrive in P01.4.
+- `SEAT_CLAIMED`, `GAME_PAUSED`, and `GAME_RESUMED` are domain events: they advance the game's state version. Presence notices (`SEAT_PRESENCE`, `PLAYER_JOINED`, `PLAYER_LEFT`) and private replies do not.
+
 ## Versioning
 When you introduce breaking changes:
 - bump a `protocol_version` constant

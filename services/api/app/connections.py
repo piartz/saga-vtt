@@ -14,6 +14,8 @@ from app.protocol_generated import Player as PlayerState
 class RoomConnectionManager:
     sockets: List[WebSocket] = field(default_factory=list)
     players_by_ws_id: Dict[int, PlayerState] = field(default_factory=dict)
+    # Enforced rooms only: which seat each connected player holds. Spectators have no entry.
+    seat_ids_by_player_id: Dict[str, str] = field(default_factory=dict)
 
     def add(self, ws: WebSocket) -> PlayerState:
         player = self._create_player()
@@ -23,9 +25,24 @@ class RoomConnectionManager:
 
     def remove(self, ws: WebSocket) -> PlayerState | None:
         player = self.players_by_ws_id.pop(id(ws), None)
+        if player is not None:
+            self.seat_ids_by_player_id.pop(player["id"], None)
         if ws in self.sockets:
             self.sockets.remove(ws)
         return player
+
+    def bind_seat(self, player_id: str, seat_id: str) -> None:
+        if player_id in self.seat_ids_by_player_id:
+            raise ValueError(f"Player {player_id} already holds a seat.")
+        if not any(player["id"] == player_id for player in self.players_by_ws_id.values()):
+            raise ValueError(f"Player {player_id} is not connected.")
+        self.seat_ids_by_player_id[player_id] = seat_id
+
+    def seat_of(self, player_id: str) -> str | None:
+        return self.seat_ids_by_player_id.get(player_id)
+
+    def connected_seat_ids(self) -> List[str]:
+        return sorted(set(self.seat_ids_by_player_id.values()))
 
     def has_any(self) -> bool:
         return len(self.sockets) > 0

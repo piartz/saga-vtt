@@ -27,7 +27,7 @@ Rules-facing distances should use SAGA range labels and convert to board units a
 - rules_module
 - mode (`sandbox` / `enforced`; fixed when the room is created, see ADR 0003)
   - `sandbox` (default): the bootstrap tabletop commands mutate the fields below directly
-  - `enforced`: every gameplay command runs through the room's rules engine and its domain event stream; the bootstrap token, dice, and undo commands are refused. Server-side only so far: clients cannot create enforced rooms, and no rules runtime is registered yet
+  - `enforced`: every gameplay command runs through the room's seated rules engine and its domain event stream; the bootstrap token, dice, and undo commands are refused. Server-side only so far: clients cannot create enforced rooms, and no rules runtime is registered yet. Enforced rooms are kept when their last connection leaves
 - players[]
 - phase (lobby / running / finished)
 - active_player_id
@@ -100,6 +100,20 @@ Rules-facing distances should use SAGA range labels and convert to board units a
 - id
 - label
 - connected_via (websocket session, in-memory only)
+- in enforced rooms, optionally the seat this connection holds (server-side binding, not part of `Player`); a connection without one is a spectator
+
+### Table (enforced rooms, engine state; ADR 0001)
+- seat_ids: fixed seat order, `seat-1`, `seat-2`
+- claimed_seat_ids: in seat order
+- status: `seating` (a seat is free) / `active` (every seat claimed) / `paused` (a claimed seat has no connection)
+- rules: the wrapped rules runtime's state, unchanged by pause and resume
+- Domain events owned by the table: `SEAT_CLAIMED { seat_id }`, `GAME_PAUSED { absent_seat_ids }`, `GAME_RESUMED {}`. A rules runtime cannot emit these
+- Seat connection presence is not engine state. The server reports it with a server-only presence command; the table commits a pause or resume only when that changes whether the game can continue
+
+### Seat credential (enforced rooms, server-only)
+- One per claimed seat: a random 256-bit token returned only to the claiming connection
+- The server keeps only its SHA-256 digest and compares digests in constant time
+- Never part of game state, domain events, snapshots, or other clients' messages; lost on restart until P14
 
 ### Event
 - seq (monotonic)

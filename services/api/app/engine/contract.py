@@ -22,10 +22,14 @@ StateT = TypeVar("StateT")
 
 @dataclass(frozen=True)
 class Command:
-    """An intent from a player, already parsed from its transport envelope."""
+    """An intent, already parsed from its transport envelope.
+
+    ``actor_player_id`` is the issuing player (a seat ID in seated games), or None for a
+    command the server issues itself, such as a presence update. Clients cannot send those.
+    """
 
     type: str
-    actor_player_id: str
+    actor_player_id: str | None
     payload: Mapping[str, Any] = field(default_factory=dict)
     client_msg_id: str | None = None
 

@@ -19,23 +19,52 @@ from app.commands import (
     connection_opened,
     dispatch_message,
 )
-from app.engine import Command, GameEngine, InMemoryEventStore, StreamHead
+from app.engine import (
+    SEAT_IDS,
+    Command,
+    GameEngine,
+    InMemoryEventStore,
+    StreamHead,
+    TableState,
+    seated_engine,
+)
 from app.protocol_generated import InitiativeState
 from app.rooms import ROOMS, GameRoom, create_room
 from app.rules import DEFAULT_RULES_MODULE_ID, require_rules_module
 
 RULES_MODULE = require_rules_module(DEFAULT_RULES_MODULE_ID)
+SEATED_HEAD = StreamHead(state_version=2, position=2)  # after both seats are claimed
 
 
-def tally_engine(game_id: str) -> tuple[GameEngine[TallyState], TallyRules]:
+def tally_engine(game_id: str) -> tuple[GameEngine[TableState[TallyState]], TallyRules]:
     rules = TallyRules()
-    return GameEngine(game_id, rules, TallyState(), InMemoryEventStore()), rules
+    return seated_engine(game_id, rules, TallyState(), InMemoryEventStore()), rules
 
 
 def enforced_room(game_id: str = "enforced-1") -> tuple[GameRoom, TallyRules]:
     engine, rules = tally_engine(game_id)
     room = GameRoom(game_id=game_id, rules_module=RULES_MODULE, mode="enforced", engine=engine)
     return room, rules
+
+
+def connect(room: GameRoom) -> str:
+    """Register a fake connection and return its presence player id."""
+    return room.connections.add(object())["id"]  # type: ignore[arg-type]
+
+
+def seated_room(game_id: str = "enforced-1") -> tuple[GameRoom, TallyRules, str]:
+    """An active enforced room; returns the presence id of the connection holding seat-1."""
+    room, rules = enforced_room(game_id)
+    players = [connect(room) for _ in SEAT_IDS]
+    for player_id, seat_id in zip(players, SEAT_IDS):
+        dispatch_message(room, player_id, command("CLAIM_SEAT", {"seat_id": seat_id}))
+    assert engine_of(room).state.status == "active"
+    return room, rules, players[0]
+
+
+def engine_of(room: GameRoom) -> GameEngine[TableState[Any]]:
+    assert room.engine is not None
+    return room.engine
 
 
 def sandbox_room(game_id: str = "sandbox-1") -> GameRoom:
@@ -73,7 +102,7 @@ def test_rooms_default_to_sandbox_without_an_engine(
 
 
 @pytest.mark.parametrize("make_room", [sandbox_room, lambda: enforced_room()[0]])
-def test_mode_and_engine_cannot_change_after_creation(make_room: Any) -> None:
+def test_mode_engine_and_credentials_cannot_change_after_creation(make_room: Any) -> None:
     room: GameRoom = make_room()
     other_engine, _ = tally_engine(room.game_id)
 
@@ -81,6 +110,8 @@ def test_mode_and_engine_cannot_change_after_creation(make_room: Any) -> None:
         room.mode = "enforced" if room.mode == "sandbox" else "sandbox"
     with pytest.raises(AttributeError, match="engine cannot change"):
         room.engine = other_engine
+    with pytest.raises(AttributeError, match="seat_credentials cannot change"):
+        room.seat_credentials = room.seat_credentials
 
     room.phase = "running"  # ordinary room state stays mutable
     assert room.phase == "running"
@@ -106,32 +137,39 @@ def test_invalid_mode_configurations_are_refused(
     assert "bad-room" not in ROOMS
 
 
+def test_enforced_rooms_need_a_seated_engine() -> None:
+    bare = GameEngine("bad-room", TallyRules(), TallyState(), InMemoryEventStore())
+
+    with pytest.raises(ValueError, match="needs a seated engine"):
+        create_room("bad-room", mode="enforced", engine=bare)  # type: ignore[arg-type]
+
+    assert "bad-room" not in ROOMS
+
+
 def test_enforced_room_commits_accepted_commands_and_broadcasts_their_events() -> None:
-    room, rules = enforced_room()
+    room, rules, player = seated_room()
 
     emits = dispatch_message(
-        room, "p1", command("ADD_EACH", {"amounts": [2, 3]}, client_msg_id="m1")
+        room, player, command("ADD_EACH", {"amounts": [2, 3]}, client_msg_id="m1")
     )
 
     assert emits == [
-        Emit("ADDED", {"amount": 2}, "room", "p1"),
-        Emit("ADDED", {"amount": 3}, "room", "p1"),
+        Emit("ADDED", {"amount": 2}, "room", "seat-1"),
+        Emit("ADDED", {"amount": 3}, "room", "seat-1"),
     ]
-    assert rules.commands == [Command("ADD_EACH", "p1", {"amounts": [2, 3]}, "m1")]
-    assert room.engine is not None
-    assert room.engine.state.total == 5
-    assert room.engine.head == StreamHead(state_version=1, position=2)
+    assert rules.commands == [Command("ADD_EACH", "seat-1", {"amounts": [2, 3]}, "m1")]
+    assert engine_of(room).state.rules.total == 5
+    assert engine_of(room).head == StreamHead(state_version=3, position=4)
 
 
 def test_enforced_rejection_is_private_and_changes_nothing() -> None:
-    room, _ = enforced_room()
-    assert room.engine is not None
+    room, _, player = seated_room()
 
-    emits = dispatch_message(room, "p1", command("ADD", {"amount": -1}))
+    emits = dispatch_message(room, player, command("ADD", {"amount": -1}))
 
-    assert emits == private_error("p1", "ADD needs a positive integer amount.")
-    assert room.engine.head == StreamHead()
-    assert room.engine.state == TallyState()
+    assert emits == private_error(player, "ADD needs a positive integer amount.")
+    assert engine_of(room).head == SEATED_HEAD
+    assert engine_of(room).state.rules == TallyState()
 
 
 def test_sandbox_only_commands_are_exactly_the_bootstrap_token_dice_and_undo_commands() -> None:
@@ -158,50 +196,50 @@ def test_sandbox_only_commands_are_exactly_the_bootstrap_token_dice_and_undo_com
 def test_sandbox_only_commands_are_refused_in_enforced_rooms(
     command_type: str, payload: dict[str, Any]
 ) -> None:
-    room, rules = enforced_room()
+    room, rules, player = seated_room()
     tokens_before = copy.deepcopy(room.tokens)
 
-    emits = dispatch_message(room, "p1", command(command_type, payload))
+    emits = dispatch_message(room, player, command(command_type, payload))
 
-    assert emits == private_error("p1", f"{command_type} is only available in sandbox games.")
+    assert emits == private_error(player, f"{command_type} is only available in sandbox games.")
     assert rules.commands == []
     assert room.tokens == tokens_before
-    assert room.engine is not None and room.engine.head == StreamHead()
+    assert engine_of(room).head == SEATED_HEAD
 
 
 @pytest.mark.parametrize("command_type", ["START_GAME", "CHOOSE_TURN_ORDER", "END_TURN"])
 def test_other_commands_in_enforced_rooms_go_to_the_rules_not_the_sandbox(
     command_type: str,
 ) -> None:
-    room, rules = enforced_room()
+    room, rules, player = seated_room()
 
-    emits = dispatch_message(room, "p1", command(command_type, {"choice": "FIRST"}))
+    emits = dispatch_message(room, player, command(command_type, {"choice": "FIRST"}))
 
-    assert emits == private_error("p1", f"Unknown command {command_type}")
+    assert emits == private_error(player, f"Unknown command {command_type}")
     assert [c.type for c in rules.commands] == [command_type]
     assert (room.phase, room.round, room.initiative) == ("lobby", 0, None)
 
 
 def test_ping_in_an_enforced_room_does_not_touch_game_state() -> None:
-    room, rules = enforced_room()
+    room, rules, player = seated_room()
 
-    emits = dispatch_message(room, "p1", command("PING", {"client_time": "t0"}))
+    emits = dispatch_message(room, player, command("PING", {"client_time": "t0"}))
 
-    assert emits == [Emit("PONG", {"echo": {"client_time": "t0"}}, "room", "p1")]
+    assert emits == [Emit("PONG", {"echo": {"client_time": "t0"}}, "room", player)]
     assert rules.commands == []
-    assert room.engine is not None and room.engine.head == StreamHead()
+    assert engine_of(room).head == SEATED_HEAD
 
 
 def test_enforced_rooms_check_the_payload_and_client_msg_id_shape() -> None:
-    room, rules = enforced_room()
+    room, rules, player = seated_room()
 
-    assert dispatch_message(room, "p1", command("ADD", [1])) == private_error(
-        "p1", "Command payload must be an object."
+    assert dispatch_message(room, player, command("ADD", [1])) == private_error(
+        player, "Command payload must be an object."
     )
     assert rules.commands == []
 
-    dispatch_message(room, "p1", command("ADD", client_msg_id=42))
-    assert rules.commands == [Command("ADD", "p1", {}, None)]
+    dispatch_message(room, player, command("ADD", client_msg_id=42))
+    assert rules.commands == [Command("ADD", "seat-1", {}, None)]
 
 
 def test_envelope_errors_are_the_same_in_both_modes() -> None:
@@ -246,7 +284,10 @@ def test_enforced_rooms_skip_the_sandbox_join_and_leave_policies() -> None:
         ["HELLO", "INITIATIVE_RESET", "PLAYER_JOINED"],
         ["TURN_CHANGED", "PLAYER_LEFT"],
     ]
-    assert emitted_types["enforced"] == [["HELLO", "PLAYER_JOINED"], ["PLAYER_LEFT"]]
+    assert emitted_types["enforced"] == [
+        ["HELLO", "TABLE_SNAPSHOT", "PLAYER_JOINED"],
+        ["PLAYER_LEFT"],
+    ]
     assert enforced.initiative is not None
     assert enforced.active_player_id is not None
 
@@ -257,16 +298,24 @@ def test_enforced_room_over_websockets(client: TestClient, registered_room_ids: 
     registered_room_ids.append("enforced-ws")
 
     with client.websocket_connect("/games/enforced-ws/ws") as ws1:
-        player_1 = ws1.receive_json()["payload"]["self_player_id"]
+        assert [ws1.receive_json()["type"] for _ in range(2)] == ["HELLO", "TABLE_SNAPSHOT"]
         with client.websocket_connect("/games/enforced-ws/ws") as ws2:
-            assert ws2.receive_json()["type"] == "HELLO"
+            assert [ws2.receive_json()["type"] for _ in range(2)] == ["HELLO", "TABLE_SNAPSHOT"]
             assert ws1.receive_json()["type"] == "PLAYER_JOINED"
+
+            for ws, other, seat_id in ((ws1, ws2, "seat-1"), (ws2, ws1, "seat-2")):
+                ws.send_text(command("CLAIM_SEAT", {"seat_id": seat_id}))
+                assert [ws.receive_json()["type"] for _ in range(2)] == [
+                    "SEAT_CLAIMED",
+                    "SEAT_CREDENTIAL",
+                ]
+                assert other.receive_json()["payload"] == {"seat_id": seat_id}
 
             ws1.send_text(command("ADD", {"amount": 2}, client_msg_id="m1"))
             for ws in (ws1, ws2):
                 added = ws.receive_json()
                 assert (added["type"], added["payload"]) == ("ADDED", {"amount": 2})
-                assert added["actor_player_id"] == player_1
+                assert added["actor_player_id"] == "seat-1"
 
             ws1.send_text(command("MOVE_TOKEN", {"token_id": "A", "x_mm": 200, "y_mm": 200}))
             assert ws1.receive_json()["payload"] == {
@@ -277,7 +326,15 @@ def test_enforced_room_over_websockets(client: TestClient, registered_room_ids: 
             assert ws2.receive_json()["type"] == "PONG"
             assert ws1.receive_json()["type"] == "PONG"
 
-        assert ws1.receive_json()["type"] == "PLAYER_LEFT"
+            # Close explicitly and read before leaving the block: on exit the test client
+            # cancels the server task, which would cut its disconnect handling short.
+            ws2.close(1000)
+            assert [ws1.receive_json()["type"] for _ in range(3)] == [
+                "SEAT_PRESENCE",
+                "GAME_PAUSED",
+                "PLAYER_LEFT",
+            ]
 
-    assert engine.state == TallyState(total=2, contributors=(player_1,))
-    assert engine.head == StreamHead(state_version=1, position=1)
+    assert engine.state.rules == TallyState(total=2, contributors=("seat-1",))
+    assert engine.state.status == "paused"
+    assert ROOMS["enforced-ws"].engine is engine  # enforced rooms outlive their connections

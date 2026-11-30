@@ -372,10 +372,12 @@
     "id": "R27",
     "title": "Stable seats, identity, and spectators",
     "kind": "online_product",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P01", "P14"],
     "sources": [],
-    "decisions": ["D01"]
+    "decisions": ["D01"],
+    "implementation_paths": ["services/api/app/engine/table.py", "services/api/app/engine/credentials.py", "services/api/app/commands/enforced.py"],
+    "test_paths": ["services/api/tests/test_seats.py"]
   },
   {
     "id": "R28",
@@ -403,10 +405,12 @@
     "id": "R30",
     "title": "Disconnect pause and durable recovery",
     "kind": "online_product",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P01", "P14"],
     "sources": [],
-    "decisions": ["D06", "D09"]
+    "decisions": ["D06", "D09"],
+    "implementation_paths": ["services/api/app/engine/table.py", "services/api/app/commands/lifecycle.py"],
+    "test_paths": ["services/api/tests/test_seats.py"]
   },
   {
     "id": "R31",

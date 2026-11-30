@@ -184,6 +184,22 @@
         "client_time": {"type": "string"}
       },
       "additionalProperties": false
+    },
+
+    "TableStatus": {
+      "type": "string",
+      "enum": ["seating", "active", "paused"]
+    },
+
+    "SeatState": {
+      "type": "object",
+      "required": ["seat_id", "claimed", "connected"],
+      "properties": {
+        "seat_id": {"type": "string"},
+        "claimed": {"type": "boolean"},
+        "connected": {"type": "boolean"}
+      },
+      "additionalProperties": false
     }
   },
 
@@ -289,6 +305,28 @@
             "minimum": -1000,
             "maximum": 1000
           }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "CLAIM_SEAT": {
+      "payload": {
+        "type": "object",
+        "required": ["seat_id"],
+        "properties": {
+          "seat_id": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "RESUME_SEAT": {
+      "payload": {
+        "type": "object",
+        "required": ["resume_credential"],
+        "properties": {
+          "resume_credential": {"type": "string"}
         },
         "additionalProperties": false
       }
@@ -532,6 +570,95 @@
           "message": {"type": "string"},
           "client_msg_id": {"type": "string"}
         },
+        "additionalProperties": false
+      }
+    },
+
+    "TABLE_SNAPSHOT": {
+      "payload": {
+        "type": "object",
+        "required": ["status", "seats", "self_seat_id"],
+        "properties": {
+          "status": {"$ref": "#/definitions/TableStatus"},
+          "seats": {
+            "type": "array",
+            "items": {"$ref": "#/definitions/SeatState"}
+          },
+          "self_seat_id": {
+            "oneOf": [
+              {"type": "string"},
+              {"type": "null"}
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "SEAT_CLAIMED": {
+      "payload": {
+        "type": "object",
+        "required": ["seat_id"],
+        "properties": {
+          "seat_id": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "SEAT_CREDENTIAL": {
+      "payload": {
+        "type": "object",
+        "required": ["seat_id", "resume_credential"],
+        "properties": {
+          "seat_id": {"type": "string"},
+          "resume_credential": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "SEAT_RESUMED": {
+      "payload": {
+        "type": "object",
+        "required": ["seat_id"],
+        "properties": {
+          "seat_id": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "SEAT_PRESENCE": {
+      "payload": {
+        "type": "object",
+        "required": ["seat_id", "connected"],
+        "properties": {
+          "seat_id": {"type": "string"},
+          "connected": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "GAME_PAUSED": {
+      "payload": {
+        "type": "object",
+        "required": ["absent_seat_ids"],
+        "properties": {
+          "absent_seat_ids": {
+            "type": "array",
+            "items": {"type": "string"}
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "GAME_RESUMED": {
+      "payload": {
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     }

@@ -1,10 +1,15 @@
 """What happens to room state when a connection joins or leaves.
 
-Every room sends HELLO to the joining player and presence notices to the others. Sandbox rooms
-also apply the bootstrap policies: a join resets a pending lobby initiative; a leave cancels an
-undo request it was part of, resets the lobby initiative it was part of, and passes the turn if
-the active player left. Enforced rooms skip those, so sandbox state never changes there; ADR
-0001's pause-and-resume policy for enforced games arrives in P01.2.
+Every room sends HELLO to the joining player and presence notices to the others.
+
+Sandbox rooms also apply the bootstrap policies: a join resets a pending lobby initiative; a
+leave cancels an undo request it was part of, resets the lobby initiative it was part of, and
+passes the turn if the active player left.
+
+Enforced rooms skip those, so sandbox state never changes there (ADR 0001). A joining
+connection is a spectator and also gets a private TABLE_SNAPSHOT. When a seat loses its last
+connection, the others get SEAT_PRESENCE and the table pauses an active game; the pause is
+committed even if nobody is left to hear it.
 """
 
 from __future__ import annotations
@@ -12,6 +17,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.commands.emit import Emit
+from app.commands.enforced import sync_presence, table_snapshot
 from app.commands.sandbox import reset_token_activations, reset_undo_turn_state
 from app.protocol_generated import Player as PlayerState
 from app.rooms import (
@@ -45,6 +51,9 @@ def connection_opened(room: GameRoom, player: PlayerState) -> list[Emit]:
         "self_player_id": player["id"],
     }
     emits = [Emit("HELLO", hello, "sender")]
+    if room.mode == "enforced":
+        snapshot: dict[str, Any] = {**table_snapshot(room, None)}
+        emits.append(Emit("TABLE_SNAPSHOT", snapshot, "sender"))
     if room.mode == "sandbox" and room.phase == "lobby" and room.initiative is not None:
         room.initiative = None
         emits.append(Emit("INITIATIVE_RESET", {"reason": "player_joined"}, "others"))
@@ -52,13 +61,23 @@ def connection_opened(room: GameRoom, player: PlayerState) -> list[Emit]:
     return emits
 
 
-def connection_closed(room: GameRoom, player: PlayerState) -> list[Emit]:
-    """Events after a player's connection has been removed from the room."""
+def connection_closed(
+    room: GameRoom, player: PlayerState, seat_id: str | None = None
+) -> list[Emit]:
+    """Events after a player's connection has been removed from the room.
+
+    ``seat_id`` is the seat that connection held in an enforced room, if any.
+    """
     player_id = player["id"]
     anyone_left = room.connections.has_any()
     emits: list[Emit] = []
     if room.mode == "sandbox":
         emits.extend(_sandbox_leave_policy(room, player_id, anyone_left))
+    elif seat_id is not None and seat_id not in room.connections.connected_seat_ids():
+        if anyone_left:
+            presence = {"seat_id": seat_id, "connected": False}
+            emits.append(Emit("SEAT_PRESENCE", presence, "room", seat_id))
+        emits.extend(sync_presence(room))
     if anyone_left:
         emits.append(Emit("PLAYER_LEFT", {"player_id": player_id}, "room", player_id))
     return emits

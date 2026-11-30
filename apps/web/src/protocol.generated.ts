@@ -82,6 +82,14 @@ export interface PingPayload {
   client_time?: string;
 }
 
+export type TableStatus = "seating" | "active" | "paused";
+
+export interface SeatState {
+  seat_id: string;
+  claimed: boolean;
+  connected: boolean;
+}
+
 // Command Payloads
 
 export type PINGPayload = {
@@ -119,7 +127,15 @@ export type ROLL_DICEPayload = {
   modifier?: number;
 };
 
-export type CommandType = "PING" | "MOVE_TOKEN" | "ACTIVATE_TOKEN" | "START_GAME" | "CHOOSE_TURN_ORDER" | "END_TURN" | "REQUEST_UNDO" | "RESPOND_UNDO_REQUEST" | "ROLL_DICE";
+export type CLAIM_SEATPayload = {
+  seat_id: string;
+};
+
+export type RESUME_SEATPayload = {
+  resume_credential: string;
+};
+
+export type CommandType = "PING" | "MOVE_TOKEN" | "ACTIVATE_TOKEN" | "START_GAME" | "CHOOSE_TURN_ORDER" | "END_TURN" | "REQUEST_UNDO" | "RESPOND_UNDO_REQUEST" | "ROLL_DICE" | "CLAIM_SEAT" | "RESUME_SEAT";
 
 export interface CommandEnvelope {
   kind: "COMMAND";
@@ -225,7 +241,37 @@ export type ERRORPayload = {
   client_msg_id?: string;
 };
 
-export type EventType = "PONG" | "HELLO" | "PLAYER_JOINED" | "PLAYER_LEFT" | "INITIATIVE_ROLLED" | "TURN_ORDER_CHOSEN" | "GAME_STARTED" | "INITIATIVE_RESET" | "TURN_CHANGED" | "TOKEN_MOVED" | "TOKEN_ACTIVATED" | "UNDO_REQUESTED" | "UNDO_APPLIED" | "UNDO_REJECTED" | "UNDO_CANCELLED" | "DICE_ROLLED" | "ERROR";
+export type TABLE_SNAPSHOTPayload = {
+  status: TableStatus;
+  seats: SeatState[];
+  self_seat_id: string | null;
+};
+
+export type SEAT_CLAIMEDPayload = {
+  seat_id: string;
+};
+
+export type SEAT_CREDENTIALPayload = {
+  seat_id: string;
+  resume_credential: string;
+};
+
+export type SEAT_RESUMEDPayload = {
+  seat_id: string;
+};
+
+export type SEAT_PRESENCEPayload = {
+  seat_id: string;
+  connected: boolean;
+};
+
+export type GAME_PAUSEDPayload = {
+  absent_seat_ids: string[];
+};
+
+export type GAME_RESUMEDPayload = Record<string, never>;
+
+export type EventType = "PONG" | "HELLO" | "PLAYER_JOINED" | "PLAYER_LEFT" | "INITIATIVE_ROLLED" | "TURN_ORDER_CHOSEN" | "GAME_STARTED" | "INITIATIVE_RESET" | "TURN_CHANGED" | "TOKEN_MOVED" | "TOKEN_ACTIVATED" | "UNDO_REQUESTED" | "UNDO_APPLIED" | "UNDO_REJECTED" | "UNDO_CANCELLED" | "DICE_ROLLED" | "ERROR" | "TABLE_SNAPSHOT" | "SEAT_CLAIMED" | "SEAT_CREDENTIAL" | "SEAT_RESUMED" | "SEAT_PRESENCE" | "GAME_PAUSED" | "GAME_RESUMED";
 
 export interface EventEnvelope {
   kind: "EVENT";
