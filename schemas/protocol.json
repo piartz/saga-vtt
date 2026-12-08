@@ -3,7 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
-  "protocol_version": 2,
+  "protocol_version": 4,
 
   "definitions": {
     "ActivationType": {
@@ -235,14 +235,253 @@
       "additionalProperties": false
     },
 
+    "SagaBoard": {
+      "type": "object",
+      "required": [
+        "coordinate_system",
+        "width_q",
+        "height_q",
+        "q_per_inch",
+        "foot_radius_q",
+        "mounted_radius_q"
+      ],
+      "properties": {
+        "coordinate_system": {
+          "type": "string",
+          "enum": [
+            "q"
+          ]
+        },
+        "width_q": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height_q": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "q_per_inch": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "foot_radius_q": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "mounted_radius_q": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "FigurePosition": {
+      "type": "object",
+      "required": [
+        "x_q",
+        "y_q"
+      ],
+      "properties": {
+        "x_q": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12192
+        },
+        "y_q": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9144
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "SagaFigure": {
+      "type": "object",
+      "required": [
+        "id",
+        "x_q",
+        "y_q",
+        "radius_q"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "x_q": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y_q": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "radius_q": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "SagaUnit": {
+      "type": "object",
+      "required": [
+        "id",
+        "seat_id",
+        "profile_id",
+        "loadout_id",
+        "original_count",
+        "figures"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "seat_id": {
+          "type": "string"
+        },
+        "profile_id": {
+          "type": "string"
+        },
+        "loadout_id": {
+          "type": "string"
+        },
+        "original_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "figures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SagaFigure"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "DeploymentZone": {
+      "type": "object",
+      "required": [
+        "seat_id",
+        "x_min_q",
+        "y_min_q",
+        "x_max_q",
+        "y_max_q"
+      ],
+      "properties": {
+        "seat_id": {
+          "type": "string"
+        },
+        "x_min_q": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y_min_q": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "x_max_q": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y_max_q": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "SagaDeployment": {
+      "type": "object",
+      "required": [
+        "method",
+        "stage",
+        "first_seat_id",
+        "active_seat_id",
+        "declared_units",
+        "first_player_rolls",
+        "first_player_coin",
+        "editable_unit_ids",
+        "zones"
+      ],
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": [
+            "A"
+          ]
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "first_player",
+            "declaration",
+            "first_batch",
+            "opponent",
+            "remainder",
+            "complete"
+          ]
+        },
+        "first_seat_id": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active_seat_id": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "declared_units": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_player_rolls": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}, "maxItems": 2},
+        "first_player_coin": {"oneOf": [{"type": "integer", "minimum": 1, "maximum": 2}, {"type": "null"}]},
+        "editable_unit_ids": {"type": "array", "items": {"type": "string"}},
+        "zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DeploymentZone"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+
     "SagaGame": {
       "type": "object",
-      "required": ["pack_id", "pack_version", "points", "phase", "pools"],
+      "required": ["pack_id", "pack_version", "points", "phase", "pools", "board", "deployment", "units"],
       "properties": {
         "pack_id": {"type": "string"},
         "pack_version": {"type": "string"},
         "points": {"type": "integer", "minimum": 4, "maximum": 8},
-        "phase": {"type": "string", "enum": ["recruitment", "deployment"]},
+        "phase": {"type": "string", "enum": ["recruitment", "deployment", "ready"]},
+        "board": {"$ref": "#/definitions/SagaBoard"},
+        "deployment": {"$ref": "#/definitions/SagaDeployment"},
+        "units": {"type": "array", "items": {"$ref": "#/definitions/SagaUnit"}},
         "pools": {
           "type": "array",
           "items": {"$ref": "#/definitions/SeatPool"}
@@ -387,6 +626,104 @@
         "required": ["resume_credential"],
         "properties": {
           "resume_credential": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "ROLL_FIRST_PLAYER": {
+      "payload": {
+        "type": "object",
+        "required": [],
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+
+    "DECLARE_UNIT_COUNT": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "units"
+        ],
+        "properties": {
+          "units": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "REPOSITION_DEPLOYMENT_UNIT": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "unit_id",
+          "figures"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string"
+          },
+          "figures": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/definitions/FigurePosition"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "RETURN_DEPLOYMENT_UNIT": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "unit_id"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "FINISH_DEPLOYMENT": {
+      "payload": {
+        "type": "object",
+        "required": [],
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+
+    "DEPLOY_UNIT": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "loadout_id",
+          "figures"
+        ],
+        "properties": {
+          "loadout_id": {
+            "type": "string"
+          },
+          "figures": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/definitions/FigurePosition"
+            }
+          }
         },
         "additionalProperties": false
       }
@@ -804,12 +1141,192 @@
       }
     },
 
+    "RANDOM_DRAWN": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "purpose",
+          "sides",
+          "values"
+        ],
+        "properties": {
+          "purpose": {
+            "type": "string"
+          },
+          "sides": {
+            "type": "integer",
+            "minimum": 2
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "FIRST_PLAYER_DETERMINED": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "first_seat_id",
+          "rolls",
+          "coin"
+        ],
+        "properties": {
+          "first_seat_id": {
+            "type": "string"
+          },
+          "rolls": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "coin": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "UNIT_COUNT_DECLARED": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "seat_id",
+          "units"
+        ],
+        "properties": {
+          "seat_id": {
+            "type": "string"
+          },
+          "units": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "UNIT_REPOSITIONED": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "unit"
+        ],
+        "properties": {
+          "unit": {
+            "$ref": "#/definitions/SagaUnit"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "UNIT_RETURNED": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "unit_id"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "DEPLOYMENT_FINISHED": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "seat_id",
+          "unit_ids"
+        ],
+        "properties": {
+          "seat_id": {
+            "type": "string"
+          },
+          "unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "UNIT_PLACED": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "unit"
+        ],
+        "properties": {
+          "unit": {
+            "$ref": "#/definitions/SagaUnit"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "DEPLOYMENT_STAGE_CHANGED": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "first_player",
+              "declaration",
+              "first_batch",
+              "opponent",
+              "remainder",
+              "complete"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
     "PHASE_CHANGED": {
       "payload": {
         "type": "object",
         "required": ["phase"],
         "properties": {
-          "phase": {"type": "string", "enum": ["recruitment", "deployment"]}
+          "phase": {"type": "string", "enum": ["recruitment", "deployment", "ready"]}
         },
         "additionalProperties": false
       }

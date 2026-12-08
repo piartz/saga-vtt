@@ -43,10 +43,11 @@
   {
     "id": "RC06",
     "area": "Deployment choices",
-    "status": "planned",
+    "status": "verified",
     "requirements": ["R03", "R07"],
     "decisions": ["Q09", "Q11"],
-    "slices": ["P07.3"]
+    "slices": ["P07.3"],
+    "test_paths": ["services/api/tests/test_deployment.py"]
   },
   {
     "id": "RC07",
@@ -67,10 +68,11 @@
   {
     "id": "RC09",
     "area": "Coin tie-break",
-    "status": "planned",
+    "status": "verified",
     "requirements": ["R06"],
     "decisions": ["D04", "Q10"],
-    "slices": ["P07.1"]
+    "slices": ["P07.1"],
+    "test_paths": ["services/api/tests/test_deployment.py"]
   },
   {
     "id": "RC10",

@@ -1091,12 +1091,12 @@ export function App() {
         <h1 style={{ margin: 0 }}>Skirmish VTT</h1>
         <div style={{ color: theme.muted }}>Room: {gameId}</div>
         <div style={{ color: theme.muted }}>WS: {status}</div>
-        <div style={{ color: theme.muted }}>
+        {!isSagaGame && <div style={{ color: theme.muted }}>
           Turn:{" "}
           {turn
             ? `${turn.phase === "running" ? `Round ${turn.round}` : "Lobby"} | Active: ${activePlayerName}`
             : "unknown"}
-        </div>
+        </div>}
         <button
           onClick={() => setGameId(null)}
           style={{
@@ -1123,6 +1123,7 @@ export function App() {
         >
           Copy Invite Link
         </button>
+        {!isSagaGame && <>
         <button
           onClick={sendPing}
           disabled={status !== "CONNECTED"}
@@ -1190,6 +1191,7 @@ export function App() {
           />
           Confirm Movement
         </label>
+        </>}
       </header>
 
       {errorMessage && (
@@ -1219,10 +1221,10 @@ export function App() {
         </div>
       )}
 
-      <main style={{ display: "grid", gridTemplateColumns: "1fr 420px", gap: 16 }}>
+      <main style={{ display: "grid", gridTemplateColumns: isSagaGame ? "minmax(0, 1fr) 280px" : "1fr 420px", gap: 16 }}>
         <section>
           {isSagaGame && gameId ? (
-            <SagaTable gameId={gameId} events={events} send={send} theme={theme} />
+            <SagaTable gameId={gameId} events={events} send={send} theme={theme} apiBaseUrl={apiBaseUrl} connected={status === "CONNECTED"} />
           ) : (
             <Board
               tokens={tokens}
@@ -1315,7 +1317,7 @@ export function App() {
               <div style={{ fontSize: 14 }}>{turnOrderMessage}</div>
             </section>
           )}
-          <section
+          {!isSagaGame && <section
             style={{
               border: `1px solid ${theme.border}`,
               borderRadius: 10,
@@ -1388,7 +1390,7 @@ export function App() {
             {!isUndoRequester && !isUndoResponder && undoUsedByMe && isRunningActivePlayer && (
               <div style={{ fontSize: 13 }}>Undo already used this turn.</div>
             )}
-          </section>
+          </section>}
 
           <section>
             <h2 style={{ marginTop: 0 }}>Players</h2>

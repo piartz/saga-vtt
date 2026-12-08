@@ -10,6 +10,7 @@
     "max_points": 8,
     "half_bundle_exchanges": 1
   },
+  "bases": {"foot_mm": 25, "mounted_mm": 40},
   "required_capabilities": [
     "profiles.base",
     "loadouts.derived",

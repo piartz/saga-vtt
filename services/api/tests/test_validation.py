@@ -136,3 +136,48 @@ def test_matching_or_unstated_protocol_versions_join(client: TestClient, query: 
     with client.websocket_connect(f"/games/hs-ok/ws{query}") as ws:
         hello = ws.receive_json()
     assert (hello["type"], hello["payload"]["protocol_version"]) == ("HELLO", PROTOCOL_VERSION)
+
+
+@pytest.mark.parametrize("count", [0, 13])
+def test_deployment_figure_list_length_is_bounded(count: int) -> None:
+    data = {
+        "kind": "COMMAND",
+        "type": "DEPLOY_UNIT",
+        "payload": {
+            "loadout_id": "levies-foot",
+            "figures": [{"x_q": 1000, "y_q": 1500}] * count,
+        },
+    }
+    result = parse_envelope(data)
+    assert isinstance(result, EnvelopeError) and result.code == "invalid_payload"
+    assert "items" in result.message
+
+
+@pytest.mark.parametrize("coordinate", [True, 1.5, -1, 12193, "1000", None])
+def test_deployment_coordinates_require_bounded_integers(coordinate: Any) -> None:
+    result = parse_envelope(
+        {
+            "kind": "COMMAND",
+            "type": "DEPLOY_UNIT",
+            "payload": {
+                "loadout_id": "warlord-foot",
+                "figures": [{"x_q": coordinate, "y_q": 1500}],
+            },
+        }
+    )
+    assert isinstance(result, EnvelopeError) and result.code == "invalid_payload"
+
+
+def test_deployment_never_accepts_client_supplied_owner_id_or_base_size() -> None:
+    for key, value in (("seat_id", "seat-2"), ("radius_q", 1), ("id", "seat-2/warlord/1")):
+        result = parse_envelope(
+            {
+                "kind": "COMMAND",
+                "type": "DEPLOY_UNIT",
+                "payload": {
+                    "loadout_id": "warlord-foot",
+                    "figures": [{"x_q": 1000, "y_q": 1500, key: value}],
+                },
+            }
+        )
+        assert isinstance(result, EnvelopeError) and result.code == "invalid_payload"

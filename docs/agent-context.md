@@ -1,6 +1,6 @@
 # Agent Context
 
-Last updated: 2026-11-30 (MVP M1: SAGA games creatable from the web app with seats and recruitment; owner direction is MVP-first, see rules-roadmap/mvp-plan.md)
+Last updated: 2026-12-01 (MVP M2: drag-and-drop Clash deployment, editable batches and explicit finish; next is M3, see rules-roadmap/mvp-plan.md)
 
 Purpose: persistent, fast-loading context for agentic coding tools so each new session can avoid rescanning the whole repo.
 
@@ -66,7 +66,7 @@ Primary references:
   - P00.2 added `interpretations.json` (I01: p.26 melee pre-pool cap over the p.29 example; I02: unitless shooting rolls source-granted dice without a figure cap), `content_gates.json` (G01-G06 mirroring the missing-content table; the `GENERIC-BOARD` source is missing and open G01 blocks P12.1-P12.3), and `regression_cases.json` (RC01-RC16 indexing the validation table's rows for owner rulings/interpretations, each with requirements and owning slices)
   - additional checks: an open gate's blocked slices cannot be `complete`; a satisfied gate needs available sources; every resolved owner ruling and recorded interpretation has a regression case; a case's slices belong to its requirements' packages; `verified` cases need test paths
   - P00.3 linked D-decisions to ADRs via the `adr` field (restricted to `docs/adrs/NNNN-*.md`)
-  - P00 (P00.1-P00.3), P01 (P01.1-P01.4), P02.1, and P02.2 are marked complete in `work_packages.json`; R02, R03, R27, R28, R29, R30, and R32 are `in_progress` with engine/seat/boundary implementation and test paths; every other requirement and every regression case remains `planned`
+  - P00 (P00.1-P00.3), P01 (P01.1-P01.4), P02.1, and P02.2 are marked complete in `work_packages.json`; R02, R03, R27, R28, R29, R30, and R32 are `in_progress` with engine/seat/boundary implementation and test paths; M2 also advances R01, R04, R06, R07, and R31; RC06 (deployment choices) and RC09 (coin tie-break) are verified by `test_deployment.py`, while other regression cases remain `planned`
 - ADRs in `docs/adrs/` (all Accepted 2026-11-24, recording plan defaults):
   - 0001 fixed seats, private resume credentials (hashed, sent in the first websocket message), presence/spectators separate, pause on disconnect (D01, D06)
   - 0002 decide/reduce split, one writer per room, dedupe inside the transaction, domain cursor separate from transport `seq`, injectable RNG, in-memory store then Postgres (D08, D09)
@@ -78,8 +78,15 @@ Primary references:
   - `app/rules/packs/models.py`: strict pydantic models; references, legal equipment per profile (one mount, one ranged weapon, foot-only versus mount), and the free Warlord are validated on load.
   - `app/rules/packs/__init__.py`: `load_pack` (citations checked against the registry), `derive`/`derive_loadout` (each modifier once from the unchanged base, with breakdown and the Levy no-ranged-weapon exception), `attack_dice` (round up), `saga_dice` (generation thresholds), `CAPABILITIES` (all rule/equipment behavior `missing`; profiles/loadouts `preview`), `readiness` (enforced-ready needs every required capability enforced and G01 satisfied), and `pack_snapshot`.
   - `battle_board.json` (owner-supplied generic board, G01 satisfied): d6 results 1-3/4-5/6 map to faces `normal`/`uncommon`/`rare`; five basic abilities with cost alternatives, timings, effect handler IDs (`activate_unit`, `combat_dice`, `roll_available_dice`), and capabilities (`board.*`, all `missing`). `BoardAbility.payable_with(faces)` checks a cost
-  - HTTP: `GET /rules/packs`, `GET /rules/packs/{pack_id}/{version}` (includes `battle_board`). Nothing in rooms or games uses the pack yet.
-- SAGA rules runtime (P02.2): `app/rules/saga/__init__.py` (`GameConfig`, `SagaState`, `SagaRules`, `project`, `saga_engine(game_id, config)` = seated engine over the generic pack) and `recruitment.py` (`recruit`, `Exchange`, `figure_ids`, `organize_unit`). Handles `SUBMIT_RECRUITMENT` and moves setup from `recruitment` to `deployment`; no deployment, turns, or combat yet. `POST /games {"mode": "saga", "points": N}` creates such a room (MVP M1; the ADR 0005 readiness gate is reported but not enforced during development, owner direction 2026-11-30). `TABLE_SNAPSHOT.game` carries `project(state)` (typed `SagaGame`)
+  - HTTP: `GET /rules/packs`, `GET /rules/packs/{pack_id}/{version}` (includes `battle_board`). SAGA rooms use this pack for recruitment and deployment; sandbox metadata remains passive.
+- SAGA rules runtime (`app/rules/saga/`, MVP M1/M2):
+  - `POST /games {"mode":"saga","points":N}` creates an enforced seated engine over the generic pack. Development creation bypasses readiness while reporting it accurately (owner direction 2026-11-30).
+  - `SUBMIT_RECRUITMENT` makes per-seat pools with stable figure IDs and advances to deployment when both recruit; pools must be legally groupable.
+  - `ROLL_FIRST_PLAYER` asks the engine for two d6 results and, only on a tie, a coin prebound to seats (1 = seat-1, 2 = seat-2). Draws and `FIRST_PLAYER_DETERMINED` are recorded for dedupe/replay.
+  - `DECLARE_UNIT_COUNT` fixes the first player's final N. `DEPLOY_UNIT` places a provisional unit (`UNIT_PLACED`), consuming owned pool figures and assigning server IDs/radii. `REPOSITION_DEPLOYMENT_UNIT` replaces positions only; `RETURN_DEPLOYMENT_UNIT` restores exact figure IDs and permits reforming without unit-ID reuse. `FINISH_DEPLOYMENT` validates quotas, Warlord, remaining pool feasibility, zone/overlap/VS connectivity/S-M reference, then locks the current batch and advances. Placing the last unit never auto-passes. Clash uses ceil(N/2) including Warlord, opponent-all, then remainder (Q09/Q11).
+  - `app/geometry/` supplies generic integer circle queries. `saga/deployment.py` owns bands, the 48 × 36 inch table, Method A zones, deployment formation and quotas. SAGA positions are q (0.1 mm), exactly 254 q/inch; foot/mounted base defaults are 25/40 mm round, declared in the draft pack manifest. Finish checks connected VS formation (a legal ordered placement traversal exists) and an actual reference figure within S/M; rejected handoffs change nothing. Draft geometry can be temporarily invalid while rearranging.
+  - Protocol v4 `TABLE_SNAPSHOT.game` includes typed `board`, `deployment` (stage, acting/first seat, count, rolls/coin, zones, `editable_unit_ids`), and individual `units`. Domain events update the same projection. Finishing deployment enters `ready`; turns follow in M3.
+  - M2 deliberately supports Method A, fixed round bases, and open ground only. Terrain, Methods B/C, nonround footprints, barriers/corridors, pregame dice and turns remain later work; see `rules-roadmap/mvp-plan.md`.
 - Rules-module scaffolding has started (Phase 0 in the previous roadmap):
   - `services/api/app/rules/` contains a placeholder rules module interface, registry, and passive `saga-core` module metadata
   - `GET /rules/modules` lists registered modules
@@ -89,10 +96,10 @@ Primary references:
   - room creation, active-room listings, and `HELLO` snapshots include `rules_module`
   - room creation and `HELLO` snapshots include passive unit state seeded from SAGA Core (`Unit`)
   - protocol schema and generated TypeScript/Python protocol types include `RulesModule` and `Unit`
-- SAGA distance bands for future measurement work:
+- SAGA distance bands (deployment now, broader measurement later):
   - `VS` = 2 inches, `S` = 4 inches, `M` = 6 inches, `L` = 12 inches
   - numeric prefixes multiply the band, e.g. `2L` = 24 inches
-  - current documents/runtime use integer mm; the plan proposes versioned fixed-point 0.1 mm internal coordinates preserving exact inch conversions. Per owner instruction, player-facing distances use bands or inches, C normalizes to S in distance contexts, table is 48 x 36 inches, ruler width is 1 inch, and no metric rules mode is planned. This remains unimplemented.
+  - sandbox tokens use integer mm; SAGA figures now use explicit protocol-v3 fixed-point q (0.1 mm) coordinates preserving exact inch conversions. Per owner instruction, player-facing distances use bands or inches, C normalizes to S in distance contexts, table is 48 x 36 inches, ruler width is 1 inch, and no metric rules mode is planned. Band arithmetic beyond deployment and nonround geometry remain P03 work.
 - **Typed Protocol Schema System**:
   - Single source of truth for WebSocket protocol in `schemas/protocol.json`
   - Auto-generates TypeScript types (`apps/web/src/protocol.generated.ts`)
@@ -116,7 +123,7 @@ Primary references:
     - `leave_room` removes a sandbox room only if it is still the registered one.
     - `deliver` builds each event with `make_event` at send time so `seq` follows send order, and adds `position`/`state_version` for emits that carry a domain cursor.
     - Re-exports `ROOMS` and `validate_unit_state` for existing callers.
-  - `app/rooms.py`: `GameRoom`, the in-memory `ROOMS` registry, `make_event`, room creation/lookup, default tokens/units, unit validation, and state snapshots. `GameRoom.mode` is `sandbox` (default) or `enforced` and, with `GameRoom.engine` and `GameRoom.seat_credentials`, cannot be reassigned after creation; an enforced room requires a seated engine (`seated_engine`) for the same game id and a sandbox room refuses one. `create_room(..., mode=, engine=)` is server-side only: `POST /games` and websocket auto-creation always make sandbox rooms
+  - `app/rooms.py`: `GameRoom`, the in-memory `ROOMS` registry, `make_event`, room creation/lookup, default tokens/units, unit validation, and state snapshots. `GameRoom.mode` is `sandbox` (default) or `enforced` and, with `GameRoom.engine` and `GameRoom.seat_credentials`, cannot be reassigned after creation; an enforced room requires a seated engine (`seated_engine`) for the same game id and a sandbox room refuses one. `create_room(..., mode=, engine=)` is server-side only: `POST /games` defaults to sandbox and accepts `mode: "saga"` for the SAGA engine; websocket auto-creation makes sandbox rooms
   - `app/commands/emit.py`: `Emit(event_type, payload, audience, actor_player_id)` with audience `sender`/`room`/`others`, plus the private `error()` helper
   - `app/commands/validation.py`: `parse_envelope` validates every incoming envelope (object, allowed fields, `kind`, `type`, `client_msg_id`, `expected_state_version`, object payload) and, for commands in the schema, the payload against the embedded `PROTOCOL_SCHEMA` via a small JSON Schema subset validator (`schema_error`)
   - `app/commands/dispatch.py`: JSON parsing, envelope validation, and mode-aware routing. `TRANSPORT_HANDLERS` (`PING`) work in every room; sandbox rooms then use `SANDBOX_COMMAND_HANDLERS`, one handler per command returning emits; enforced rooms go to `dispatch_enforced`. Handlers never touch sockets
@@ -127,7 +134,7 @@ Primary references:
     - Spectators cannot issue gameplay commands.
     - A seated connection's command must carry a non-empty `client_msg_id` and an integer `expected_state_version`, and goes to `room.engine.execute` with the seat ID as actor.
     - Committed events are broadcast to the room in stream order with their cursor, then a private `COMMAND_RECEIPT` goes to the sender. A duplicate gets only the original receipt (`duplicate: true`).
-    - A rejection is a private `ERROR` with its message and `client_msg_id` (the rejection `code` is not sent yet).
+    - A rejection is a private `ERROR` with its `code`, message, and `client_msg_id`.
     - `sync_presence` reports the connected seats to the table after every claim, resume, and seat disconnect; `table_snapshot` builds the `TABLE_SNAPSHOT` payload.
   - `app/commands/lifecycle.py`: HELLO and presence notices in every room. Sandbox rooms run the join policy (lobby initiative reset) and leave policy (undo cancellation, initiative reset, active-turn pass). Enforced rooms instead send a private `TABLE_SNAPSHOT` on join; when a seat loses its last connection they send `SEAT_PRESENCE` and commit the pause even if nobody is left. `connection_closed` takes the seat the connection held, read in `game_ws` before removal
   - `app/connections.py`: `RoomConnectionManager` also keeps enforced-room seat bindings (`bind_seat`, `seat_of`, `connected_seat_ids`); removing a connection drops its binding
@@ -152,12 +159,12 @@ Primary references:
       - `seated_engine(...)` builds an engine around a rules runtime.
     - `credentials.py`: `SeatCredentials` issues one `secrets.token_urlsafe(32)` credential per seat, keeps only its SHA-256 digest, and checks every seat with `hmac.compare_digest`
     - `Command.actor_player_id` is `None` for server-issued commands
-    - no SAGA rules runtime is registered yet; tests use the non-SAGA `TallyRules`
+    - SAGA rooms use `SagaRules`; generic engine/table tests use the non-SAGA `TallyRules`
   - `app/commands/sandbox.py`: bootstrap rules moved verbatim from `main.py` (`apply_*`, guards, undo history, dice)
 - `GET /health` returns status + UTC time.
 - `POST /games` creates in-memory room with:
   - random `game_id`
-  - `protocol_version = 2` (from `schemas/protocol.json`; the websocket refuses `?protocol_version=` mismatches with `protocol_version_mismatch` and close code 4400)
+  - `protocol_version = 4` (from `schemas/protocol.json`; the websocket refuses `?protocol_version=` mismatches with `protocol_version_mismatch` and close code 4400)
   - board size `800x500` mm
   - default tokens A/B
   - default passive units `A-warlord` and `B-warlord`, anchored to tokens A/B with no owner assigned yet
@@ -213,9 +220,10 @@ Primary references:
   - cleans up a sandbox room when its last connection leaves; enforced rooms are kept (see `docs/protocol.md`, Enforced rooms)
 
 ### Frontend (`apps/web/src/ui`)
-- SAGA games (MVP M1): "Create SAGA Game (6 pts)" in the lobby; a room that sends `TABLE_SNAPSHOT` renders `SagaTable.tsx` instead of the sandbox board.
-  - `SagaTable.tsx` shows seats with claim buttons. It stores the `SEAT_CREDENTIAL` in `localStorage` (`saga-vtt:seat:<game_id>`) and sends `RESUME_SEAT` automatically after reconnecting. It also has a recruitment form (points per bundle, optional half-bundle exchange) and shows both pools and the phase.
-  - `sagaView.ts` (`deriveSagaView`) is a pure function that folds the latest snapshot plus later events into the view, tracking `state_version` for `expected_state_version`.
+- SAGA games (MVP M1/M2): "Create SAGA Game (6 pts)" in the lobby; a room that sends `TABLE_SNAPSHOT` renders `SagaTable.tsx` instead of the sandbox board.
+  - `SagaTable.tsx` shows seats with claim buttons. It stores the `SEAT_CREDENTIAL` in `localStorage` (`saga-vtt:seat:<game_id>`) and sends `RESUME_SEAT` automatically after reconnecting. It also has a recruitment form (points per bundle, optional half-bundle exchange), shows both pools and the phase, disables gameplay while paused/disconnected/pending, and offers Refresh table (`RESYNC`).
+  - `sagaView.ts` (`deriveSagaView`) is a pure function that folds the latest snapshot plus later events into the view, tracking `state_version` for `expected_state_version` and the domain `position` to ignore already-seen replay events. `SagaDeployment.tsx` loads permitted loadouts from the pack API, displays first-player results, takes the unit-count declaration, and renders zones and individual bases. Players select Place unit, position a cursor-following shadow, then drag whole units or individual figures with advisory cohesion guides. Current-batch units can return to the pool. Only Finish deployment validates and locks the batch; failed finish errors appear beside the controls. Gestures capture the starting state version; the board has zoom/fit controls. SAGA pages hide sandbox dice/undo/turn controls.
+  - Each seat shows recruitment submitted/pending separately from connection status. Once the local recruitment is accepted, a waiting message names the outstanding seat; deployment starts automatically after both accepted submissions.
   - The websocket URL carries `?protocol_version=` from the generated `PROTOCOL_VERSION`.
 - Opens WS connection for current room.
 - Displays connection status, connected players, and event log.
@@ -311,7 +319,10 @@ Primary references:
   - golden transcript of one scripted multi-client session (every command branch, envelope errors, initiative reset on join/leave, undo request/accept/reject/cancel, disconnect turn pass, room cleanup) compared event-by-event (type, seq, actor, payload) with `tests/fixtures/sandbox_transcript.json`
   - deterministic via patched `secrets.token_hex`/`secrets.randbelow`; runs all clients on one event loop, waits for server disconnect handling (the test client otherwise cancels it after the first broadcast), and syncs with a PING from the command's sender
   - regenerate only for intentional protocol changes: `UPDATE_SANDBOX_TRANSCRIPT=1 poetry run pytest tests/test_sandbox_transcript.py`
-- Web UI currently has no automated test suite; board interaction changes are validated via `pnpm build:web` plus manual verification.
+- `services/api/tests/test_deployment.py`: exact circle/zone boundaries, formation/reference radius, counts 4–7, either first player, dynamic grouping/loadouts, explicit finish, editable/invalid drafts, Warlord/quota/remainder validation, locked earlier batches, return/reform identity conservation, dedupe/stale edits/finish, audited draws, rehydration, websocket broadcast/resync/pause/resume.
+- `apps/web/tests/sagaView.test.mjs` (`pnpm test:web`, also in CI): actual web reducer versus the API-produced `tests/fixtures/deployment.json`, duplicate replay after a snapshot, snapshot recovery, and event immutability. `test_deployment.py` verifies that the fixture still matches API output; regenerate intentionally with `UPDATE_DEPLOYMENT_FIXTURE=1 poetry run pytest tests/test_deployment.py` from `services/api`.
+- `apps/web/tests/deploymentDraft.test.mjs`: compact cursor ghost geometry, group and single-figure dragging without source mutation, board clamping, and exact advisory zone/overlap/cohesion feedback. Ten web tests run in CI across preview helpers and the server-backed view fixture.
+- Manual browser validation (Chrome against a scripted WebSocket opponent) completed placement, whole-unit dragging, individual rearrangement, incomplete-finish rejection, last-placement remaining editable, and finish/locking through `ready`. No automated DOM/browser suite exists yet.
 
 ## Docs vs Code Notes
 - Docs often describe "starter/placeholder" behavior.
@@ -336,7 +347,7 @@ Primary references:
 ## Next Recommended Tasks
 - Follow `rules-roadmap/README.md` and the P00-P15 plan; the old Phase 0-10 numbering is superseded.
 - The owner supplied the generic battle board on 2026-11-30, so G01 is satisfied. Five basic abilities (activate Hero/Hearthguards, Warriors, Levies; Combat Bonus; Activation Pool) are recorded in `rules-roadmap/generic-warband.md#generic-battle-board` and the pack's `battle_board.json`. Named faction sources are later work.
-- P00, P01, and P02.1 are complete. Priority now is a playable MVP (owner, 2026-11-30). P02.2 and MVP M1 (SAGA games from the web app: seats, recruitment, game projection) are done. Follow `rules-roadmap/mvp-plan.md`: next is M2 (deployment: form units from the pool and place figures in deployment zones following the Clash sequence), then M3 (Orders/Activation turn loop with the generic board and fatigue), M4 (terrain), M5 (combat), M6 (end of game). Record each MVP simplification there. The generic board is recorded, so the Orders/Activation loop can be built from it.
+- P00, P01, and P02.1 are complete. Priority now is a playable MVP (owner, 2026-11-30). P02.2 and MVP M1/M2 (seats, recruitment, exact round-base Clash deployment, projection and web placement) are done. Follow `rules-roadmap/mvp-plan.md`: next is M3 (Orders/Activation turn loop with the generic board and fatigue), M4 (terrain), M5 (combat), M6 (end of game). Record each MVP simplification there. The generic board is recorded, so the Orders/Activation loop can be built from it.
 - Every slice from now on updates requirement status/evidence, regression case status/test paths, and slice status in `services/api/app/rules/provenance/data/`. When a new source ambiguity appears, add an open Q-question or an I-interpretation there rather than hiding it in code.
 - Apply corrected Q05 throughout P10/P11: definition-level close-ranks prohibitions include Improvised Projectiles; test every listed restriction, combinations, additional restricting definitions, and an eligible ordinary foot defender.
 - Use P02-P03 for source-backed base profiles, inherited rules and derived equipment characteristics, actual ownership, recruitment versus surviving-unit validation, individual figures, and exact geometry. Follow corrected Q06 and the generic-warband tables; passive metadata does not count as completed rules enforcement.
@@ -347,21 +358,20 @@ Primary references:
 - Add deployment workflow with explicit manual approval gate for production (CI step 4).
 - Record further ADRs as P01-P03 introduce protocol/state decisions not covered by 0001-0005; P03.3 must amend ADR 0004 with the geometry tolerance bound.
 - Decide whether to adopt ruff's wider default rules (UP/SIM/B/RUF/I families; about 138 findings, mostly auto-fixable) in a dedicated cleanup PR.
-- Add a minimal web smoke test so web dependency updates are checked for runtime breakage, not only lint and build.
+- Extend the ten web preview/view tests with browser interaction smoke tests for the manually verified drag/finish flow. M3 must start only after the final Finish deployment, using the locked units.
 
 ## Open Decisions / Risks
 - The provenance registry mirrors the roadmap documents; editing a requirement's pages/packages/title, a package heading or slice list, or the decision table without updating the registry fails `test_rules_provenance.py`. Decision links on R27-R34 and some core D-links (R01, R02, R04, R05, R07, R25) are curated in the registry and not cited inline in `rules-coverage.md`; tests only require the doc's citations to be a subset. Regression case requirement/slice links are likewise curated; the "Distance label C" row was added to the validation table so Q01 has a recorded case.
-- The plan itself is still documentation only. Today's d20 initiative, 800x500 mm board, token activations, generic dice, and permissive movement remain bootstrap behavior, not source-verified SAGA enforcement.
-- The generic warband is the initial target; named faction lists/boards are no longer an initial implementation gate. Generic profiles do not yet specify an activation/board model, which is still needed before a complete generic game can be claimed. Troop values and special rules now come from CORE-2022 pp.44-47 and referenced equipment sections; earlier generic numerical overrides are superseded. Base Armour must remain separate from derived modifiers. Shooting characteristics do not grant ordinary ranged actions to loadouts without a weapon.
+- M1/M2 enforce SAGA recruitment and round-base Method A deployment only. The d20 initiative, 800x500 mm board, token activations, generic dice, and permissive movement belong to sandbox. M3 must add the SAGA turn loop; `ready` is a setup checkpoint, not a playable full game.
+- The generic warband is the initial target; named faction lists/boards are no longer an initial implementation gate. The generic battle board is recorded; its activation economy and behavior remain to be implemented before a complete game can be claimed. Troop values and special rules now come from CORE-2022 pp.44-47 and referenced equipment sections; earlier generic numerical overrides are superseded. Base Armour must remain separate from derived modifiers. Shooting characteristics do not grant ordinary ranged actions to loadouts without a weapon.
 - Owner rulings resolve Q01-Q11. Deployment quota/counting is scenario-defined; Clash fixes only the first player's declared total unit count before deployment, not future groupings/equipment. Do not impose that procedure globally. Close ranks is only against charges, never shooting; corrected Q05 forbids it for Improvised Projectiles and the other listed equipment/status categories. Restrictions are extensible; the earlier Improvised Projectiles permission is superseded. Do not reopen these rulings; future source gaps must be tracked separately.
-- The final review supports starting P00/P01 against the supplied book and owner rulings. Generic board costs/effects remain a P12 content gate; official FAQ currency is unverified. P03 must prove geometry feasibility/tolerance behavior, and enforced play must remain unavailable while any selected pack/scenario capability is missing. A roster preview is not evidence of playable rules enforcement.
-- The plan selects per-figure geometry, fixed-point coordinates, fixed player seats, serialized event transactions, disconnect pause, and durable storage before release. These are proposed defaults, not implemented capabilities; see `rules-roadmap/decisions-and-source-gaps.md`.
-- Planned event ordering/replay/reconnect contracts are documented, but runtime support is not implemented.
-- No stable seat authentication or unit ownership enforcement: current active-player restrictions alone do not provide the planned authorization model.
-- Presence identities are ephemeral per websocket and not stable across reconnect.
+- The final review supports starting P00/P01 against the supplied book and owner rulings. Generic board costs/effects are recorded (G01 satisfied); handler behavior remains unfinished. Official FAQ currency is unverified. P03 must prove geometry feasibility/tolerance behavior, and production release remains gated on complete selected pack/scenario capabilities. Development SAGA rooms are allowed by the owner's MVP-first direction. A roster preview is not evidence of playable rules enforcement.
+- Seats, hashed resume credentials, serialized transactions, event replay/resync, disconnect pause, and per-figure deployment ownership are implemented. Durable storage remains P14. Presence IDs remain ephemeral; gameplay ownership uses stable seat IDs. Connected players alone do not complete recruitment: each distinct seat must have an accepted submission, now shown explicitly in the UI.
+- Draft geometry may temporarily be invalid and is identified by `deployment.editable_unit_ids`; only explicit finish proves legality and locks that batch. The browser's previews are advisory. Prior finished batches cannot be edited when the first player returns for their remainder.
+- M2 fixes Method A and round 25/40 mm bases, with no terrain/barriers/corridors or nonround geometry. Full P03/P07 slices remain `in_progress`; do not mark them complete from this MVP subset.
 - In-memory room state means process restart loses all games.
-- The websocket handler is now transport-only; command dispatch and join/leave policy live in `app/commands/`. The sandbox leave policy still auto-passes the active player's turn (by design; enforced rooms pause instead), and handlers still run unserialized across a room's connections (P01.3).
-- Enforced rooms exist only server-side and in tests (via the non-SAGA `TallyRules`). They still send the sandbox-shaped HELLO (tokens, units, turn, undo) before `TABLE_SNAPSHOT`; `RESYNC` replays events and the table snapshot, but there is no projection of rules state until a real rules runtime exists. A reducer exception propagates out of `dispatch_message` and closes that connection (nothing is committed).
+- The websocket handler is now transport-only; command dispatch and join/leave policy live in `app/commands/`. The sandbox leave policy still auto-passes the active player's turn (by design; enforced rooms pause instead), and all room command/join/leave handling is serialized under the room lock.
+- Enforced SAGA rooms still send a sandbox-shaped HELLO before the authoritative SAGA `TABLE_SNAPSHOT`. Treat only `TABLE_SNAPSHOT.game` as the SAGA board/units; passive HELLO units/tokens are sandbox scaffolding. A reducer exception closes the connection without committing.
 - The room lock is held while events are sent, so one slow client slows its whole room. Engine draws come from `SystemRng` unless a room's engine is given another `Rng`. Sandbox `ROLL_DICE` and initiative still use `secrets` directly; they are bootstrap-only and refused in enforced rooms.
 - Receipts live in memory with their streams and grow without bound per game; durable receipts and retention are P14.
 - Seat limits:
@@ -373,11 +383,11 @@ Primary references:
 - `InMemoryEventStore` streams are not removed with their room and are lost on restart; durability is P14.
 - Test harness: a `TestClient` used without `with` gives every websocket its own event-loop thread, so server handlers for different clients run on different loops and a cross-loop broadcast can lose a wake-up and hang. On CI's Python 3.11 with locked dependencies, `main` hung in about 12% of full-suite runs (7 of 60), always in multi-client tests. All API tests now use the shared `client` fixture in `services/api/tests/conftest.py`, which enters `with TestClient(app)` so every connection shares one loop; new websocket tests must use it.
 - Generated protocol types are partially adopted. Incoming commands are now schema-validated, but outgoing events are not, and the web client still has its own parsers; full Phase 2 duplicate-type cleanup is still pending. Sandbox handler error messages for bad payload types are now mostly unreachable (schema errors come first).
-- Unit ownership is currently nullable and default units are temporarily anchored to single visual tokens; setup/deployment needs to assign owners before unit state can drive SAGA dice or activation legality.
+- Sandbox passive units retain nullable owners and token anchors. Committed SAGA units have stable seat ownership and individual bases; future dice/activation rules must use those units.
 - Rules-module work may use canonical game names/labels for units, terrain, special rules, battle-board abilities, scenarios, and similar terms. The remaining content boundary is copied prose, published examples, battle-board layout, artwork, and other expressive source material.
 - Full rules enforcement will require richer unit geometry than the current single-token movement model, including formation, base footprint, contact, line-of-sight, terrain overlap, and casualty-removal validation.
-- Measurement work should use SAGA range labels (`VS`, `S`, `M`, `L`, multiples and ordered sums) and exact imperial conversions; do not perpetuate whole-mm rounding when implementing the planned precision migration.
-- Dependabot auto-merge relies on CI as its only safety gate. The web app has no runtime/UI tests, so a web dependency regression that still lints and builds would merge unnoticed.
+- Extend the existing q-coordinate geometry using SAGA range labels (`VS`, `S`, `M`, `L`, multiples and ordered sums) and exact imperial conversions; do not copy sandbox whole-mm rounding into new rules.
+- Dependabot auto-merge relies on CI as its only safety gate. The web preview helpers and reducer have ten runtime tests; DOM/browser interaction regressions still lack automated coverage.
 - Auto-merges are performed with `GITHUB_TOKEN`, which does not trigger the `push` CI run on `main`; the PR's CI run is the only check for those commits.
 - The `security` CI job is advisory: audit and bandit findings emit warnings and never fail the job.
 - Dependabot vulnerability alerts and security updates are intentionally disabled until the app reaches MVP; only scheduled version updates are active.

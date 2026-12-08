@@ -3,11 +3,11 @@
 The MVP uses in-memory state. Later, persist snapshots + event logs.
 
 ## Coordinate system
-Use **continuous coordinates** in millimeters (mm) to avoid floating conversion errors.
+Sandbox tokens use integer millimeters (`x_mm`, `y_mm`, `r_mm`). SAGA figures use explicit integer `q` fields introduced in protocol v3: 1 q = 0.1 mm; 1 inch = 254 q exactly. Fields are never silently reinterpreted.
 
 - Table origin: top-left (0,0)
 - +x to the right, +y downward
-- Facing angle in degrees (0 = right, 90 = down) or radians (pick one and stick to it)
+- SAGA board: 12192 × 9144 q (48 × 36 inches). Round bases have no facing in M2; nonround orientation is later work.
 
 ## SAGA Distance Bands
 Rules-facing distances should use SAGA range labels and convert to board units at the rules/core boundary.
@@ -17,7 +17,7 @@ Rules-facing distances should use SAGA range labels and convert to board units a
 - `M` = 6 inches
 - `L` = 12 inches
 - A numeric prefix multiplies the ruler length, e.g. `2L` = 24 inches and `3M` = 18 inches.
-- Store board coordinates in integer mm; keep range-band labels in rules data and convert to mm for validation/display.
+- SAGA thresholds use exact squared integer comparisons of base edges: VS/S/M/L = 508/1016/1524/3048 q. Player-facing positions use inches and bands.
 
 ## Entities
 
@@ -27,12 +27,12 @@ Rules-facing distances should use SAGA range labels and convert to board units a
 - rules_module
 - mode (`sandbox` / `enforced`; fixed when the room is created, see ADR 0003)
   - `sandbox` (default): the bootstrap tabletop commands mutate the fields below directly
-  - `enforced`: every gameplay command runs through the room's seated rules engine and its domain event stream; the bootstrap token, dice, and undo commands are refused. Server-side only so far: clients cannot create enforced rooms, and no rules runtime is registered yet. Enforced rooms are kept when their last connection leaves
+  - `enforced`: every gameplay command runs through the room's seated rules engine and its domain event stream; bootstrap token, dice, and undo commands are refused. `POST /games {"mode":"saga"}` creates an enforced SAGA room. Enforced rooms are kept when their last connection leaves
 - players[]
 - phase (lobby / running / finished)
 - active_player_id
 - round
-- state_version (enforced rooms: the stream head below; not yet sent to clients)
+- state_version (enforced rooms: the stream head below, sent with domain events and snapshots)
 
 ### RulesModule
 - id
@@ -108,12 +108,19 @@ Rules-facing distances should use SAGA range labels and convert to board units a
 - Equipment: `mount` or `ranged_weapon`, melee/shooting Armour modifiers, ranged range band, `foot_only`, capability ID
 - Loadout: profile plus equipment; characteristics are always derived from the base profile, never stored
 - SpecialRule: canonical name, optional parameter (Resilience(1)), capability ID
+- Manifest `bases`: default round diameters `foot_mm` (20..30) and `mounted_mm` (40..50); the generic pack selects 25 and 40. These source dimensions convert exactly to q radii and are not client input
 - Capability statuses (`missing`/`preview`/`enforced`) live in code (`CAPABILITIES`); readiness is computed from them and open registry gates
 
 ### SAGA game state (enforced rooms, `app/rules/saga/`)
 - config: `pack_id`, `pack_version`, `points` (4..8, default 6)
-- seat_ids, and setup `phase`: `recruitment` then `deployment`
-- pools: per seat, per profile, the undeployed figure IDs (`seat-1/warriors/7`); the Warlord is one figure. Units are formed from the pool during deployment and checked with `organize_unit`
+- seat_ids, and setup `phase`: `recruitment` → `deployment` → `ready` (turns follow in M3)
+- pools: per seat, per profile, the undeployed figure IDs (`seat-1/warriors/7`); the Warlord is one figure. Units are formed during deployment; each commitment removes its figures from the pool. Public pools expose nonzero counts, not undeployed IDs
+- units: ordered placed `SagaUnit` records: `id` (`seat-1/unit/2`), `seat_id`, `profile_id`, `loadout_id`, `original_count`, and individual `figures` (`id`, `x_q`, `y_q`, `radius_q`). IDs/ownership/base sizes come from the server. Current draft units can be repositioned or returned to the pool. Original count/composition lock when the batch finishes
+- first_seat_id, first_player_rolls (one d6 per fixed seat), first_player_coin (null unless tied; 1/2 bound to seat-1/seat-2), declared_units (first player only, Warlord included)
+- editable_unit_ids: the provisional units of the active deployment batch; cleared only by a successful explicit finish. All other placed units are locked. Draft geometry may temporarily be invalid while being arranged
+- unit_serials: private monotonically increasing per-seat unit counters; returning a draft never permits reuse of its unit ID
+- deployment_stage: `first_player` → `declaration` → `first_batch` → `opponent` → `remainder` → `complete`; acting seat derives from the stage. M2 fixes Method A: seat-1 near y=0, seat-2 near y=9144, whole bases between S and L from the owner's long edge
+- Public `SagaGame` adds `board` (coordinate system, q dimensions, q/inch, default base radii), `deployment` (method, stage, first/active seats, count, rolls/coin, rectangular zones), and `units`. Protocol v4 exposes `deployment.editable_unit_ids`; draft and locked units share the unit shape. Snapshot construction detaches deployed figures from engine state
 - Wrapped by the table layer (`TableState.rules`)
 
 ### Table (enforced rooms, engine state; ADR 0001)

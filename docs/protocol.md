@@ -229,9 +229,9 @@ Every incoming message is checked before any handler runs, in every room. The fi
 ### Room lifecycle (later)
 - explicit lobby commands (`JOIN_GAME`, `LEAVE_GAME`) once auth/identity is added
 
-## Enforced rooms (server-side only)
+## Enforced rooms
 
-Rooms have a fixed mode (ADR 0003). Every room a client can create today is a `sandbox` room and uses only the messages above. `enforced` rooms exist on the server and in tests, but nothing lets a client create one yet. The messages below apply only there (ADR 0001, P01.2).
+Rooms have a fixed mode (ADR 0003). `POST /games {"mode":"saga"}` creates an enforced SAGA game. The default remains `sandbox`. The messages below apply to enforced rooms (ADR 0001).
 
 ### Seats and presence
 - Each enforced game has two fixed seats, `seat-1` and `seat-2`; seat order never follows connection order.
@@ -240,7 +240,7 @@ Rooms have a fixed mode (ADR 0003). Every room a client can create today is a `s
   - `status`: `seating` (a seat is free), `active` (both seats claimed), or `paused` (a claimed seat has no connection)
   - `seats[]`: `seat_id`, `claimed`, `connected`
   - `self_seat_id`: always `null` on connect (every connection starts as a spectator); in a `RESYNC` reply, the caller's seat
-  - `game`: in SAGA rooms, the public game state: `pack_id`, `pack_version`, `points`, `phase` (`recruitment`/`deployment`), and `pools[]` (`seat_id`, `figures[]` of `profile_id`/`count`); `null` for other rules runtimes
+  - `game`: in SAGA rooms, `pack_id`, `pack_version`, `points`, `phase` (`recruitment`/`deployment`/`ready`), `pools[]` (`seat_id`, nonzero `figures[]` of `profile_id`/`count`), `board`, `deployment`, and `units[]`; `null` for other rules runtimes. See SAGA deployment below
 - `CLAIM_SEAT { seat_id }` → `SEAT_CLAIMED { seat_id }` to the room, then a private `SEAT_CREDENTIAL { seat_id, resume_credential }`.
   - The credential is 256 random bits, URL-safe base64. Keep it private and never put it in a URL. The server keeps only a hash, and the credential never appears in snapshots, domain events, or other clients' messages.
   - Claiming the second seat makes the table `active`.
@@ -269,7 +269,7 @@ Rooms have a fixed mode (ADR 0003). Every room a client can create today is a `s
   1. A command with the same seat, `client_msg_id`, type, and payload as an accepted one gets its original receipt again (`COMMAND_RECEIPT` with `duplicate: true`). Nothing is re-run and no dice are redrawn. This happens before the version check, so retrying after a lost reply is safe.
   2. The same `client_msg_id` with a different type or payload is refused.
   3. An `expected_state_version` that is not the current version is refused ("Expected state version N, but the game is at M."). Of two commands decided against the same version, only the first applies.
-- An accepted gameplay command's domain events go to the whole room, with `actor_player_id` set to the seat ID, followed by a private `COMMAND_RECEIPT { client_msg_id, state_version, positions, duplicate: false }` to the sender. A rejection is a private `ERROR` with `message` and the command's `client_msg_id`. Typed error codes arrive in P01.4.
+- An accepted gameplay command's domain events go to the whole room, with `actor_player_id` set to the seat ID when attributable, followed by a private `COMMAND_RECEIPT { client_msg_id, state_version, positions, duplicate: false }` to the sender. A rejection is a private `ERROR` with `code`, `message`, and the command's `client_msg_id`.
 - **Domain events** carry two extra envelope fields:
   - `position`: the 1-based domain event cursor, contiguous per game;
   - `state_version`: of the commit that wrote the event; one command's events share a commit.
@@ -279,6 +279,27 @@ Rooms have a fixed mode (ADR 0003). Every room a client can create today is a `s
 - `RESYNC { after_position? }` (any connection): the server privately resends every domain event after `after_position` (default `0`), with its cursor, then sends a current `TABLE_SNAPSHOT` whose `self_seat_id` is the caller's seat. Use it after a gap in `position` or on reconnect. An `after_position` beyond the stream head is refused.
 - `SUBMIT_RECRUITMENT { bundles: [{profile_id, points}], exchange: {give, take} | null }` (SAGA runtime, setup): spend exactly the game's points on whole bundles, with at most one half-bundle exchange; once per seat. The room gets `RECRUITMENT_SUBMITTED { seat_id, bundles, exchange, figures: [{profile_id, count}] }` (Warlord included), and `PHASE_CHANGED { phase: "deployment" }` when the second seat recruits. Refusals: `invalid_recruitment`, `already_recruited`, `wrong_phase`.
 - **Ordering:** commands in one room run one at a time, and each command's events are sent before the next command starts, so every client receives domain events in `position` order.
+
+### SAGA deployment (MVP M2)
+
+Protocol v3 uses distinct `x_q`/`y_q`/`radius_q` fields for SAGA figures: 1 q = 0.1 mm, 1 inch = 254 q. The `board` projection reports `coordinate_system: "q"`, `width_q: 12192`, `height_q: 9144`, `q_per_inch: 254`, `foot_radius_q`, and `mounted_radius_q`. Sandbox token mm fields remain as before.
+
+All deployment commands require an active table, seated actor, dedupe ID, and expected version:
+
+- `ROLL_FIRST_PLAYER {}`: either seat, after recruitment and before first player is determined. Produces `RANDOM_DRAWN {purpose:"clash.first_player", sides:6, values:[a,b]}`. A tie adds one `clash.first_player_tie` draw with two sides, prebound 1 = seat-1, 2 = seat-2. Then `FIRST_PLAYER_DETERMINED {first_seat_id, rolls, coin}` (`coin` null without a tie).
+- `DECLARE_UNIT_COUNT {units}`: first player declares a feasible final N including Warlord (integer 1..25); produces `UNIT_COUNT_DECLARED {seat_id, units}`. Sizes/loadouts of future units remain undecided.
+- `DEPLOY_UNIT {loadout_id, figures:[{x_q,y_q}]}`: place a provisional unit in the current batch, producing `UNIT_PLACED {unit}`. The server validates profile/loadout, legal size, available owned figures, and assigns IDs/radii. The unit contains `id`, `seat_id`, `profile_id`, `loadout_id`, `original_count`, and `figures:[{id,x_q,y_q,radius_q}]`. It consumes pool figures and adds its ID to `game.deployment.editable_unit_ids`. Placement never advances the deployment stage.
+- `REPOSITION_DEPLOYMENT_UNIT {unit_id, figures:[{x_q,y_q}]}`: replace every position of an editable unit, preserving its figure IDs, count, profile, loadout, ownership and radii. Produces `UNIT_REPOSITIONED {unit}`. The web client captures the version at pointer-down so another connection cannot silently overwrite a gesture's starting state.
+- `RETURN_DEPLOYMENT_UNIT {unit_id}`: remove an editable unit and return its exact figure IDs to the recruitment pool, producing `UNIT_RETURNED {unit_id}`. A newly formed unit always gets a new unit ID; figure identities remain stable.
+- `FINISH_DEPLOYMENT {}`: validate and lock the current batch, then hand control to the opponent or complete deployment. The first batch must have exactly ceil(N/2) units including Warlord and leave a legal partition for exactly the remaining N units. Opponent-all and remainder steps require every remaining figure to be placed. The server checks whole footprints/zones, overlaps against every other base, VS connectivity and an actual S/M reference. A connected graph supplies a valid ordered-placement traversal, so rearrangement is not constrained by the original array order. Success emits `DEPLOYMENT_FINISHED {seat_id, unit_ids}`, clears editable IDs, then emits `DEPLOYMENT_STAGE_CHANGED {stage}`. The final finish also emits `PHASE_CHANGED {phase:"ready"}` in that same transaction.
+
+Only the active deploying seat can place/edit/return/finish. Only IDs in the current editable list can be changed. Finished batches, including the first player's opening batch when they return for their final step, remain locked. Temporarily invalid geometry or grouping is allowed in a shared draft while rearranging; legal unit sizes and owned pool identities are always enforced. Finish rejects the entire handoff if any condition fails and leaves the draft available for correction. Browser colours/cohesion guides are advisory previews; the server decides legality.
+
+Clash sequence remains first player ceil(N/2) including Warlord → opponent's entire pool → first player's remainder. There is no automatic handoff on placing the last unit. `ready` is the M2 endpoint; turn commands follow in M3.
+
+`game.deployment` reports `method: "A"`, `stage` (`first_player`/`declaration`/`first_batch`/`opponent`/`remainder`/`complete`), nullable `first_seat_id`/`active_seat_id`/`declared_units`, `first_player_rolls`, nullable `first_player_coin`, `editable_unit_ids`, and `zones:[{seat_id,x_min_q,y_min_q,x_max_q,y_max_q}]`. M2 fixes whole bases between S and L from the owner's long edge and fixed round bases (generic foot 25 mm, mounted 40 mm). Terrain and Methods B/C are deferred as recorded in `rules-roadmap/mvp-plan.md`.
+
+Deployment errors: `wrong_phase`, `first_player_set`, `not_deploying`, `count_required`, `count_declared`, `invalid_unit_count`, `invalid_unit`, `unit_locked`, `incomplete_deployment`, `invalid_placement`, `unusable_remainder`, `warlord_required`. Schema errors, including fractional/bool/out-of-bounds coordinates and empty/oversized lists, use `invalid_payload`. Recruitment refuses a pool that cannot be legally grouped. Every rejection leaves state/cursors unchanged; normal dedupe, stale-version, pause/resume, and `RESYNC` apply to draft edits and finish alike.
 
 ## Errors
 Every `ERROR.payload` has a human-readable `message` and a stable `code`, plus `client_msg_id` when the command had one. Clients should branch on `code`, not on `message`.
@@ -305,8 +326,11 @@ Every `ERROR.payload` has a human-readable `message` and a stable `code`, plus `
 Rules runtimes add their own codes for their rejections.
 
 ## Versioning
-The protocol version lives in `schemas/protocol.json` (`protocol_version`, currently `2`). Both generators emit it as `PROTOCOL_VERSION`, and `HELLO` and `POST /games` report it.
+The protocol version lives in `schemas/protocol.json` (`protocol_version`, currently `4`). Both generators emit it as `PROTOCOL_VERSION`, and `HELLO` and `POST /games` report it.
 - Clients connect to `/games/{game_id}/ws?protocol_version=N`; the web client does.
 - A different `N` gets a private `ERROR` (`protocol_version_mismatch`) and the socket closes with code 4400 before the client joins a room.
 - Omitting the parameter is still accepted, for tools and tests.
 - Bump the version for breaking envelope, identity, or snapshot changes. Version 2 added seats, receipts, cursors, envelope validation, and error codes.
+- Version 3 adds the SAGA board/figure q-coordinate contract, deployment state and unit snapshots, deployment commands/events, and `ready` phase. Sandbox mm fields keep their meanings.
+
+- Version 4 adds editable deployment batches, `UNIT_PLACED` (replacing v3 `UNIT_DEPLOYED`), reposition/return commands and events, and explicit `FINISH_DEPLOYMENT`. Rebuild/reload both clients and server together and start a fresh development room. Rooms and credentials remain in memory; no durable snapshot migration exists yet.

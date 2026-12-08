@@ -5,6 +5,7 @@
   "scripts": {
     "dev:web": "pnpm --dir apps/web dev",
     "lint:web": "pnpm --dir apps/web lint",
+    "test:web": "pnpm --dir apps/web test",
     "build:web": "pnpm --dir apps/web build"
   },
   "pnpm": {

@@ -73,7 +73,7 @@
       {
         "id": "P02.3",
         "title": "Roster editor and unit inspection",
-        "status": "planned"
+        "status": "in_progress"
       }
     ]
   },
@@ -88,22 +88,22 @@
       {
         "id": "P03.1",
         "title": "Fixed-point measurement and bands",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P03.2",
         "title": "Formation graph and movement corridors",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P03.3",
         "title": "Sight, deployment regions, and contact feasibility",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P03.4",
         "title": "Board base rendering and diagnostics",
-        "status": "planned"
+        "status": "in_progress"
       }
     ]
   },
@@ -196,7 +196,7 @@
       {
         "id": "P07.1",
         "title": "Game configuration and first player",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P07.2",
@@ -206,7 +206,7 @@
       {
         "id": "P07.3",
         "title": "Deployment zones and quotas",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P07.4",

@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import ROOMS
+from app.protocol_generated import PROTOCOL_VERSION
 
 SAGA_CORE_RULES_MODULE = {"id": "saga-core", "name": "SAGA Core", "version": "0.1.0"}
 
@@ -23,7 +24,7 @@ def test_create_game_room(client: TestClient) -> None:
 
     assert isinstance(body["game_id"], str)
     assert body["game_id"] in ROOMS
-    assert body["protocol_version"] == 2
+    assert body["protocol_version"] == PROTOCOL_VERSION
     assert body["board"] == {"width_mm": 800, "height_mm": 500}
     assert len(body["tokens"]) >= 2
     assert body["tokens"][0]["activation_count_this_turn"] == 0

@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 2
+PROTOCOL_VERSION = 4
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -89,11 +89,58 @@ class SeatPool(TypedDict):
     seat_id: str
     figures: List[FigureCount]
 
+class SagaBoard(TypedDict):
+    coordinate_system: Literal["q"]
+    width_q: int
+    height_q: int
+    q_per_inch: int
+    foot_radius_q: int
+    mounted_radius_q: int
+
+class FigurePosition(TypedDict):
+    x_q: int
+    y_q: int
+
+class SagaFigure(TypedDict):
+    id: str
+    x_q: int
+    y_q: int
+    radius_q: int
+
+class SagaUnit(TypedDict):
+    id: str
+    seat_id: str
+    profile_id: str
+    loadout_id: str
+    original_count: int
+    figures: List[SagaFigure]
+
+class DeploymentZone(TypedDict):
+    seat_id: str
+    x_min_q: int
+    y_min_q: int
+    x_max_q: int
+    y_max_q: int
+
+class SagaDeployment(TypedDict):
+    method: Literal["A"]
+    stage: Literal["first_player", "declaration", "first_batch", "opponent", "remainder", "complete"]
+    first_seat_id: str | None
+    active_seat_id: str | None
+    declared_units: int | None
+    first_player_rolls: List[int]
+    first_player_coin: int | None
+    editable_unit_ids: List[str]
+    zones: List[DeploymentZone]
+
 class SagaGame(TypedDict):
     pack_id: str
     pack_version: str
     points: int
-    phase: Literal["recruitment", "deployment"]
+    phase: Literal["recruitment", "deployment", "ready"]
+    board: SagaBoard
+    deployment: SagaDeployment
+    units: List[SagaUnit]
     pools: List[SeatPool]
 
 class SeatState(TypedDict):
@@ -142,6 +189,26 @@ class CLAIM_SEATPayload(TypedDict):
 class RESUME_SEATPayload(TypedDict):
     resume_credential: str
 
+class ROLL_FIRST_PLAYERPayload(TypedDict):
+    pass
+
+class DECLARE_UNIT_COUNTPayload(TypedDict):
+    units: int
+
+class REPOSITION_DEPLOYMENT_UNITPayload(TypedDict):
+    unit_id: str
+    figures: List[FigurePosition]
+
+class RETURN_DEPLOYMENT_UNITPayload(TypedDict):
+    unit_id: str
+
+class FINISH_DEPLOYMENTPayload(TypedDict):
+    pass
+
+class DEPLOY_UNITPayload(TypedDict):
+    loadout_id: str
+    figures: List[FigurePosition]
+
 class SUBMIT_RECRUITMENTPayload(TypedDict):
     bundles: List[BundlePurchase]
     exchange: BundleExchange | None
@@ -149,7 +216,7 @@ class SUBMIT_RECRUITMENTPayload(TypedDict):
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "SUBMIT_RECRUITMENT", "RESYNC"]
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "RESYNC"]
 
 
 # Event Payloads
@@ -273,10 +340,40 @@ class RECRUITMENT_SUBMITTEDPayload(TypedDict):
     exchange: BundleExchange | None
     figures: List[FigureCount]
 
-class PHASE_CHANGEDPayload(TypedDict):
-    phase: Literal["recruitment", "deployment"]
+class RANDOM_DRAWNPayload(TypedDict):
+    purpose: str
+    sides: int
+    values: List[int]
 
-EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "PHASE_CHANGED"]
+class FIRST_PLAYER_DETERMINEDPayload(TypedDict):
+    first_seat_id: str
+    rolls: List[int]
+    coin: int | None
+
+class UNIT_COUNT_DECLAREDPayload(TypedDict):
+    seat_id: str
+    units: int
+
+class UNIT_REPOSITIONEDPayload(TypedDict):
+    unit: SagaUnit
+
+class UNIT_RETURNEDPayload(TypedDict):
+    unit_id: str
+
+class DEPLOYMENT_FINISHEDPayload(TypedDict):
+    seat_id: str
+    unit_ids: List[str]
+
+class UNIT_PLACEDPayload(TypedDict):
+    unit: SagaUnit
+
+class DEPLOYMENT_STAGE_CHANGEDPayload(TypedDict):
+    stage: Literal["first_player", "declaration", "first_batch", "opponent", "remainder", "complete"]
+
+class PHASE_CHANGEDPayload(TypedDict):
+    phase: Literal["recruitment", "deployment", "ready"]
+
+EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED"]
 
 
 # The protocol schema itself, for runtime validation.
@@ -285,7 +382,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 2,
+    "protocol_version": 4,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -687,6 +784,260 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
             },
             "additionalProperties": False
         },
+        "SagaBoard": {
+            "type": "object",
+            "required": [
+                "coordinate_system",
+                "width_q",
+                "height_q",
+                "q_per_inch",
+                "foot_radius_q",
+                "mounted_radius_q"
+            ],
+            "properties": {
+                "coordinate_system": {
+                    "type": "string",
+                    "enum": [
+                        "q"
+                    ]
+                },
+                "width_q": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "height_q": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "q_per_inch": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "foot_radius_q": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "mounted_radius_q": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": False
+        },
+        "FigurePosition": {
+            "type": "object",
+            "required": [
+                "x_q",
+                "y_q"
+            ],
+            "properties": {
+                "x_q": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12192
+                },
+                "y_q": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9144
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaFigure": {
+            "type": "object",
+            "required": [
+                "id",
+                "x_q",
+                "y_q",
+                "radius_q"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "x_q": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "y_q": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "radius_q": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaUnit": {
+            "type": "object",
+            "required": [
+                "id",
+                "seat_id",
+                "profile_id",
+                "loadout_id",
+                "original_count",
+                "figures"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "seat_id": {
+                    "type": "string"
+                },
+                "profile_id": {
+                    "type": "string"
+                },
+                "loadout_id": {
+                    "type": "string"
+                },
+                "original_count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                },
+                "figures": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaFigure"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
+        "DeploymentZone": {
+            "type": "object",
+            "required": [
+                "seat_id",
+                "x_min_q",
+                "y_min_q",
+                "x_max_q",
+                "y_max_q"
+            ],
+            "properties": {
+                "seat_id": {
+                    "type": "string"
+                },
+                "x_min_q": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "y_min_q": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "x_max_q": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "y_max_q": {
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaDeployment": {
+            "type": "object",
+            "required": [
+                "method",
+                "stage",
+                "first_seat_id",
+                "active_seat_id",
+                "declared_units",
+                "first_player_rolls",
+                "first_player_coin",
+                "editable_unit_ids",
+                "zones"
+            ],
+            "properties": {
+                "method": {
+                    "type": "string",
+                    "enum": [
+                        "A"
+                    ]
+                },
+                "stage": {
+                    "type": "string",
+                    "enum": [
+                        "first_player",
+                        "declaration",
+                        "first_batch",
+                        "opponent",
+                        "remainder",
+                        "complete"
+                    ]
+                },
+                "first_seat_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "active_seat_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "declared_units": {
+                    "oneOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "first_player_rolls": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                    },
+                    "maxItems": 2
+                },
+                "first_player_coin": {
+                    "oneOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "editable_unit_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "zones": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/DeploymentZone"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
         "SagaGame": {
             "type": "object",
             "required": [
@@ -694,7 +1045,10 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "pack_version",
                 "points",
                 "phase",
-                "pools"
+                "pools",
+                "board",
+                "deployment",
+                "units"
             ],
             "properties": {
                 "pack_id": {
@@ -712,8 +1066,21 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "type": "string",
                     "enum": [
                         "recruitment",
-                        "deployment"
+                        "deployment",
+                        "ready"
                     ]
+                },
+                "board": {
+                    "$ref": "#/definitions/SagaBoard"
+                },
+                "deployment": {
+                    "$ref": "#/definitions/SagaDeployment"
+                },
+                "units": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaUnit"
+                    }
                 },
                 "pools": {
                     "type": "array",
@@ -896,6 +1263,98 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "properties": {
                     "resume_credential": {
                         "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ROLL_FIRST_PLAYER": {
+            "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": False
+            }
+        },
+        "DECLARE_UNIT_COUNT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "units"
+                ],
+                "properties": {
+                    "units": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 25
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "REPOSITION_DEPLOYMENT_UNIT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "figures"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "figures": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "items": {
+                            "$ref": "#/definitions/FigurePosition"
+                        }
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "RETURN_DEPLOYMENT_UNIT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "FINISH_DEPLOYMENT": {
+            "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": False
+            }
+        },
+        "DEPLOY_UNIT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "loadout_id",
+                    "figures"
+                ],
+                "properties": {
+                    "loadout_id": {
+                        "type": "string"
+                    },
+                    "figures": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "items": {
+                            "$ref": "#/definitions/FigurePosition"
+                        }
                     }
                 },
                 "additionalProperties": False
@@ -1532,6 +1991,178 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "additionalProperties": False
             }
         },
+        "RANDOM_DRAWN": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "purpose",
+                    "sides",
+                    "values"
+                ],
+                "properties": {
+                    "purpose": {
+                        "type": "string"
+                    },
+                    "sides": {
+                        "type": "integer",
+                        "minimum": 2
+                    },
+                    "values": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "minItems": 1,
+                        "maxItems": 100
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "FIRST_PLAYER_DETERMINED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "first_seat_id",
+                    "rolls",
+                    "coin"
+                ],
+                "properties": {
+                    "first_seat_id": {
+                        "type": "string"
+                    },
+                    "rolls": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                    },
+                    "coin": {
+                        "oneOf": [
+                            {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 2
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNIT_COUNT_DECLARED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "units"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "units": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 25
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNIT_REPOSITIONED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit"
+                ],
+                "properties": {
+                    "unit": {
+                        "$ref": "#/definitions/SagaUnit"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNIT_RETURNED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "DEPLOYMENT_FINISHED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "unit_ids"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "unit_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNIT_PLACED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit"
+                ],
+                "properties": {
+                    "unit": {
+                        "$ref": "#/definitions/SagaUnit"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "DEPLOYMENT_STAGE_CHANGED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "stage"
+                ],
+                "properties": {
+                    "stage": {
+                        "type": "string",
+                        "enum": [
+                            "first_player",
+                            "declaration",
+                            "first_batch",
+                            "opponent",
+                            "remainder",
+                            "complete"
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
         "PHASE_CHANGED": {
             "payload": {
                 "type": "object",
@@ -1543,7 +2174,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "type": "string",
                         "enum": [
                             "recruitment",
-                            "deployment"
+                            "deployment",
+                            "ready"
                         ]
                     }
                 },

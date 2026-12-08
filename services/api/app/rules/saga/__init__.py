@@ -1,13 +1,12 @@
 """The SAGA rules runtime for enforced rooms (decide/reduce, ADR 0002).
 
-The engine's table layer handles seats and pause; this runtime holds the game itself. So far
-it covers setup recruitment (P02.2): each seat submits a recruitment for the configured points
-once, and when every seat has, the game moves on to deployment. Later packages add
-deployment, turns, Orders, activations, and combat on the same state.
+The engine's table layer handles seats and pause. This runtime covers recruitment and
+Clash deployment (MVP M1/M2); turns, Orders, activations, and combat follow on the same state.
 """
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
@@ -15,6 +14,7 @@ from app.engine import (
     Command,
     Decision,
     DomainEvent,
+    DrawRequest,
     GameEngine,
     InMemoryEventStore,
     Plan,
@@ -24,17 +24,32 @@ from app.engine import (
     seated_engine,
 )
 from app.engine.table import SEAT_IDS
-from app.protocol_generated import SagaGame
+from app.geometry import INCH, Circle
+from app.protocol_generated import SagaDeployment, SagaGame, SagaUnit
 from app.rules.packs import load_pack
 from app.rules.packs.models import Pack
+from app.rules.saga.deployment import (
+    TABLE_DEPTH,
+    TABLE_WIDTH,
+    base_radius,
+    batch_sizes,
+    can_form,
+    deployment_zone,
+    formation_problem,
+    placement_problem,
+)
 from app.rules.saga.recruitment import (
     Exchange,
     figure_ids,
+    organize_unit,
     recruit,
     recruitment_payload,
 )
 
-SetupPhase = Literal["recruitment", "deployment"]
+SetupPhase = Literal["recruitment", "deployment", "ready"]
+DeploymentStage = Literal[
+    "first_player", "declaration", "first_batch", "opponent", "remainder", "complete"
+]
 
 SUBMIT_RECRUITMENT = "SUBMIT_RECRUITMENT"
 RECRUITMENT_SUBMITTED = "RECRUITMENT_SUBMITTED"
@@ -55,9 +70,30 @@ class SagaState:
     phase: SetupPhase = "recruitment"
     # seat id -> profile id -> undeployed figure ids (the recruitment pool)
     pools: dict[str, dict[str, tuple[str, ...]]] = field(default_factory=dict)
+    units: tuple[SagaUnit, ...] = ()
+    # Only the active deployment batch is editable; finishing it clears this list.
+    editable_unit_ids: tuple[str, ...] = ()
+    unit_serials: dict[str, int] = field(default_factory=dict)
+    first_seat_id: str | None = None
+    declared_units: int | None = None
+    deployment_stage: DeploymentStage = "first_player"
+    first_player_rolls: tuple[int, ...] = ()
+    first_player_coin: int | None = None
+    foot_radius_q: int = 125
+    mounted_radius_q: int = 200
 
     def recruited(self, seat_id: str) -> bool:
         return seat_id in self.pools
+
+    def deployed(self, seat_id: str) -> tuple[SagaUnit, ...]:
+        return tuple(u for u in self.units if u["seat_id"] == seat_id)
+
+    def deployment_actor(self) -> str | None:
+        if self.deployment_stage in ("first_player", "complete"):
+            return None
+        if self.deployment_stage == "opponent":
+            return next(s for s in self.seat_ids if s != self.first_seat_id)
+        return self.first_seat_id
 
 
 class SagaRules:
@@ -65,11 +101,43 @@ class SagaRules:
         self.pack = pack
 
     def initial_state(self, config: GameConfig, seat_ids: tuple[str, ...]) -> SagaState:
-        return SagaState(config=config, seat_ids=seat_ids)
+        return SagaState(
+            config=config,
+            seat_ids=seat_ids,
+            foot_radius_q=base_radius(self.pack, False),
+            mounted_radius_q=base_radius(self.pack, True),
+        )
 
     def decide(self, state: SagaState, command: Command) -> Decision:
         if command.type == SUBMIT_RECRUITMENT:
             return self._submit_recruitment(state, command)
+        if command.type in (
+            "ROLL_FIRST_PLAYER",
+            "DECLARE_UNIT_COUNT",
+            "DEPLOY_UNIT",
+            "REPOSITION_DEPLOYMENT_UNIT",
+            "RETURN_DEPLOYMENT_UNIT",
+            "FINISH_DEPLOYMENT",
+        ):
+            if state.phase != "deployment":
+                return Rejection("wrong_phase", "This command is only available during deployment.")
+            if command.type == "ROLL_FIRST_PLAYER":
+                if state.first_seat_id is not None:
+                    return Rejection("first_player_set", "The first player has already been drawn.")
+                return Plan(draws=(DrawRequest("clash.first_player", 6, 2),))
+            if command.actor_player_id != state.deployment_actor():
+                return Rejection("not_deploying", "It is the other seat's deployment step.")
+            if command.type == "DECLARE_UNIT_COUNT":
+                return self._declare_unit_count(state, command)
+            if state.deployment_stage == "declaration":
+                return Rejection(
+                    "count_required", "Declare your final unit count before deploying."
+                )
+            if command.type == "DEPLOY_UNIT":
+                return self._deploy_unit(state, command)
+            if command.type == "FINISH_DEPLOYMENT":
+                return self._finish_deployment(state, command)
+            return self._edit_deployment_unit(state, command)
         return Rejection("unknown_command", f"Unknown command {command.type}")
 
     def reduce(self, state: SagaState, event: DomainEvent) -> SagaState:
@@ -80,10 +148,219 @@ class SagaRules:
             return replace(state, pools={**state.pools, seat_id: pool})
         if event.type == PHASE_CHANGED:
             return replace(state, phase=event.payload["phase"])
+        if event.type == "RANDOM_DRAWN":
+            if event.payload["purpose"] == "clash.first_player":
+                return replace(state, first_player_rolls=tuple(event.payload["values"]))
+            if event.payload["purpose"] == "clash.first_player_tie":
+                return replace(state, first_player_coin=event.payload["values"][0])
+        if event.type == "FIRST_PLAYER_DETERMINED":
+            return replace(
+                state, first_seat_id=event.payload["first_seat_id"], deployment_stage="declaration"
+            )
+        if event.type == "UNIT_COUNT_DECLARED":
+            return replace(
+                state, declared_units=event.payload["units"], deployment_stage="first_batch"
+            )
+        if event.type == "UNIT_PLACED":
+            unit = event.payload["unit"]
+            seat, profile = unit["seat_id"], unit["profile_id"]
+            ids = {f["id"] for f in unit["figures"]}
+            pool = {
+                **state.pools[seat],
+                profile: tuple(f for f in state.pools[seat][profile] if f not in ids),
+            }
+            return replace(
+                state,
+                units=(*state.units, unit),
+                pools={**state.pools, seat: pool},
+                editable_unit_ids=(*state.editable_unit_ids, unit["id"]),
+                unit_serials={**state.unit_serials, seat: state.unit_serials.get(seat, 0) + 1},
+            )
+        if event.type == "UNIT_REPOSITIONED":
+            unit = event.payload["unit"]
+            return replace(
+                state, units=tuple(unit if u["id"] == unit["id"] else u for u in state.units)
+            )
+        if event.type == "UNIT_RETURNED":
+            unit = next(u for u in state.units if u["id"] == event.payload["unit_id"])
+            seat, profile = unit["seat_id"], unit["profile_id"]
+            restored = [*state.pools[seat][profile], *(f["id"] for f in unit["figures"])]
+            pool = {
+                **state.pools[seat],
+                profile: tuple(sorted(restored, key=lambda fid: int(fid.rsplit("/", 1)[-1]))),
+            }
+            return replace(
+                state,
+                units=tuple(u for u in state.units if u["id"] != unit["id"]),
+                editable_unit_ids=tuple(
+                    uid for uid in state.editable_unit_ids if uid != unit["id"]
+                ),
+                pools={**state.pools, seat: pool},
+            )
+        if event.type == "DEPLOYMENT_FINISHED":
+            return replace(state, editable_unit_ids=())
+        if event.type == "DEPLOYMENT_STAGE_CHANGED":
+            return replace(state, deployment_stage=event.payload["stage"])
         raise ValueError(f"SAGA rules cannot apply {event.type}.")
 
     def resume(self, state: SagaState) -> Decision:
+        if state.first_player_rolls and state.first_seat_id is None:
+            a, b = state.first_player_rolls
+            if a == b and state.first_player_coin is None:
+                # Seat order binds the coin in advance: 1 = seat-1, 2 = seat-2 (Q10).
+                return Plan(draws=(DrawRequest("clash.first_player_tie", 2),))
+            if a == b:
+                assert state.first_player_coin is not None
+                index = state.first_player_coin - 1
+            else:
+                index = 0 if a > b else 1
+            return Plan(
+                (
+                    DomainEvent(
+                        "FIRST_PLAYER_DETERMINED",
+                        {
+                            "first_seat_id": state.seat_ids[index],
+                            "rolls": list(state.first_player_rolls),
+                            "coin": state.first_player_coin,
+                        },
+                    ),
+                )
+            )
         return Plan()
+
+    def _declare_unit_count(self, state: SagaState, command: Command) -> Decision:
+        if state.deployment_stage != "declaration":
+            return Rejection("count_declared", "The final unit count has already been declared.")
+        seat = command.actor_player_id
+        assert seat is not None
+        count = command.payload["units"]
+        if not can_form(self.pack, {p: len(ids) for p, ids in state.pools[seat].items()}, count):
+            return Rejection("invalid_unit_count", "Your pool cannot form that many legal units.")
+        return Plan((DomainEvent("UNIT_COUNT_DECLARED", {"seat_id": seat, "units": count}, seat),))
+
+    def _deploy_unit(self, state: SagaState, command: Command) -> Decision:
+        seat = command.actor_player_id
+        assert seat is not None
+        pool = state.pools[seat]
+        loadout_id = command.payload["loadout_id"]
+        positions = command.payload["figures"]
+        problem = organize_unit(
+            self.pack, {p: list(ids) for p, ids in pool.items()}, loadout_id, len(positions)
+        )
+        if problem:
+            return Rejection("invalid_unit", problem)
+        loadout = next(x for x in self.pack.loadouts if x.id == loadout_id)
+        radius = state.mounted_radius_q if "horse" in loadout.equipment_ids else state.foot_radius_q
+        ids = pool[loadout.profile_id][: len(positions)]
+        unit: SagaUnit = {
+            "id": f"{seat}/unit/{state.unit_serials.get(seat, 0) + 1}",
+            "seat_id": seat,
+            "profile_id": loadout.profile_id,
+            "loadout_id": loadout_id,
+            "original_count": len(positions),
+            "figures": [
+                {"id": fid, "x_q": pos["x_q"], "y_q": pos["y_q"], "radius_q": radius}
+                for fid, pos in zip(ids, positions)
+            ],
+        }
+        # Draft positions can be temporarily illegal while the player arranges the batch.
+        # Pool ownership and legal unit sizes are always enforced; finish checks the layout.
+        return Plan((DomainEvent("UNIT_PLACED", {"unit": unit}, seat),))
+
+    def _edit_deployment_unit(self, state: SagaState, command: Command) -> Decision:
+        uid = command.payload["unit_id"]
+        unit = next((u for u in state.units if u["id"] == uid), None)
+        if (
+            unit is None
+            or uid not in state.editable_unit_ids
+            or unit["seat_id"] != command.actor_player_id
+        ):
+            return Rejection(
+                "unit_locked", "Only units in your current deployment step can be changed."
+            )
+        if command.type == "RETURN_DEPLOYMENT_UNIT":
+            return Plan((DomainEvent("UNIT_RETURNED", {"unit_id": uid}, command.actor_player_id),))
+        positions = command.payload["figures"]
+        if len(positions) != len(unit["figures"]):
+            return Rejection(
+                "invalid_unit", "Reposition every figure without changing the unit's size."
+            )
+        updated: SagaUnit = {
+            **unit,
+            "figures": [
+                {**figure, "x_q": pos["x_q"], "y_q": pos["y_q"]}
+                for figure, pos in zip(unit["figures"], positions)
+            ],
+        }
+        return Plan((DomainEvent("UNIT_REPOSITIONED", {"unit": updated}, command.actor_player_id),))
+
+    def _finish_deployment(self, state: SagaState, command: Command) -> Decision:
+        seat = command.actor_player_id
+        assert seat is not None
+        deployed = state.deployed(seat)
+        remaining = {p: len(ids) for p, ids in state.pools[seat].items()}
+        if state.deployment_stage == "first_batch":
+            assert state.declared_units is not None
+            quota, _ = batch_sizes(state.declared_units)
+            if len(deployed) != quota:
+                return Rejection(
+                    "incomplete_deployment",
+                    f"Place exactly {quota} units in this step before finishing.",
+                )
+            if not any(u["profile_id"] == "warlord" for u in deployed):
+                return Rejection("warlord_required", "Your first batch must include your Warlord.")
+        elif any(remaining.values()):
+            return Rejection(
+                "incomplete_deployment", "Place every remaining figure before finishing deployment."
+            )
+        remaining_units = None
+        if seat == state.first_seat_id:
+            assert state.declared_units is not None
+            remaining_units = state.declared_units - len(deployed)
+        if not can_form(self.pack, remaining, remaining_units):
+            return Rejection(
+                "unusable_remainder",
+                "Your remaining figures cannot form the declared number of legal units. Return a unit to the pool and adjust its size.",
+            )
+        for unit in deployed:
+            if unit["id"] not in state.editable_unit_ids:
+                continue
+            circles = [Circle(f["x_q"], f["y_q"], f["radius_q"]) for f in unit["figures"]]
+            others = [
+                Circle(f["x_q"], f["y_q"], f["radius_q"])
+                for u in state.units
+                if u["id"] != unit["id"]
+                for f in u["figures"]
+            ]
+            problem = placement_problem(
+                circles, deployment_zone(state.seat_ids.index(seat)), others
+            )
+            loadout = next(item for item in self.pack.loadouts if item.id == unit["loadout_id"])
+            if problem is None:
+                problem = formation_problem(
+                    circles, "horse" in loadout.equipment_ids, ordered=False
+                )
+            if problem:
+                return Rejection(
+                    "invalid_placement", f"Unit {unit['id'].rsplit('/', 1)[-1]}: {problem}"
+                )
+        events = [
+            DomainEvent(
+                "DEPLOYMENT_FINISHED",
+                {
+                    "seat_id": seat,
+                    "unit_ids": list(state.editable_unit_ids),
+                },
+                seat,
+            )
+        ]
+        next_stage = {"first_batch": "opponent", "opponent": "remainder", "remainder": "complete"}[
+            state.deployment_stage
+        ]
+        events.append(DomainEvent("DEPLOYMENT_STAGE_CHANGED", {"stage": next_stage}))
+        if next_stage == "complete":
+            events.append(DomainEvent(PHASE_CHANGED, {"phase": "ready"}))
+        return Plan(tuple(events))
 
     def _submit_recruitment(self, state: SagaState, command: Command) -> Decision:
         seat_id = command.actor_player_id
@@ -102,6 +379,10 @@ class SagaRules:
         result = recruit(self.pack, state.config.points, bundles, exchange)
         if isinstance(result, str):
             return Rejection("invalid_recruitment", result)
+        if not can_form(self.pack, result.figures, None):
+            return Rejection(
+                "invalid_recruitment", "The recruited pool cannot be organized into legal units."
+            )
 
         events = [DomainEvent(RECRUITMENT_SUBMITTED, recruitment_payload(seat_id, result), seat_id)]
         if all(s == seat_id or state.recruited(s) for s in state.seat_ids):
@@ -110,18 +391,45 @@ class SagaRules:
 
 
 def project(state: SagaState) -> SagaGame:
-    """The public view of the game: config, setup phase, and each seat's undeployed figures."""
+    """Public setup state; coordinates are exact q, distinct from sandbox token mm."""
+    deployment: SagaDeployment = {
+        "method": "A",
+        "stage": state.deployment_stage,
+        "first_seat_id": state.first_seat_id,
+        "active_seat_id": state.deployment_actor(),
+        "declared_units": state.declared_units,
+        "first_player_rolls": list(state.first_player_rolls),
+        "first_player_coin": state.first_player_coin,
+        "editable_unit_ids": list(state.editable_unit_ids),
+        "zones": [],
+    }
+    for index, seat in enumerate(state.seat_ids):
+        x0, y0, x1, y1 = deployment_zone(index)
+        deployment["zones"].append(
+            {"seat_id": seat, "x_min_q": x0, "y_min_q": y0, "x_max_q": x1, "y_max_q": y1}
+        )
     return {
         "pack_id": state.config.pack_id,
         "pack_version": state.config.pack_version,
         "points": state.config.points,
         "phase": state.phase,
+        "board": {
+            "coordinate_system": "q",
+            "width_q": TABLE_WIDTH,
+            "height_q": TABLE_DEPTH,
+            "q_per_inch": INCH,
+            "foot_radius_q": state.foot_radius_q,
+            "mounted_radius_q": state.mounted_radius_q,
+        },
+        "deployment": deployment,
+        "units": deepcopy(list(state.units)),
         "pools": [
             {
                 "seat_id": seat_id,
                 "figures": [
                     {"profile_id": profile_id, "count": len(ids)}
                     for profile_id, ids in sorted(pool.items())
+                    if ids
                 ],
             }
             for seat_id, pool in sorted(state.pools.items())

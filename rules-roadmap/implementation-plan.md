@@ -111,6 +111,8 @@ This is a safe default execution order, not a request for concurrent work. Speci
 
 ## P03 - Exact geometry and formation
 
+**MVP progress (2026-12-01):** M2 implements exact q circle queries, Method A deployment regions, VS deployment connectivity, final S/M reference checks, and ghost/drag individual-base placement UI with editable batches until explicit finish. P03.1-P03.4 remain `in_progress`: nonround shapes, general measurement arithmetic, movement corridors, LOS, and deterministic contact/withdrawal feasibility are still required. See [MVP limits](mvp-plan.md#m2-status).
+
 **Depends on:** P02. **Covers:** R01/R04 and queries for R05/R14-R19.
 
 1. `P03.1`: Fixed-point conversion, C-to-S distance normalization, and band/inch measurements, circular/nonround bases, within/entirely-within predicates, board bounds. Version coordinates once; render all measurements from the same config.
@@ -166,6 +168,8 @@ This is a safe default execution order, not a request for concurrent work. Speci
 2. `P07.2`: Alternating terrain placement, legal reposition after three, opponent final offer, immutable terrain lock.
 3. `P07.3`: Deployment die/adjustment and A/B/C zones; scenario-defined quotas and order. For Clash, record the first player's declared final N including Warlord, require ceil(N/2) in the first batch including Warlord, then opponent-all and floor(N/2) remainder (Q11). Form units and select equipment at each opportunity; validate every figure and feasibility of the remaining pool/count. Do not impose this sequence/count declaration on other scenarios or freeze future unit groupings.
 4. `P07.4`: Second-player three-die pregame allocation, chaos setup hooks, readiness/start barrier. Provide full setup wizard and step back only before its committed/revealed boundary.
+
+**MVP progress (2026-12-01):** M2 implements the recorded d6/coin first-player procedure and Clash declaration/quotas, dynamic pool-to-unit drafts, explicit finish/handoff with geometry/feasibility checks and batch locking, Method A zones, and drag deployment UI. P07.1/P07.3 remain `in_progress` for option agreement and deployment-method selection/Methods B/C. Pregame dice and the start barrier are still pending; `ready` is the current post-deployment checkpoint.
 
 **Touch:** scenario setup module, state/schema, setup wizard, geometry/integration tests.
 
