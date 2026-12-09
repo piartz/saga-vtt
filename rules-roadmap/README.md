@@ -1,6 +1,6 @@
 # SAGA Game Engine Plan
 
-Planning baseline: **2026-11-24**, repository commit `f1cd5c6`. This directory specifies the work to take the existing shared tabletop through a complete, server-enforced, two-player SAGA game. This change is documentation only; none of the proposed behavior is implemented by this plan.
+Planning baseline: **2026-11-24**, repository commit `f1cd5c6`. This directory specifies the work to take the existing shared tabletop through a complete, server-enforced, two-player SAGA game. For implementation progress, follow [project context](../docs/agent-context.md) and the [MVP track](mvp-plan.md); the full P-package plan extends beyond the current MVP.
 
 The project owner has stated that Studio Tomahawk has authorized the work. Use the supplied local rulebook to implement mechanics in original code and data. Keep rules-specific content outside the VTT core and keep copied prose, published examples, battle-board layouts, and artwork out of documents, tests, and code. The local PDF remains untracked.
 
@@ -36,4 +36,4 @@ Additional Universes, named Heroes, mercenary/Legendary profiles, creatures, mag
 
 ## Immediate next slice
 
-P00 is complete: the versioned source baseline, requirement map, decision register, source interpretations, content gates, regression cases, and work-package status live in `services/api/app/rules/provenance/data/`, and ADRs 0001-0005 in `docs/adrs/` record the selected seat, transaction, mode, geometry, and content-pack defaults. Next take `P01.1`: extract command dispatch and deterministic state reduction while retaining the bootstrap behavior. None of these tasks requires guessing faction content.
+MVP M1 and M2 are implemented: create a SAGA room, claim/resume seats, recruit, determine the first player, and deploy individual round bases through the Clash sequence. Next take **M3** in [the MVP track](mvp-plan.md): pregame/Orders dice, generic-board allocations, Activation, move/rest, fatigue, and end turn. P03/P07 remain partial because the MVP fixes Method A, round bases, and open ground. The registry records actual P-slice and R-requirement progress; completing an MVP slice does not complete every P-package it touches.

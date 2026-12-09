@@ -3,7 +3,8 @@
 Generated TypedDicts only describe shapes for type checkers; this module checks the JSON that
 actually arrives. It supports the subset of JSON Schema the protocol uses: ``type``,
 ``properties``/``required``/``additionalProperties: false``, ``items``, ``enum``,
-``minimum``/``maximum``, ``oneOf``, and local ``$ref``. Booleans are never integers.
+``minimum``/``maximum``, ``minItems``/``maxItems``, ``oneOf``, and local ``$ref``.
+Booleans are never integers.
 """
 
 from __future__ import annotations
@@ -54,6 +55,10 @@ def schema_error(value: Any, schema: dict[str, Any], path: str) -> str | None:
         return f"{path} must be at most {schema['maximum']}"
 
     if expected == "array":
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            return f"{path} must have at least {schema['minItems']} items"
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            return f"{path} must have at most {schema['maxItems']} items"
         for index, item in enumerate(value):
             problem = schema_error(item, schema.get("items", {}), f"{path}[{index}]")
             if problem is not None:

@@ -12,6 +12,7 @@ from app.commands import Emit, dispatch_message
 from app.engine import Command, InMemoryEventStore, replay
 from app.engine.table import SeatedRules, TableState
 from app.rooms import ROOMS, GameRoom
+from app.protocol_generated import PROTOCOL_VERSION
 from app.rules import DEFAULT_RULES_MODULE_ID, require_rules_module
 from app.rules.packs import load_pack
 from app.rules.saga import GameConfig, SagaRules, project, saga_engine
@@ -216,6 +217,20 @@ def test_recruitment_refusals() -> None:
     assert again[0].payload["code"] == "already_recruited"
 
 
+def test_recruitment_cannot_strand_figures_before_deployment() -> None:
+    room, (first, _) = saga_room()
+    result = submit(
+        room,
+        first,
+        [{"profile_id": "hearthguards", "points": 1}, {"profile_id": "warriors", "points": 5}],
+        {"give": "hearthguards", "take": "warriors"},
+    )
+    assert result[0].payload["code"] == "invalid_recruitment"
+    assert "legal units" in result[0].payload["message"]
+    assert room.engine is not None
+    assert not room.engine.state.rules.recruited("seat-1")
+
+
 def test_recruitment_needs_both_seats_and_is_over_after_deployment_starts() -> None:
     engine = saga_engine("saga-2")
     module = require_rules_module(DEFAULT_RULES_MODULE_ID)
@@ -247,10 +262,15 @@ def test_clients_can_create_and_set_up_a_saga_game(client: TestClient) -> None:
         assert client.post("/games", json={"mode": "saga", "points": 9}).status_code == 400
         assert client.post("/games", json={"mode": "chess"}).status_code == 400
 
-        with client.websocket_connect(f"/games/{game_id}/ws?protocol_version=2") as ws:
+        with client.websocket_connect(
+            f"/games/{game_id}/ws?protocol_version={PROTOCOL_VERSION}"
+        ) as ws:
             assert ws.receive_json()["type"] == "HELLO"
             snapshot = ws.receive_json()["payload"]
-            assert snapshot["game"] == {
+            assert {
+                k: snapshot["game"][k]
+                for k in ("pack_id", "pack_version", "points", "phase", "pools")
+            } == {
                 "pack_id": "generic",
                 "pack_version": "1",
                 "points": 5,

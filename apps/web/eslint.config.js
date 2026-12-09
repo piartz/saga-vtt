@@ -9,6 +9,10 @@ export default [
   },
   js.configs.recommended,
   {
+    files: ["tests/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node, ...globals.es2022 } },
+  },
+  {
     files: ["**/*.ts", "**/*.tsx"],
     languageOptions: {
       parser: tsParser,

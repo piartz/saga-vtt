@@ -1,0 +1,1338 @@
+{
+  "initial": {
+    "kind": "EVENT",
+    "type": "TABLE_SNAPSHOT",
+    "seq": 4,
+    "payload": {
+      "game": {
+        "pack_id": "generic",
+        "pack_version": "1",
+        "points": 4,
+        "phase": "recruitment",
+        "board": {
+          "coordinate_system": "q",
+          "width_q": 12192,
+          "height_q": 9144,
+          "q_per_inch": 254,
+          "foot_radius_q": 125,
+          "mounted_radius_q": 200
+        },
+        "deployment": {
+          "method": "A",
+          "stage": "first_player",
+          "first_seat_id": null,
+          "active_seat_id": null,
+          "declared_units": null,
+          "first_player_rolls": [],
+          "first_player_coin": null,
+          "editable_unit_ids": [],
+          "zones": [
+            {
+              "seat_id": "seat-1",
+              "x_min_q": 0,
+              "y_min_q": 1016,
+              "x_max_q": 12192,
+              "y_max_q": 3048
+            },
+            {
+              "seat_id": "seat-2",
+              "x_min_q": 0,
+              "y_min_q": 6096,
+              "x_max_q": 12192,
+              "y_max_q": 8128
+            }
+          ]
+        },
+        "units": [],
+        "pools": []
+      },
+      "position": 2,
+      "state_version": 2,
+      "status": "active",
+      "seats": [
+        {
+          "seat_id": "seat-1",
+          "claimed": true,
+          "connected": true
+        },
+        {
+          "seat_id": "seat-2",
+          "claimed": true,
+          "connected": true
+        }
+      ],
+      "self_seat_id": "seat-1"
+    }
+  },
+  "events": [
+    {
+      "kind": "EVENT",
+      "type": "RECRUITMENT_SUBMITTED",
+      "seq": 5,
+      "position": 3,
+      "state_version": 3,
+      "payload": {
+        "bundles": [
+          {
+            "points": 2,
+            "profile_id": "hearthguards"
+          },
+          {
+            "points": 2,
+            "profile_id": "warriors"
+          }
+        ],
+        "exchange": null,
+        "figures": [
+          {
+            "count": 8,
+            "profile_id": "hearthguards"
+          },
+          {
+            "count": 1,
+            "profile_id": "warlord"
+          },
+          {
+            "count": 16,
+            "profile_id": "warriors"
+          }
+        ],
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "RECRUITMENT_SUBMITTED",
+      "seq": 6,
+      "position": 4,
+      "state_version": 4,
+      "payload": {
+        "bundles": [
+          {
+            "points": 2,
+            "profile_id": "hearthguards"
+          },
+          {
+            "points": 2,
+            "profile_id": "warriors"
+          }
+        ],
+        "exchange": null,
+        "figures": [
+          {
+            "count": 8,
+            "profile_id": "hearthguards"
+          },
+          {
+            "count": 1,
+            "profile_id": "warlord"
+          },
+          {
+            "count": 16,
+            "profile_id": "warriors"
+          }
+        ],
+        "seat_id": "seat-2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "PHASE_CHANGED",
+      "seq": 7,
+      "position": 5,
+      "state_version": 4,
+      "payload": {
+        "phase": "deployment"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "RANDOM_DRAWN",
+      "seq": 8,
+      "position": 6,
+      "state_version": 5,
+      "payload": {
+        "purpose": "clash.first_player",
+        "sides": 6,
+        "values": [
+          6,
+          2
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "FIRST_PLAYER_DETERMINED",
+      "seq": 9,
+      "position": 7,
+      "state_version": 5,
+      "payload": {
+        "coin": null,
+        "first_seat_id": "seat-1",
+        "rolls": [
+          6,
+          2
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_COUNT_DECLARED",
+      "seq": 10,
+      "position": 8,
+      "state_version": 6,
+      "payload": {
+        "seat_id": "seat-1",
+        "units": 5
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_PLACED",
+      "seq": 11,
+      "position": 9,
+      "state_version": 7,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-1/warlord/1",
+              "radius_q": 125,
+              "x_q": 800,
+              "y_q": 1500
+            }
+          ],
+          "id": "seat-1/unit/1",
+          "loadout_id": "warlord-foot",
+          "original_count": 1,
+          "profile_id": "warlord",
+          "seat_id": "seat-1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_PLACED",
+      "seq": 12,
+      "position": 10,
+      "state_version": 8,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-1/hearthguards/1",
+              "radius_q": 125,
+              "x_q": 2500,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/hearthguards/2",
+              "radius_q": 125,
+              "x_q": 2770,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/hearthguards/3",
+              "radius_q": 125,
+              "x_q": 3040,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/hearthguards/4",
+              "radius_q": 125,
+              "x_q": 3310,
+              "y_q": 1500
+            }
+          ],
+          "id": "seat-1/unit/2",
+          "loadout_id": "hearthguards-foot",
+          "original_count": 4,
+          "profile_id": "hearthguards",
+          "seat_id": "seat-1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_PLACED",
+      "seq": 13,
+      "position": 11,
+      "state_version": 9,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-1/warriors/1",
+              "radius_q": 125,
+              "x_q": 4200,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/2",
+              "radius_q": 125,
+              "x_q": 4470,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/3",
+              "radius_q": 125,
+              "x_q": 4740,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/4",
+              "radius_q": 125,
+              "x_q": 5010,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/5",
+              "radius_q": 125,
+              "x_q": 4200,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/6",
+              "radius_q": 125,
+              "x_q": 4470,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/7",
+              "radius_q": 125,
+              "x_q": 4740,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/8",
+              "radius_q": 125,
+              "x_q": 5010,
+              "y_q": 1770
+            }
+          ],
+          "id": "seat-1/unit/3",
+          "loadout_id": "warriors-foot",
+          "original_count": 8,
+          "profile_id": "warriors",
+          "seat_id": "seat-1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_REPOSITIONED",
+      "seq": 14,
+      "position": 12,
+      "state_version": 10,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-1/warriors/1",
+              "radius_q": 125,
+              "x_q": 4300,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/2",
+              "radius_q": 125,
+              "x_q": 4570,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/3",
+              "radius_q": 125,
+              "x_q": 4840,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/4",
+              "radius_q": 125,
+              "x_q": 5110,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/5",
+              "radius_q": 125,
+              "x_q": 4300,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/6",
+              "radius_q": 125,
+              "x_q": 4570,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/7",
+              "radius_q": 125,
+              "x_q": 4840,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/8",
+              "radius_q": 125,
+              "x_q": 5110,
+              "y_q": 1770
+            }
+          ],
+          "id": "seat-1/unit/3",
+          "loadout_id": "warriors-foot",
+          "original_count": 8,
+          "profile_id": "warriors",
+          "seat_id": "seat-1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_RETURNED",
+      "seq": 15,
+      "position": 13,
+      "state_version": 11,
+      "payload": {
+        "unit_id": "seat-1/unit/3"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_PLACED",
+      "seq": 16,
+      "position": 14,
+      "state_version": 12,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-1/warriors/1",
+              "radius_q": 125,
+              "x_q": 4200,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/2",
+              "radius_q": 125,
+              "x_q": 4470,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/3",
+              "radius_q": 125,
+              "x_q": 4740,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/4",
+              "radius_q": 125,
+              "x_q": 5010,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/5",
+              "radius_q": 125,
+              "x_q": 4200,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/6",
+              "radius_q": 125,
+              "x_q": 4470,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/7",
+              "radius_q": 125,
+              "x_q": 4740,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/8",
+              "radius_q": 125,
+              "x_q": 5010,
+              "y_q": 1770
+            }
+          ],
+          "id": "seat-1/unit/4",
+          "loadout_id": "warriors-foot",
+          "original_count": 8,
+          "profile_id": "warriors",
+          "seat_id": "seat-1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "DEPLOYMENT_FINISHED",
+      "seq": 17,
+      "position": 15,
+      "state_version": 13,
+      "payload": {
+        "seat_id": "seat-1",
+        "unit_ids": [
+          "seat-1/unit/1",
+          "seat-1/unit/2",
+          "seat-1/unit/4"
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "DEPLOYMENT_STAGE_CHANGED",
+      "seq": 18,
+      "position": 16,
+      "state_version": 13,
+      "payload": {
+        "stage": "opponent"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_PLACED",
+      "seq": 19,
+      "position": 17,
+      "state_version": 14,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-2/warlord/1",
+              "radius_q": 200,
+              "x_q": 800,
+              "y_q": 6700
+            }
+          ],
+          "id": "seat-2/unit/1",
+          "loadout_id": "warlord-horse",
+          "original_count": 1,
+          "profile_id": "warlord",
+          "seat_id": "seat-2"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_PLACED",
+      "seq": 20,
+      "position": 18,
+      "state_version": 15,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-2/hearthguards/1",
+              "radius_q": 200,
+              "x_q": 3200,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/hearthguards/2",
+              "radius_q": 200,
+              "x_q": 3620,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/hearthguards/3",
+              "radius_q": 200,
+              "x_q": 4040,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/hearthguards/4",
+              "radius_q": 200,
+              "x_q": 4460,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/hearthguards/5",
+              "radius_q": 200,
+              "x_q": 3200,
+              "y_q": 7120
+            },
+            {
+              "id": "seat-2/hearthguards/6",
+              "radius_q": 200,
+              "x_q": 3620,
+              "y_q": 7120
+            },
+            {
+              "id": "seat-2/hearthguards/7",
+              "radius_q": 200,
+              "x_q": 4040,
+              "y_q": 7120
+            },
+            {
+              "id": "seat-2/hearthguards/8",
+              "radius_q": 200,
+              "x_q": 4460,
+              "y_q": 7120
+            }
+          ],
+          "id": "seat-2/unit/2",
+          "loadout_id": "hearthguards-horse",
+          "original_count": 8,
+          "profile_id": "hearthguards",
+          "seat_id": "seat-2"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_PLACED",
+      "seq": 21,
+      "position": 19,
+      "state_version": 16,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-2/warriors/1",
+              "radius_q": 125,
+              "x_q": 5600,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/warriors/2",
+              "radius_q": 125,
+              "x_q": 5870,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/warriors/3",
+              "radius_q": 125,
+              "x_q": 6140,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/warriors/4",
+              "radius_q": 125,
+              "x_q": 6410,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/warriors/5",
+              "radius_q": 125,
+              "x_q": 5600,
+              "y_q": 6970
+            },
+            {
+              "id": "seat-2/warriors/6",
+              "radius_q": 125,
+              "x_q": 5870,
+              "y_q": 6970
+            },
+            {
+              "id": "seat-2/warriors/7",
+              "radius_q": 125,
+              "x_q": 6140,
+              "y_q": 6970
+            },
+            {
+              "id": "seat-2/warriors/8",
+              "radius_q": 125,
+              "x_q": 6410,
+              "y_q": 6970
+            },
+            {
+              "id": "seat-2/warriors/9",
+              "radius_q": 125,
+              "x_q": 5600,
+              "y_q": 7240
+            },
+            {
+              "id": "seat-2/warriors/10",
+              "radius_q": 125,
+              "x_q": 5870,
+              "y_q": 7240
+            },
+            {
+              "id": "seat-2/warriors/11",
+              "radius_q": 125,
+              "x_q": 6140,
+              "y_q": 7240
+            },
+            {
+              "id": "seat-2/warriors/12",
+              "radius_q": 125,
+              "x_q": 6410,
+              "y_q": 7240
+            }
+          ],
+          "id": "seat-2/unit/3",
+          "loadout_id": "warriors-foot",
+          "original_count": 12,
+          "profile_id": "warriors",
+          "seat_id": "seat-2"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_PLACED",
+      "seq": 22,
+      "position": 20,
+      "state_version": 17,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-2/warriors/13",
+              "radius_q": 125,
+              "x_q": 8000,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/warriors/14",
+              "radius_q": 125,
+              "x_q": 8270,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/warriors/15",
+              "radius_q": 125,
+              "x_q": 8540,
+              "y_q": 6700
+            },
+            {
+              "id": "seat-2/warriors/16",
+              "radius_q": 125,
+              "x_q": 8810,
+              "y_q": 6700
+            }
+          ],
+          "id": "seat-2/unit/4",
+          "loadout_id": "warriors-foot",
+          "original_count": 4,
+          "profile_id": "warriors",
+          "seat_id": "seat-2"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "DEPLOYMENT_FINISHED",
+      "seq": 23,
+      "position": 21,
+      "state_version": 18,
+      "payload": {
+        "seat_id": "seat-2",
+        "unit_ids": [
+          "seat-2/unit/1",
+          "seat-2/unit/2",
+          "seat-2/unit/3",
+          "seat-2/unit/4"
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "DEPLOYMENT_STAGE_CHANGED",
+      "seq": 24,
+      "position": 22,
+      "state_version": 18,
+      "payload": {
+        "stage": "remainder"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_PLACED",
+      "seq": 25,
+      "position": 23,
+      "state_version": 19,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-1/hearthguards/5",
+              "radius_q": 200,
+              "x_q": 5900,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/hearthguards/6",
+              "radius_q": 200,
+              "x_q": 6320,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/hearthguards/7",
+              "radius_q": 200,
+              "x_q": 6740,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/hearthguards/8",
+              "radius_q": 200,
+              "x_q": 7160,
+              "y_q": 1500
+            }
+          ],
+          "id": "seat-1/unit/5",
+          "loadout_id": "hearthguards-horse",
+          "original_count": 4,
+          "profile_id": "hearthguards",
+          "seat_id": "seat-1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_PLACED",
+      "seq": 26,
+      "position": 24,
+      "state_version": 20,
+      "payload": {
+        "unit": {
+          "figures": [
+            {
+              "id": "seat-1/warriors/9",
+              "radius_q": 125,
+              "x_q": 7600,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/10",
+              "radius_q": 125,
+              "x_q": 7870,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/11",
+              "radius_q": 125,
+              "x_q": 8140,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/12",
+              "radius_q": 125,
+              "x_q": 8410,
+              "y_q": 1500
+            },
+            {
+              "id": "seat-1/warriors/13",
+              "radius_q": 125,
+              "x_q": 7600,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/14",
+              "radius_q": 125,
+              "x_q": 7870,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/15",
+              "radius_q": 125,
+              "x_q": 8140,
+              "y_q": 1770
+            },
+            {
+              "id": "seat-1/warriors/16",
+              "radius_q": 125,
+              "x_q": 8410,
+              "y_q": 1770
+            }
+          ],
+          "id": "seat-1/unit/6",
+          "loadout_id": "warriors-foot",
+          "original_count": 8,
+          "profile_id": "warriors",
+          "seat_id": "seat-1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "DEPLOYMENT_FINISHED",
+      "seq": 27,
+      "position": 25,
+      "state_version": 21,
+      "payload": {
+        "seat_id": "seat-1",
+        "unit_ids": [
+          "seat-1/unit/5",
+          "seat-1/unit/6"
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "DEPLOYMENT_STAGE_CHANGED",
+      "seq": 28,
+      "position": 26,
+      "state_version": 21,
+      "payload": {
+        "stage": "complete"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "PHASE_CHANGED",
+      "seq": 29,
+      "position": 27,
+      "state_version": 21,
+      "payload": {
+        "phase": "ready"
+      }
+    }
+  ],
+  "final": {
+    "kind": "EVENT",
+    "type": "TABLE_SNAPSHOT",
+    "seq": 29,
+    "payload": {
+      "game": {
+        "pack_id": "generic",
+        "pack_version": "1",
+        "points": 4,
+        "phase": "ready",
+        "board": {
+          "coordinate_system": "q",
+          "width_q": 12192,
+          "height_q": 9144,
+          "q_per_inch": 254,
+          "foot_radius_q": 125,
+          "mounted_radius_q": 200
+        },
+        "deployment": {
+          "method": "A",
+          "stage": "complete",
+          "first_seat_id": "seat-1",
+          "active_seat_id": null,
+          "declared_units": 5,
+          "first_player_rolls": [
+            6,
+            2
+          ],
+          "first_player_coin": null,
+          "editable_unit_ids": [],
+          "zones": [
+            {
+              "seat_id": "seat-1",
+              "x_min_q": 0,
+              "y_min_q": 1016,
+              "x_max_q": 12192,
+              "y_max_q": 3048
+            },
+            {
+              "seat_id": "seat-2",
+              "x_min_q": 0,
+              "y_min_q": 6096,
+              "x_max_q": 12192,
+              "y_max_q": 8128
+            }
+          ]
+        },
+        "units": [
+          {
+            "figures": [
+              {
+                "id": "seat-1/warlord/1",
+                "radius_q": 125,
+                "x_q": 800,
+                "y_q": 1500
+              }
+            ],
+            "id": "seat-1/unit/1",
+            "loadout_id": "warlord-foot",
+            "original_count": 1,
+            "profile_id": "warlord",
+            "seat_id": "seat-1"
+          },
+          {
+            "figures": [
+              {
+                "id": "seat-1/hearthguards/1",
+                "radius_q": 125,
+                "x_q": 2500,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/hearthguards/2",
+                "radius_q": 125,
+                "x_q": 2770,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/hearthguards/3",
+                "radius_q": 125,
+                "x_q": 3040,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/hearthguards/4",
+                "radius_q": 125,
+                "x_q": 3310,
+                "y_q": 1500
+              }
+            ],
+            "id": "seat-1/unit/2",
+            "loadout_id": "hearthguards-foot",
+            "original_count": 4,
+            "profile_id": "hearthguards",
+            "seat_id": "seat-1"
+          },
+          {
+            "figures": [
+              {
+                "id": "seat-1/warriors/1",
+                "radius_q": 125,
+                "x_q": 4200,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/2",
+                "radius_q": 125,
+                "x_q": 4470,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/3",
+                "radius_q": 125,
+                "x_q": 4740,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/4",
+                "radius_q": 125,
+                "x_q": 5010,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/5",
+                "radius_q": 125,
+                "x_q": 4200,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/6",
+                "radius_q": 125,
+                "x_q": 4470,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/7",
+                "radius_q": 125,
+                "x_q": 4740,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/8",
+                "radius_q": 125,
+                "x_q": 5010,
+                "y_q": 1770
+              }
+            ],
+            "id": "seat-1/unit/4",
+            "loadout_id": "warriors-foot",
+            "original_count": 8,
+            "profile_id": "warriors",
+            "seat_id": "seat-1"
+          },
+          {
+            "figures": [
+              {
+                "id": "seat-2/warlord/1",
+                "radius_q": 200,
+                "x_q": 800,
+                "y_q": 6700
+              }
+            ],
+            "id": "seat-2/unit/1",
+            "loadout_id": "warlord-horse",
+            "original_count": 1,
+            "profile_id": "warlord",
+            "seat_id": "seat-2"
+          },
+          {
+            "figures": [
+              {
+                "id": "seat-2/hearthguards/1",
+                "radius_q": 200,
+                "x_q": 3200,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/hearthguards/2",
+                "radius_q": 200,
+                "x_q": 3620,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/hearthguards/3",
+                "radius_q": 200,
+                "x_q": 4040,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/hearthguards/4",
+                "radius_q": 200,
+                "x_q": 4460,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/hearthguards/5",
+                "radius_q": 200,
+                "x_q": 3200,
+                "y_q": 7120
+              },
+              {
+                "id": "seat-2/hearthguards/6",
+                "radius_q": 200,
+                "x_q": 3620,
+                "y_q": 7120
+              },
+              {
+                "id": "seat-2/hearthguards/7",
+                "radius_q": 200,
+                "x_q": 4040,
+                "y_q": 7120
+              },
+              {
+                "id": "seat-2/hearthguards/8",
+                "radius_q": 200,
+                "x_q": 4460,
+                "y_q": 7120
+              }
+            ],
+            "id": "seat-2/unit/2",
+            "loadout_id": "hearthguards-horse",
+            "original_count": 8,
+            "profile_id": "hearthguards",
+            "seat_id": "seat-2"
+          },
+          {
+            "figures": [
+              {
+                "id": "seat-2/warriors/1",
+                "radius_q": 125,
+                "x_q": 5600,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/2",
+                "radius_q": 125,
+                "x_q": 5870,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/3",
+                "radius_q": 125,
+                "x_q": 6140,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/4",
+                "radius_q": 125,
+                "x_q": 6410,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/5",
+                "radius_q": 125,
+                "x_q": 5600,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/warriors/6",
+                "radius_q": 125,
+                "x_q": 5870,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/warriors/7",
+                "radius_q": 125,
+                "x_q": 6140,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/warriors/8",
+                "radius_q": 125,
+                "x_q": 6410,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/warriors/9",
+                "radius_q": 125,
+                "x_q": 5600,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/warriors/10",
+                "radius_q": 125,
+                "x_q": 5870,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/warriors/11",
+                "radius_q": 125,
+                "x_q": 6140,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/warriors/12",
+                "radius_q": 125,
+                "x_q": 6410,
+                "y_q": 7240
+              }
+            ],
+            "id": "seat-2/unit/3",
+            "loadout_id": "warriors-foot",
+            "original_count": 12,
+            "profile_id": "warriors",
+            "seat_id": "seat-2"
+          },
+          {
+            "figures": [
+              {
+                "id": "seat-2/warriors/13",
+                "radius_q": 125,
+                "x_q": 8000,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/14",
+                "radius_q": 125,
+                "x_q": 8270,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/15",
+                "radius_q": 125,
+                "x_q": 8540,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/16",
+                "radius_q": 125,
+                "x_q": 8810,
+                "y_q": 6700
+              }
+            ],
+            "id": "seat-2/unit/4",
+            "loadout_id": "warriors-foot",
+            "original_count": 4,
+            "profile_id": "warriors",
+            "seat_id": "seat-2"
+          },
+          {
+            "figures": [
+              {
+                "id": "seat-1/hearthguards/5",
+                "radius_q": 200,
+                "x_q": 5900,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/hearthguards/6",
+                "radius_q": 200,
+                "x_q": 6320,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/hearthguards/7",
+                "radius_q": 200,
+                "x_q": 6740,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/hearthguards/8",
+                "radius_q": 200,
+                "x_q": 7160,
+                "y_q": 1500
+              }
+            ],
+            "id": "seat-1/unit/5",
+            "loadout_id": "hearthguards-horse",
+            "original_count": 4,
+            "profile_id": "hearthguards",
+            "seat_id": "seat-1"
+          },
+          {
+            "figures": [
+              {
+                "id": "seat-1/warriors/9",
+                "radius_q": 125,
+                "x_q": 7600,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/10",
+                "radius_q": 125,
+                "x_q": 7870,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/11",
+                "radius_q": 125,
+                "x_q": 8140,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/12",
+                "radius_q": 125,
+                "x_q": 8410,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/13",
+                "radius_q": 125,
+                "x_q": 7600,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/14",
+                "radius_q": 125,
+                "x_q": 7870,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/15",
+                "radius_q": 125,
+                "x_q": 8140,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/16",
+                "radius_q": 125,
+                "x_q": 8410,
+                "y_q": 1770
+              }
+            ],
+            "id": "seat-1/unit/6",
+            "loadout_id": "warriors-foot",
+            "original_count": 8,
+            "profile_id": "warriors",
+            "seat_id": "seat-1"
+          }
+        ],
+        "pools": [
+          {
+            "seat_id": "seat-1",
+            "figures": []
+          },
+          {
+            "seat_id": "seat-2",
+            "figures": []
+          }
+        ]
+      },
+      "position": 27,
+      "state_version": 21,
+      "status": "active",
+      "seats": [
+        {
+          "seat_id": "seat-1",
+          "claimed": true,
+          "connected": true
+        },
+        {
+          "seat_id": "seat-2",
+          "claimed": true,
+          "connected": true
+        }
+      ],
+      "self_seat_id": "seat-1"
+    }
+  }
+}

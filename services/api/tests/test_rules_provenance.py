@@ -425,7 +425,7 @@ INVALID_MUTATIONS: dict[str, Callable[[dict[str, Any]], None]] = {
         "interpretations"
     ].append("I09"),
     "verified case without tests": lambda d: _record(d, "regression_cases", "RC09").update(
-        status="verified"
+        status="verified", test_paths=[]
     ),
     "adr outside docs/adrs": lambda d: _record(d, "decisions", "D01").update(adr="notes/seats.md"),
     "ruling without a case": lambda d: _drop_case(d, "RC12"),

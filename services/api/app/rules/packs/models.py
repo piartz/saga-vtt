@@ -167,6 +167,13 @@ class Recruitment(_Record):
         return self
 
 
+class BaseSizes(_Record):
+    """Round base diameters in mm (MVP: round bases only; CORE-2022 p.8 bounds)."""
+
+    foot_mm: int = Field(ge=20, le=30)
+    mounted_mm: int = Field(ge=40, le=50)
+
+
 class PackManifest(_Record):
     id: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
     version: str = Field(pattern=r"^[1-9][0-9]*$")
@@ -174,6 +181,7 @@ class PackManifest(_Record):
     status: Literal["draft", "released"]
     source_id: str
     recruitment: Recruitment
+    bases: BaseSizes
     required_capabilities: tuple[str, ...]
 
 
