@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 4
+PROTOCOL_VERSION = 5
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -113,6 +113,9 @@ class SagaUnit(TypedDict):
     profile_id: str
     loadout_id: str
     original_count: int
+    fatigue: int
+    activations_this_turn: int
+    move_charge_shoot_this_turn: int
     figures: List[SagaFigure]
 
 class DeploymentZone(TypedDict):
@@ -133,13 +136,53 @@ class SagaDeployment(TypedDict):
     editable_unit_ids: List[str]
     zones: List[DeploymentZone]
 
+SagaPhase = Literal["recruitment", "deployment", "pregame", "battle"]
+SagaFace = Literal["normal", "uncommon", "rare"]
+class SagaBoardAbility(TypedDict):
+    id: str
+    name: str
+    timings: List[Literal["orders", "activation", "melee", "shooting", "shooting_reaction"]]
+    costs: List[List[SagaFace]]
+    troop_classes: List[str]
+
+class SagaBattleBoard(TypedDict):
+    faces: List[SagaFace]
+    abilities: List[SagaBoardAbility]
+
+class SagaDie(TypedDict):
+    id: str
+    seat_id: str
+    state: Literal["available", "inactive", "placed"]
+    value: int | None
+    ability_id: str | None
+
+SagaActivationAction = Literal["move", "rest", "manoeuvre"]
+class PendingActivation(TypedDict):
+    unit_id: str
+    action: Literal["move", "manoeuvre"]
+
+class SagaTurn(TypedDict):
+    number: int
+    active_seat_id: str
+    step: Literal["roll", "orders", "activation"]
+    dice_to_roll: int
+    pending_activation: PendingActivation | None
+
+class FigureMove(TypedDict):
+    id: str
+    x_q: int
+    y_q: int
+
 class SagaGame(TypedDict):
     pack_id: str
     pack_version: str
     points: int
-    phase: Literal["recruitment", "deployment", "ready"]
+    phase: SagaPhase
     board: SagaBoard
     deployment: SagaDeployment
+    turn: SagaTurn | None
+    battle_board: SagaBattleBoard
+    dice: List[SagaDie]
     units: List[SagaUnit]
     pools: List[SeatPool]
 
@@ -213,10 +256,31 @@ class SUBMIT_RECRUITMENTPayload(TypedDict):
     bundles: List[BundlePurchase]
     exchange: BundleExchange | None
 
+class ROLL_SAGA_DICEPayload(TypedDict):
+    reclaim_die_ids: List[str]
+
+class PLACE_SAGA_DIEPayload(TypedDict):
+    die_id: str
+    ability_id: str
+
+class TRIGGER_ORDERS_ABILITYPayload(TypedDict):
+    die_id: str
+
+class END_ORDERSPayload(TypedDict):
+    pass
+
+class ACTIVATE_UNITPayload(TypedDict):
+    unit_id: str
+    action: SagaActivationAction
+    die_id: str | None
+
+class MOVE_UNITPayload(TypedDict):
+    figures: List[FigureMove]
+
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "RESYNC"]
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "MOVE_UNIT", "RESYNC"]
 
 
 # Event Payloads
@@ -371,9 +435,60 @@ class DEPLOYMENT_STAGE_CHANGEDPayload(TypedDict):
     stage: Literal["first_player", "declaration", "first_batch", "opponent", "remainder", "complete"]
 
 class PHASE_CHANGEDPayload(TypedDict):
-    phase: Literal["recruitment", "deployment", "ready"]
+    phase: SagaPhase
 
-EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED"]
+class TURN_STARTEDPayload(TypedDict):
+    turn: int
+    seat_id: str
+    dice_to_roll: int
+
+class TURN_STEP_CHANGEDPayload(TypedDict):
+    step: Literal["roll", "orders", "activation"]
+
+class SAGA_DICE_RECLAIMEDPayload(TypedDict):
+    seat_id: str
+    die_ids: List[str]
+
+class SAGA_DICE_ROLLEDPayload(TypedDict):
+    seat_id: str
+    source: Literal["pregame", "orders", "activation_pool"]
+    dice: List[Dict[str, Any]]
+
+class SAGA_DIE_PLACEDPayload(TypedDict):
+    seat_id: str
+    die_id: str
+    ability_id: str
+
+class ORDERS_ABILITY_TRIGGEREDPayload(TypedDict):
+    seat_id: str
+    die_id: str
+    ability_id: str
+
+class ORDERS_ENDEDPayload(TypedDict):
+    seat_id: str
+    returned_die_ids: List[str]
+
+class UNIT_ACTIVATEDPayload(TypedDict):
+    seat_id: str
+    unit_id: str
+    action: SagaActivationAction
+    die_id: str | None
+    ability_id: str | None
+
+class UNIT_MOVEDPayload(TypedDict):
+    unit_id: str
+    figures: List[FigureMove]
+
+class FATIGUE_CHANGEDPayload(TypedDict):
+    unit_id: str
+    fatigue: int
+    reason: Literal["rest", "repeated_activation"]
+
+class ACTIVATION_RESOLVEDPayload(TypedDict):
+    unit_id: str
+    action: SagaActivationAction
+
+EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
 
 
 # The protocol schema itself, for runtime validation.
@@ -382,7 +497,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 4,
+    "protocol_version": 5,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -879,6 +994,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "profile_id",
                 "loadout_id",
                 "original_count",
+                "fatigue",
+                "activations_this_turn",
+                "move_charge_shoot_this_turn",
                 "figures"
             ],
             "properties": {
@@ -898,6 +1016,19 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 12
+                },
+                "fatigue": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                },
+                "activations_this_turn": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "move_charge_shoot_this_turn": {
+                    "type": "integer",
+                    "minimum": 0
                 },
                 "figures": {
                     "type": "array",
@@ -1038,6 +1169,238 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
             },
             "additionalProperties": False
         },
+        "SagaPhase": {
+            "type": "string",
+            "enum": [
+                "recruitment",
+                "deployment",
+                "pregame",
+                "battle"
+            ]
+        },
+        "SagaFace": {
+            "type": "string",
+            "enum": [
+                "normal",
+                "uncommon",
+                "rare"
+            ]
+        },
+        "SagaBoardAbility": {
+            "type": "object",
+            "required": [
+                "id",
+                "name",
+                "timings",
+                "costs",
+                "troop_classes"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "timings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "orders",
+                            "activation",
+                            "melee",
+                            "shooting",
+                            "shooting_reaction"
+                        ]
+                    }
+                },
+                "costs": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/SagaFace"
+                        }
+                    }
+                },
+                "troop_classes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaBattleBoard": {
+            "type": "object",
+            "required": [
+                "faces",
+                "abilities"
+            ],
+            "properties": {
+                "faces": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaFace"
+                    },
+                    "minItems": 6,
+                    "maxItems": 6
+                },
+                "abilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaBoardAbility"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaDie": {
+            "type": "object",
+            "required": [
+                "id",
+                "seat_id",
+                "state",
+                "value",
+                "ability_id"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "seat_id": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "available",
+                        "inactive",
+                        "placed"
+                    ]
+                },
+                "value": {
+                    "oneOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "ability_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaActivationAction": {
+            "type": "string",
+            "enum": [
+                "move",
+                "rest",
+                "manoeuvre"
+            ]
+        },
+        "PendingActivation": {
+            "type": "object",
+            "required": [
+                "unit_id",
+                "action"
+            ],
+            "properties": {
+                "unit_id": {
+                    "type": "string"
+                },
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "move",
+                        "manoeuvre"
+                    ]
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaTurn": {
+            "type": "object",
+            "required": [
+                "number",
+                "active_seat_id",
+                "step",
+                "dice_to_roll",
+                "pending_activation"
+            ],
+            "properties": {
+                "number": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "active_seat_id": {
+                    "type": "string"
+                },
+                "step": {
+                    "type": "string",
+                    "enum": [
+                        "roll",
+                        "orders",
+                        "activation"
+                    ]
+                },
+                "dice_to_roll": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                },
+                "pending_activation": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/PendingActivation"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "additionalProperties": False
+        },
+        "FigureMove": {
+            "type": "object",
+            "required": [
+                "id",
+                "x_q",
+                "y_q"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "x_q": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12192
+                },
+                "y_q": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9144
+                }
+            },
+            "additionalProperties": False
+        },
         "SagaGame": {
             "type": "object",
             "required": [
@@ -1048,6 +1411,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "pools",
                 "board",
                 "deployment",
+                "turn",
+                "battle_board",
+                "dice",
                 "units"
             ],
             "properties": {
@@ -1063,18 +1429,32 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "maximum": 8
                 },
                 "phase": {
-                    "type": "string",
-                    "enum": [
-                        "recruitment",
-                        "deployment",
-                        "ready"
-                    ]
+                    "$ref": "#/definitions/SagaPhase"
                 },
                 "board": {
                     "$ref": "#/definitions/SagaBoard"
                 },
                 "deployment": {
                     "$ref": "#/definitions/SagaDeployment"
+                },
+                "turn": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/SagaTurn"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "battle_board": {
+                    "$ref": "#/definitions/SagaBattleBoard"
+                },
+                "dice": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaDie"
+                    }
                 },
                 "units": {
                     "type": "array",
@@ -1383,6 +1763,112 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                                 "type": "null"
                             }
                         ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ROLL_SAGA_DICE": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "reclaim_die_ids"
+                ],
+                "properties": {
+                    "reclaim_die_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "maxItems": 8
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "PLACE_SAGA_DIE": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "die_id",
+                    "ability_id"
+                ],
+                "properties": {
+                    "die_id": {
+                        "type": "string"
+                    },
+                    "ability_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TRIGGER_ORDERS_ABILITY": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "die_id"
+                ],
+                "properties": {
+                    "die_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "END_ORDERS": {
+            "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": False
+            }
+        },
+        "ACTIVATE_UNIT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "action",
+                    "die_id"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "$ref": "#/definitions/SagaActivationAction"
+                    },
+                    "die_id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "MOVE_UNIT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "figures"
+                ],
+                "properties": {
+                    "figures": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "items": {
+                            "$ref": "#/definitions/FigureMove"
+                        }
                     }
                 },
                 "additionalProperties": False
@@ -2171,12 +2657,293 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 ],
                 "properties": {
                     "phase": {
+                        "$ref": "#/definitions/SagaPhase"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TURN_STARTED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "turn",
+                    "seat_id",
+                    "dice_to_roll"
+                ],
+                "properties": {
+                    "turn": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "dice_to_roll": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TURN_STEP_CHANGED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "step"
+                ],
+                "properties": {
+                    "step": {
                         "type": "string",
                         "enum": [
-                            "recruitment",
-                            "deployment",
-                            "ready"
+                            "roll",
+                            "orders",
+                            "activation"
                         ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "SAGA_DICE_RECLAIMED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "die_ids"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "die_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "SAGA_DICE_ROLLED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "source",
+                    "dice"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "source": {
+                        "type": "string",
+                        "enum": [
+                            "pregame",
+                            "orders",
+                            "activation_pool"
+                        ]
+                    },
+                    "dice": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "id",
+                                "value"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "value": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 6
+                                }
+                            },
+                            "additionalProperties": False
+                        }
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "SAGA_DIE_PLACED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "die_id",
+                    "ability_id"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "die_id": {
+                        "type": "string"
+                    },
+                    "ability_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ORDERS_ABILITY_TRIGGERED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "die_id",
+                    "ability_id"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "die_id": {
+                        "type": "string"
+                    },
+                    "ability_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ORDERS_ENDED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "returned_die_ids"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "returned_die_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNIT_ACTIVATED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "unit_id",
+                    "action",
+                    "die_id",
+                    "ability_id"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "$ref": "#/definitions/SagaActivationAction"
+                    },
+                    "die_id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "ability_id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNIT_MOVED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "figures"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "figures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/FigureMove"
+                        }
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "FATIGUE_CHANGED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "fatigue",
+                    "reason"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "fatigue": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3
+                    },
+                    "reason": {
+                        "type": "string",
+                        "enum": [
+                            "rest",
+                            "repeated_activation"
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ACTIVATION_RESOLVED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "action"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "$ref": "#/definitions/SagaActivationAction"
                     }
                 },
                 "additionalProperties": False

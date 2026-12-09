@@ -1,5 +1,7 @@
 // Pure derivation of the enforced SAGA table view from the event log (no React).
-import type { EventEnvelope, FigureCount, SagaGame, SagaUnit, SeatState, TableStatus } from "../protocol.generated";
+import type {
+  EventEnvelope, FigureCount, FigureMove, SagaDie, SagaGame, SagaUnit, SeatState, TableStatus,
+} from "../protocol.generated";
 
 export type SagaView = {
   snapshotSeq: number;
@@ -15,6 +17,17 @@ export type SagaView = {
 export function payloadOf(event: EventEnvelope): Record<string, unknown> {
   return (event.payload ?? {}) as Record<string, unknown>;
 }
+
+function updateDice(game: SagaGame, ids: string[], change: (die: SagaDie) => SagaDie): void {
+  const wanted = new Set(ids);
+  game.dice = game.dice.map((die) => wanted.has(die.id) ? change(die) : die);
+}
+
+function updateUnit(game: SagaGame, unitId: unknown, change: (unit: SagaUnit) => SagaUnit): void {
+  game.units = game.units.map((unit) => unit.id === unitId ? change(unit) : unit);
+}
+
+const toAvailable = (die: SagaDie): SagaDie => ({ ...die, state: "available", value: null, ability_id: null });
 
 export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
   let view: SagaView | null = null;
@@ -135,6 +148,75 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
           d.active_seat_id = d.stage === "complete" ? null : d.stage === "opponent"
             ? view.seats.find((s) => s.seat_id !== d.first_seat_id)?.seat_id ?? null
             : d.first_seat_id;
+        }
+        break;
+      case "TURN_STARTED":
+        if (view.game) {
+          view.game.turn = {
+            number: p.turn as number, active_seat_id: p.seat_id as string, step: "roll",
+            dice_to_roll: p.dice_to_roll as number, pending_activation: null,
+          };
+          view.game.units = view.game.units.map((u) => ({ ...u, activations_this_turn: 0, move_charge_shoot_this_turn: 0 }));
+        }
+        break;
+      case "TURN_STEP_CHANGED":
+        if (view.game?.turn) view.game.turn = { ...view.game.turn, step: p.step as "roll" | "orders" | "activation" };
+        break;
+      case "SAGA_DICE_RECLAIMED":
+        if (view.game) updateDice(view.game, p.die_ids as string[], toAvailable);
+        break;
+      case "SAGA_DICE_ROLLED":
+        if (view.game) {
+          const values = new Map((p.dice as { id: string; value: number }[]).map((d) => [d.id, d.value]));
+          updateDice(view.game, [...values.keys()], (die) => ({
+            ...die, state: "inactive", value: values.get(die.id) ?? null, ability_id: null,
+          }));
+        }
+        break;
+      case "SAGA_DIE_PLACED":
+        if (view.game) updateDice(view.game, [p.die_id as string], (die) => ({
+          ...die, state: "placed", ability_id: p.ability_id as string,
+        }));
+        break;
+      case "ORDERS_ABILITY_TRIGGERED":
+        if (view.game) updateDice(view.game, [p.die_id as string], toAvailable);
+        break;
+      case "ORDERS_ENDED":
+        if (view.game) updateDice(view.game, p.returned_die_ids as string[], toAvailable);
+        break;
+      case "UNIT_ACTIVATED":
+        if (view.game) {
+          if (typeof p.die_id === "string") updateDice(view.game, [p.die_id], toAvailable);
+          if (p.action !== "rest" && view.game.turn) view.game.turn = {
+            ...view.game.turn,
+            pending_activation: { unit_id: p.unit_id as string, action: p.action as "move" | "manoeuvre" },
+          };
+        }
+        break;
+      case "UNIT_MOVED":
+        if (view.game) {
+          const targets = new Map((p.figures as FigureMove[]).map((f) => [f.id, f]));
+          updateUnit(view.game, p.unit_id, (unit) => ({
+            ...unit,
+            figures: unit.figures.map((f) => {
+              const to = targets.get(f.id);
+              return to ? { ...f, x_q: to.x_q, y_q: to.y_q } : f;
+            }),
+          }));
+        }
+        break;
+      case "FATIGUE_CHANGED":
+        if (view.game) updateUnit(view.game, p.unit_id, (unit) => ({ ...unit, fatigue: p.fatigue as number }));
+        break;
+      case "ACTIVATION_RESOLVED":
+        if (view.game) {
+          const counted = p.action === "move" || p.action === "manoeuvre" ? 1 : 0;
+          updateUnit(view.game, p.unit_id, (unit) => ({
+            ...unit,
+            activations_this_turn: unit.activations_this_turn + 1,
+            move_charge_shoot_this_turn: unit.move_charge_shoot_this_turn + counted,
+          }));
+          if (view.game.turn) view.game.turn = { ...view.game.turn, pending_activation: null };
         }
         break;
       case "COMMAND_RECEIPT":

@@ -7,9 +7,12 @@ edge to edge. Every threshold compares squared integers, so there is no rounding
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 
 INCH = 254
 Q_PER_MM = 10
+
+Point = tuple[int, int]
 
 
 @dataclass(frozen=True)
@@ -33,6 +36,54 @@ def overlaps(a: Circle, b: Circle) -> bool:
 
 def wholly_inside(c: Circle, x0: int, y0: int, x1: int, y1: int) -> bool:
     return x0 <= c.x - c.r and c.x + c.r <= x1 and y0 <= c.y - c.r and c.y + c.r <= y1
+
+
+def point_segment_distance2(p: Point, a: Point, b: Point) -> Fraction:
+    """Exact squared distance from ``p`` to the segment ``a``-``b`` (a point when a == b)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length2 = dx * dx + dy * dy
+    px, py = p[0] - a[0], p[1] - a[1]
+    if length2 == 0:
+        return Fraction(px * px + py * py)
+    t = Fraction(px * dx + py * dy, length2)
+    t = min(Fraction(1), max(Fraction(0), t))
+    ex, ey = px - t * dx, py - t * dy
+    return ex * ex + ey * ey
+
+
+def _orientation(a: Point, b: Point, c: Point) -> int:
+    cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    return (cross > 0) - (cross < 0)
+
+
+def _on_segment(a: Point, b: Point, p: Point) -> bool:
+    return min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= p[1] <= max(a[1], b[1])
+
+
+def segments_intersect(a1: Point, a2: Point, b1: Point, b2: Point) -> bool:
+    """The closed segments share at least one point."""
+    o1, o2 = _orientation(a1, a2, b1), _orientation(a1, a2, b2)
+    o3, o4 = _orientation(b1, b2, a1), _orientation(b1, b2, a2)
+    if o1 != o2 and o3 != o4:
+        return True
+    return (
+        (o1 == 0 and _on_segment(a1, a2, b1))
+        or (o2 == 0 and _on_segment(a1, a2, b2))
+        or (o3 == 0 and _on_segment(b1, b2, a1))
+        or (o4 == 0 and _on_segment(b1, b2, a2))
+    )
+
+
+def segment_distance2(a1: Point, a2: Point, b1: Point, b2: Point) -> Fraction:
+    """Exact squared distance between two closed segments."""
+    if segments_intersect(a1, a2, b1, b2):
+        return Fraction(0)
+    return min(
+        point_segment_distance2(a1, b1, b2),
+        point_segment_distance2(a2, b1, b2),
+        point_segment_distance2(b1, a1, a2),
+        point_segment_distance2(b2, a1, a2),
+    )
 
 
 def connected(circles: list[Circle], distance: int) -> bool:

@@ -252,7 +252,8 @@ def test_clash_odd_even_batches_dynamic_grouping_equipment_and_completion(
     assert engine.state.rules.phase == "deployment"
     assert isinstance(play(engine, "FINISH_DEPLOYMENT", {}, first_seat), Accepted)
     state = engine.state.rules
-    assert state.phase == "ready" and state.deployment_stage == "complete"
+    assert state.phase == "pregame" and state.deployment_stage == "complete"
+    assert state.turn_number == 0 and state.turn_seat_id == other and state.dice_to_roll == 3
     assert not any(ids for pool in state.pools.values() for ids in pool.values())
     assert len(state.deployed(first_seat)) == count
     assert len(state.deployed(other)) == 4
@@ -602,3 +603,22 @@ def test_websockets_broadcast_deployment_pause_resume_and_resync(client: TestCli
                 receive_until(second, "GAME_PAUSED")
     finally:
         ROOMS.pop(room.game_id, None)
+
+
+def test_deployment_never_places_a_figure_in_another_units_gap() -> None:
+    """The space between two figures of a unit at most S apart is impassable, even when deploying."""
+    engine = declared_engine(4)
+    rows = [{"x_q": x, "y_q": y} for y in (1500, 2200) for x in (1000, 1270, 1540, 1810)]
+    assert isinstance(
+        play(engine, "DEPLOY_UNIT", {"loadout_id": "hearthguards-foot", "figures": rows}), Accepted
+    )
+    warlord = {"loadout_id": "warlord-foot", "figures": [{"x_q": 1405, "y_q": 1850}]}
+    assert isinstance(play(engine, "DEPLOY_UNIT", warlord), Accepted)
+    before = engine.state, engine.head
+    result = play(engine, "FINISH_DEPLOYMENT", {})
+    assert isinstance(result, Rejection) and "gap" in result.message, result
+    assert (engine.state, engine.head) == before
+    uid = engine.state.rules.units[-1]["id"]
+    clear = {"unit_id": uid, "figures": [{"x_q": 3000, "y_q": 1500}]}
+    assert isinstance(play(engine, "REPOSITION_DEPLOYMENT_UNIT", clear), Accepted)
+    assert isinstance(play(engine, "FINISH_DEPLOYMENT", {}), Accepted)

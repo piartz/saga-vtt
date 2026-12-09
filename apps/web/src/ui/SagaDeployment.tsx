@@ -250,7 +250,7 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
         {hint ?? selectedHint ?? (placing ? "Move the shadow unit onto your shaded zone, then click or drag and release to place it."
           : active ? tool === "figure" ? "Drag any figure to arrange your units. Finish deployment checks the full batch."
             : "Drag a unit to move it. Choose Arrange figures to change its formation."
-          : d.stage === "complete" ? "Both warbands are deployed. Orders and Activation follow in M3."
+          : d.stage === "complete" ? "Both warbands are deployed."
           : "You can inspect the battlefield while your opponent deploys.")}
       </div>
       <div style={row}>

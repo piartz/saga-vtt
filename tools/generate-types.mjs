@@ -46,7 +46,8 @@ function jsonSchemaTypeToTS(schema, definitions) {
 
   if (schema.type === 'array') {
     const itemType = jsonSchemaTypeToTS(schema.items, definitions);
-    return `${itemType}[]`;
+    // A union item type needs parentheses: ("a" | "b")[], not "a" | "b"[].
+    return itemType.includes(' | ') ? `(${itemType})[]` : `${itemType}[]`;
   }
 
   if (schema.type === 'object') {

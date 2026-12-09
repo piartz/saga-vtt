@@ -113,14 +113,17 @@ Rules-facing distances should use SAGA range labels and convert to board units a
 
 ### SAGA game state (enforced rooms, `app/rules/saga/`)
 - config: `pack_id`, `pack_version`, `points` (4..8, default 6)
-- seat_ids, and setup `phase`: `recruitment` → `deployment` → `ready` (turns follow in M3)
+- seat_ids, and `phase`: `recruitment` → `deployment` → `pregame` (second player's three dice) → `battle`
 - pools: per seat, per profile, the undeployed figure IDs (`seat-1/warriors/7`); the Warlord is one figure. Units are formed during deployment; each commitment removes its figures from the pool. Public pools expose nonzero counts, not undeployed IDs
-- units: ordered placed `SagaUnit` records: `id` (`seat-1/unit/2`), `seat_id`, `profile_id`, `loadout_id`, `original_count`, and individual `figures` (`id`, `x_q`, `y_q`, `radius_q`). IDs/ownership/base sizes come from the server. Current draft units can be repositioned or returned to the pool. Original count/composition lock when the batch finishes
+- units: ordered placed `SagaUnit` records: `id` (`seat-1/unit/2`), `seat_id`, `profile_id`, `loadout_id`, `original_count`, `fatigue` (0..3, 3 = exhausted), `activations_this_turn`, `move_charge_shoot_this_turn` (reset for every unit at each turn start), and individual `figures` (`id`, `x_q`, `y_q`, `radius_q`). IDs/ownership/base sizes come from the server. Current draft units can be repositioned or returned to the pool. Original count/composition lock when the batch finishes
 - first_seat_id, first_player_rolls (one d6 per fixed seat), first_player_coin (null unless tied; 1/2 bound to seat-1/seat-2), declared_units (first player only, Warlord included)
 - editable_unit_ids: the provisional units of the active deployment batch; cleared only by a successful explicit finish. All other placed units are locked. Draft geometry may temporarily be invalid while being arranged
 - unit_serials: private monotonically increasing per-seat unit counters; returning a draft never permits reuse of its unit ID
 - deployment_stage: `first_player` → `declaration` → `first_batch` → `opponent` → `remainder` → `complete`; acting seat derives from the stage. M2 fixes Method A: seat-1 near y=0, seat-2 near y=9144, whole bases between S and L from the owner's long edge
-- Public `SagaGame` adds `board` (coordinate system, q dimensions, q/inch, default base radii), `deployment` (method, stage, first/active seats, count, rolls/coin, rectangular zones), and `units`. Protocol v4 exposes `deployment.editable_unit_ids`; draft and locked units share the unit shape. Snapshot construction detaches deployed figures from engine state
+- turn (MVP M3): `turn_number` (0 = pregame, then player turns 1, 2, ... alternating from the first player), `turn_seat_id`, `turn_step` (`roll` → `orders` → `activation`), `dice_to_roll` (3 in pregame, otherwise the warband's generated dice, at most 8), `pending_activation` (`(unit_id, move|manoeuvre)` between an activation and its move)
+- dice: exactly eight `SagaDie` per seat (`seat-1/die/3`): `state` `available`/`inactive`/`placed`, `value` (d6 result while rolled or placed, else null), `ability_id` (when placed). Spent and end-of-Orders inactive dice return to `available`; placed dice persist across turns until spent or taken back before a roll
+- pending_draw: private; recorded `saga.*` draw values waiting to be bound to dice by `resume`
+- Public `SagaGame` adds `board` (coordinate system, q dimensions, q/inch, default base radii), `deployment` (method, stage, first/active seats, count, rolls/coin, rectangular zones), and `units`. Protocol v4 exposes `deployment.editable_unit_ids`; draft and locked units share the unit shape. Snapshot construction detaches deployed figures from engine state. Protocol v5 adds `turn` (or null), `dice`, and the static `battle_board` (`faces` by d6 result, `abilities` with timings, cost alternatives, and troop classes)
 - Wrapped by the table layer (`TableState.rules`)
 
 ### Table (enforced rooms, engine state; ADR 0001)
@@ -222,3 +225,4 @@ Kept by the engine in `services/api/app/engine/` (ADR 0002); the in-memory store
 - token collision rules (depends on game system; start permissive)
 - movement distance constraints
 - line-of-sight helpers (later)
+- SAGA figures (`app/geometry`, `app/rules/saga/movement.py`): exact integer/rational circle and segment queries in q. A move checks each figure's straight path against other units (no crossing, no enemy contact, no passing through a gap of at most S, or M for a mounted unit, between two figures of another unit) and the final formation. The gap rule also applies at deployment

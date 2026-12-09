@@ -31,7 +31,8 @@ test("deployment domain events produce the same public game as the server snapsh
   assert.equal(view.stateVersion, fixture.final.payload.state_version);
   assert.equal(view.position, fixture.final.payload.position);
   assert.deepEqual(events, before, "derivation must not mutate server events");
-  assert.equal(view.game.phase, "ready");
+  assert.equal(view.game.phase, "pregame");
+  assert.equal(view.game.turn.number, 0);
   assert.equal(view.game.deployment.active_seat_id, null);
   assert.ok(view.game.units.length > 0);
 });
