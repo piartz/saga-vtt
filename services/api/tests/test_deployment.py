@@ -132,12 +132,37 @@ def test_deployment_uses_placed_neighbors_and_a_real_reference_figure() -> None:
     assert connected(line, BANDS["VS"])
     assert formation_problem(line, False) is None  # middle figure, not first, is reference
     assert formation_problem([line[0], line[2], line[1]], False) is not None
-    # Each link is legal, but no actual figure can cover the entire foot unit within S.
-    wide = [Circle(x, 0, 125) for x in (0, 750, 1500, 2250, 3000)]
+    # Each link is legal, but no actual figure's S circle holds the entire foot unit.
+    wide = [Circle(x, 0, 125) for x in (0, 600, 1200, 1800, 2400)]
     assert connected(wide, BANDS["VS"])
     assert formation_problem(wide, False) is not None
     assert formation_problem(wide, True) is None
     assert not connected([*line, Circle(5000, 0, 125)], BANDS["VS"])
+
+
+@pytest.mark.parametrize(("mounted", "radius"), [(False, 125), (True, 200)])
+def test_formation_circle_is_centred_on_the_reference_and_holds_whole_bases(
+    mounted: bool, radius: int
+) -> None:
+    """p.8 and the p.16 diagram: a circle of radius S (M) around the reference figure's centre
+    must contain every base entirely (I03); measuring base edge to base edge would allow more."""
+    reach = BANDS["M"] if mounted else BANDS["S"]
+    # A symmetric chain along x: only the middle figure (at 0) can be the reference, and both
+    # end figures touch its circle from inside. Every VS gap is legal.
+    def chain(end: int) -> list[Circle]:
+        xs = sorted({*range(0, end, 2 * radius + 100), end})
+        return [Circle(sign * x, 0, radius) for x in xs for sign in (1, -1) if sign == 1 or x]
+
+    exact = chain(reach - radius)
+    assert connected(exact, BANDS["VS"])
+    assert formation_problem(exact, mounted, ordered=False) is None
+    beyond = chain(reach - radius + 1)
+    assert connected(beyond, BANDS["VS"])
+    assert formation_problem(beyond, mounted, ordered=False) is not None
+    # Measuring base edge to base edge would have accepted ends two radii further out.
+    edge_measure = chain(reach + radius)
+    assert connected(edge_measure, BANDS["VS"])
+    assert formation_problem(edge_measure, mounted, ordered=False) is not None
 
 
 def test_pool_feasibility_includes_warlord_and_every_profile() -> None:
@@ -372,6 +397,9 @@ def test_legal_pool_partition_still_has_to_match_declared_count_at_finish() -> N
     ]:
         assert isinstance(deploy(engine, kind, size, x), Accepted)
     refused(engine, "FINISH_DEPLOYMENT", {}, "unusable_remainder")
+    message = play(engine, "FINISH_DEPLOYMENT").message
+    # Eight Warriors left for three declared units: the refusal says what is left and why.
+    assert "8 Warriors" in message and "exactly 3 more units" in message and "1 to 2 units" in message
     uid = engine.state.rules.units[-1]["id"]
     play(engine, "RETURN_DEPLOYMENT_UNIT", {"unit_id": uid})
     deploy(engine, "warriors-foot", 4, 6500)
@@ -431,7 +459,7 @@ def test_invalid_draft_geometry_can_be_fixed_before_atomic_finish(index: int, fi
 def test_rearrangement_checks_cohesion_without_freezing_the_original_placement_order() -> None:
     engine = full_opening()
     unit = engine.state.rules.units[1]
-    reordered = [{"x_q": x, "y_q": 1500} for x in (1000, 2000, 1500, 2500)]
+    reordered = [{"x_q": x, "y_q": 1500} for x in (1000, 1900, 1300, 1600)]
     assert formation_problem([Circle(f["x_q"], f["y_q"], 125) for f in reordered], False)
     assert isinstance(
         play(engine, "REPOSITION_DEPLOYMENT_UNIT", {"unit_id": unit["id"], "figures": reordered}),

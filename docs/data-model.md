@@ -225,4 +225,4 @@ Kept by the engine in `services/api/app/engine/` (ADR 0002); the in-memory store
 - token collision rules (depends on game system; start permissive)
 - movement distance constraints
 - line-of-sight helpers (later)
-- SAGA figures (`app/geometry`, `app/rules/saga/movement.py`): exact integer/rational circle and segment queries in q. A move checks each figure's straight path against other units (no crossing, no enemy contact, no passing through a gap of at most S, or M for a mounted unit, between two figures of another unit) and the final formation. The gap rule also applies at deployment
+- SAGA figures (`app/geometry`, `app/rules/saga/movement.py`): exact integer/rational circle and segment queries in q. A move checks each figure's straight path against other units (no crossing, no enemy contact, no passing through a gap of at most S, or M for a mounted unit, between two figures of another unit) and the final formation: VS chain gaps base edge to base edge, and every base wholly inside a circle of radius S (M mounted) centred on a reference figure (interpretation I03). The gap rule also applies at deployment

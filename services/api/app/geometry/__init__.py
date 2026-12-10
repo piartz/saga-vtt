@@ -28,6 +28,12 @@ def within(a: Circle, b: Circle, distance: int) -> bool:
     return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= reach * reach
 
 
+def fits_within(centre: Circle, figure: Circle, radius: int) -> bool:
+    """``figure``'s whole base lies inside the circle of ``radius`` around ``centre``'s centre."""
+    reach = radius - figure.r
+    return reach >= 0 and (figure.x - centre.x) ** 2 + (figure.y - centre.y) ** 2 <= reach * reach
+
+
 def overlaps(a: Circle, b: Circle) -> bool:
     """The bases share area (touching is allowed)."""
     reach = a.r + b.r

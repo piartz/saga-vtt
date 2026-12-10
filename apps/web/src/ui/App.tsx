@@ -475,14 +475,16 @@ export function App() {
   const browserProtocol = window.location.protocol === "https:" ? "https" : "http";
   const wsProtocol = browserProtocol === "https" ? "wss" : "ws";
   const apiHost = window.location.hostname || "localhost";
+  // Development override for running a second API alongside the default one.
+  const apiPort = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_PORT ?? "8000";
 
-  const apiBaseUrl = useMemo(() => `${browserProtocol}://${apiHost}:8000`, [apiHost, browserProtocol]);
+  const apiBaseUrl = useMemo(() => `${browserProtocol}://${apiHost}:${apiPort}`, [apiHost, apiPort, browserProtocol]);
   const wsUrl = useMemo(
     () =>
       gameId
-        ? `${wsProtocol}://${apiHost}:8000/games/${gameId}/ws?protocol_version=${PROTOCOL_VERSION}`
+        ? `${wsProtocol}://${apiHost}:${apiPort}/games/${gameId}/ws?protocol_version=${PROTOCOL_VERSION}`
         : null,
-    [apiHost, gameId, wsProtocol]
+    [apiHost, apiPort, gameId, wsProtocol]
   );
 
   const refreshLobbyRooms = useCallback(

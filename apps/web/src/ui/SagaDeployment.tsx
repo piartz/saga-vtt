@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
-import type { CommandType, FigurePosition, SagaGame } from "../protocol.generated";
-import { cohesionLinks, dragFormation, formationAt, placementHint, referenceFigure } from "./deploymentDraft";
+import type { CommandType, FigurePosition, SagaGame, SagaUnit } from "../protocol.generated";
+import {
+  cohesionLinks, dragFormation, formationAt, placementHint, referenceFigure, resetFormation, sizeProblem,
+} from "./deploymentDraft";
 import type { Point } from "./deploymentDraft";
 
 type Theme = { surface: string; border: string; text: string; muted: string; inputBg: string; accent: string };
@@ -66,15 +68,43 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
   const availableFor = (profileId: string) => pool?.figures.find((f) => f.profile_id === profileId)?.count ?? 0;
   const allowed = pack?.loadouts.filter((l) => availableFor(l.profile_id) >=
     (pack.profiles.find((p) => p.id === l.profile_id)?.unit_figures.min ?? Infinity)) ?? [];
-  const loadout = allowed.find((l) => l.id === loadoutId) ?? allowed[0];
+  // What each placement leaves behind: the first player must keep exactly their declared count
+  // reachable; the opponent must keep every remaining figure in some legal unit.
+  const poolCounts: Record<string, number> = Object.fromEntries(pool?.figures.map((f) => [f.profile_id, f.count]) ?? []);
+  const batchQuota = d.stage === "first_batch" && d.declared_units !== null ? Math.ceil(d.declared_units / 2) : null;
+  const unitsAfterPlacing = d.declared_units !== null && seatId === d.first_seat_id
+    ? d.declared_units - ownUnits.length - 1 : null;
+  const mustPlaceWarlord = batchQuota !== null && ownBatch.length === batchQuota - 1 &&
+    !ownBatch.some((u) => u.profile_id === "warlord");
+  const sizesFor = (profileId: string) => {
+    const sizes = pack?.profiles.find((p) => p.id === profileId)?.unit_figures ?? { min: 1, max: 1 };
+    return Array.from({ length: Math.max(0, Math.min(sizes.max, availableFor(profileId)) - sizes.min + 1) }, (_, i) => sizes.min + i);
+  };
+  const placementProblem = (profileId: string, n: number): string | null => {
+    if (!pack) return null;
+    if (batchQuota !== null && ownBatch.length >= batchQuota) return "this step already has its units";
+    if (mustPlaceWarlord && profileId !== "warlord") return "the last unit of this step must be your Warlord";
+    return sizeProblem(pack.profiles, poolCounts, profileId, n, unitsAfterPlacing);
+  };
+  const usable = (profileId: string) => sizesFor(profileId).some((n) => !placementProblem(profileId, n));
+  const loadout = allowed.find((l) => l.id === loadoutId) ?? allowed.find((l) => usable(l.profile_id)) ?? allowed[0];
   const profile = pack?.profiles.find((p) => p.id === loadout?.profile_id);
   const minSize = profile?.unit_figures.min ?? 1;
   const maxSize = Math.min(profile?.unit_figures.max ?? 1, loadout ? availableFor(loadout.profile_id) : 0);
-  const size = Math.max(minSize, Math.min(requestedSize, maxSize));
+  const clamped = Math.max(minSize, Math.min(requestedSize, maxSize));
+  const feasible = loadout ? sizesFor(loadout.profile_id).filter((n) => !placementProblem(loadout.profile_id, n)) : [];
+  // Keep the player's size when it still works; otherwise suggest the closest one that does.
+  const size = feasible.includes(clamped) || feasible.length === 0 ? clamped
+    : feasible.reduce((best, n) => Math.abs(n - clamped) < Math.abs(best - clamped) ? n : best);
+  const sizeBlocked = loadout ? placementProblem(loadout.profile_id, size) : null;
   const newRadius = loadout?.equipment_ids.includes("horse") ? b.mounted_radius_q : b.foot_radius_q;
   const zone = d.zones.find((z) => z.seat_id === seatId);
   const batchTarget = d.declared_units === null || d.stage === "opponent" ? null : d.stage === "first_batch"
     ? Math.ceil(d.declared_units / 2) : d.declared_units - (ownUnits.length - ownBatch.length);
+  const plan = d.stage === "opponent" ? "Deploy every figure, in units of 4 to 12 (your Warlord alone)."
+    : d.declared_units === null ? "" : d.stage === "first_batch"
+      ? `You declared ${d.declared_units} units. Place ${batchTarget} now, including your Warlord; after your opponent, your other figures must form exactly ${d.declared_units - (batchTarget ?? 0)} more.`
+      : `You declared ${d.declared_units} units. Place your last ${batchTarget} using every remaining figure.`;
   const row: CSSProperties = { display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" };
   const button = (chosen = false): CSSProperties => ({
     border: `1px solid ${chosen ? theme.accent : theme.border}`, borderRadius: 6,
@@ -124,6 +154,14 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
     setSelectedId(unitId);
     setDrag({ pointerId: event.pointerId, stateVersion, unitId, figureIndex: tool === "figure" ? figureIndex : null,
       origin: p, original: positions, positions });
+  }
+
+  function resetUnit(unit: SagaUnit) {
+    if (!zone) return;
+    const bounds = { x0: zone.x_min_q, y0: zone.y_min_q, x1: zone.x_max_q, y1: zone.y_max_q };
+    command("REPOSITION_DEPLOYMENT_UNIT", {
+      unit_id: unit.id, figures: resetFormation(unit.figures, unit.figures[0].radius_q, bounds),
+    });
   }
 
   function newFormation(p: Point) {
@@ -182,7 +220,8 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
   const inspectedRadius = ghost ? ghostRadius : selected?.figures[0].radius_q ?? b.foot_radius_q;
   const inspectedMounted = ghost ? ghostMounted : inspectedRadius === b.mounted_radius_q;
   const links = cohesionLinks(inspected, 2 * b.q_per_inch + 2 * inspectedRadius);
-  const reference = referenceFigure(inspected, (inspectedMounted ? 6 : 4) * b.q_per_inch + 2 * inspectedRadius);
+  const formationRadius = (inspectedMounted ? 6 : 4) * b.q_per_inch;
+  const reference = referenceFigure(inspected, formationRadius, inspectedRadius);
   const selectedHint = selected && zone && selected.seat_id === seatId ? placementHint(
     selected.figures, selected.figures[0].radius_q, selected.figures[0].radius_q === b.mounted_radius_q,
     zone, game.units.filter((u) => u.id !== selected.id).flatMap((u) => u.figures), b.q_per_inch,
@@ -206,21 +245,29 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
         First-player rolls: {d.first_player_rolls.join(" / ")}. {d.first_seat_id} deploys first.
         {d.first_player_coin !== null && <> Tie-break: {d.first_player_coin === 1 ? "heads" : "tails"}.</>}
       </small>}
-      {d.stage === "declaration" && seatId === d.active_seat_id && <div style={row}>
-        <label>Final number of units, including Warlord {" "}<select aria-label="Final unit count" style={inputStyle}
-          disabled={!pack || !canAct} value={declared ?? minDeclared} onChange={(e) => setDeclared(Number(e.target.value))}>
-          {Array.from({ length: Math.max(0, maxDeclared - minDeclared + 1) }, (_, i) => minDeclared + i)
-            .map((n) => <option key={n} value={n}>{n} units</option>)}
-        </select></label>
-        <button style={button(true)} disabled={!pack || !canAct} onClick={() => command("DECLARE_UNIT_COUNT", { units: declared ?? minDeclared })}>Confirm unit count</button>
+      {d.stage === "declaration" && seatId === d.active_seat_id && <div style={{ display: "grid", gap: 8 }}>
+        <span style={{ color: theme.muted }}>
+          Clash of Warlords: you deploy half your units (rounded up, including your Warlord), your opponent
+          deploys everything, then you deploy the rest. Choose how many units your whole warband will form.
+          Unit sizes and equipment stay open, but the total is fixed: with {minDeclared} units every unit is as
+          large as possible; more units leave you more freedom to split.
+        </span>
+        <div style={row}>
+          <label>Final number of units, including Warlord {" "}<select aria-label="Final unit count" style={inputStyle}
+            disabled={!pack || !canAct} value={declared ?? ""} onChange={(e) => setDeclared(Number(e.target.value))}>
+            <option value="" disabled>Choose…</option>
+            {Array.from({ length: Math.max(0, maxDeclared - minDeclared + 1) }, (_, i) => minDeclared + i)
+              .map((n) => <option key={n} value={n}>{n} units</option>)}
+          </select></label>
+          <button style={button(true)} disabled={!pack || !canAct || declared === null}
+            onClick={() => declared !== null && command("DECLARE_UNIT_COUNT", { units: declared })}>Confirm unit count</button>
+        </div>
       </div>}
       {!myStep && lastError && <div role="alert" style={{ color: "#fda4af" }}>{lastError}</div>}
       {myStep && <>
         <div style={{ ...row, justifyContent: "space-between", padding: 10, borderRadius: 8, background: theme.inputBg }}>
           <div><strong>{ownBatch.length}{batchTarget === null ? " units placed" : ` / ${batchTarget} units placed`}</strong>
-            <div style={{ color: theme.muted, fontSize: 13 }}>{d.stage === "first_batch"
-              ? "Include your Warlord. Keep the remaining figures for your final deployment."
-              : `${remaining} figures left in your pool.`}</div></div>
+            <div style={{ color: theme.muted, fontSize: 13 }}>{plan} {remaining} figures left in your pool.</div></div>
           <button style={button(true)} disabled={!active || placing || drag !== null} onClick={() => command("FINISH_DEPLOYMENT", {})}>Finish deployment</button>
         </div>
         {lastError && <div role="alert" style={{ color: "#fda4af", padding: 10, border: "1px solid #fb7185", borderRadius: 6 }}>{lastError}</div>}
@@ -229,21 +276,29 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
           {packError ? <p>Could not load loadouts. Reload the page to retry.</p> : !pack ? <p>Loading warband…</p> : loadout ? <div style={row}>
             <label>Unit {" "}<select aria-label="Unit loadout" style={inputStyle} value={loadout.id} disabled={placing || drag !== null}
               onChange={(e) => setLoadoutId(e.target.value)}>
-              {allowed.map((l) => <option key={l.id} value={l.id}>{l.name} ({availableFor(l.profile_id)} available)</option>)}
+              {allowed.map((l) => <option key={l.id} value={l.id} disabled={!usable(l.profile_id)}>
+                {l.name} ({availableFor(l.profile_id)} available){usable(l.profile_id) ? "" : " – no size fits your plan"}</option>)}
             </select></label>
             <label>Figures {" "}<select aria-label="Unit size" style={inputStyle} value={size} disabled={placing || drag !== null}
               onChange={(e) => setRequestedSize(Number(e.target.value))}>
-              {Array.from({ length: maxSize - minSize + 1 }, (_, i) => minSize + i).map((n) => <option key={n}>{n}</option>)}
+              {Array.from({ length: maxSize - minSize + 1 }, (_, i) => minSize + i).map((n) => {
+                const problem = placementProblem(loadout.profile_id, n);
+                return <option key={n} value={n} disabled={problem !== null}>{n}{problem ? ` – ${problem}` : ""}</option>;
+              })}
             </select></label>
-            <button style={button(placing)} onClick={() => { setPlacing(!placing); setHover(null); setSelectedId(null); }}>
+            <button style={button(placing)} disabled={!placing && sizeBlocked !== null}
+              onClick={() => { setPlacing(!placing); setHover(null); setSelectedId(null); }}>
               {placing ? "Cancel placement (Esc)" : "Place unit"}
             </button>
+            {sizeBlocked && <small style={{ color: "#fda4af" }}>This unit {sizeBlocked}. Return or resize a unit to change your plan.</small>}
           </div> : <p style={{ margin: 0 }}>All figures are on the table. Rearrange them, then finish deployment.</p>}
         </fieldset>
         <div style={row}>
           <button style={button(tool === "unit")} aria-pressed={tool === "unit"} disabled={!active} onClick={() => setTool("unit")}>Move units</button>
           <button style={button(tool === "figure")} aria-pressed={tool === "figure"} disabled={!active} onClick={() => setTool("figure")}>Arrange figures</button>
           <label><input type="checkbox" checked={showCohesion} onChange={(e) => setShowCohesion(e.target.checked)} /> Show cohesion</label>
+          {selected && batchIds.has(selected.id) && selected.seat_id === seatId &&
+            <button style={button()} disabled={!active || drag !== null} onClick={() => resetUnit(selected)}>Reset formation</button>}
         </div>
       </>}
       <div role="status" style={{ color: hint || selectedHint ? "#fda4af" : theme.muted, minHeight: 20 }}>
@@ -277,7 +332,7 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
           {showCohesion && (active || selected) && <g style={{ pointerEvents: "none" }}>
             {links.map(([i, j]) => <line key={`${i}:${j}`} x1={inspected[i].x_q} y1={inspected[i].y_q} x2={inspected[j].x_q} y2={inspected[j].y_q} stroke="#6ee7b7" strokeWidth={18} opacity={0.55} />)}
             {reference >= 0 && inspected.length > 1 && <circle cx={inspected[reference].x_q} cy={inspected[reference].y_q}
-              r={(inspectedMounted ? 6 : 4) * b.q_per_inch + 2 * inspectedRadius} fill="none" stroke="#6ee7b7" strokeWidth={10} strokeDasharray="40 35" opacity={0.4} />}
+              r={formationRadius} fill="none" stroke="#6ee7b7" strokeWidth={10} strokeDasharray="40 35" opacity={0.4} />}
           </g>}
           {game.units.map((unit) => {
             const color = unit.seat_id === "seat-1" ? "#60a5fa" : "#fb923c";
@@ -308,7 +363,10 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
             {unit.seat_id === seatId ? "You" : unit.seat_id} · Unit {unit.id.split("/").at(-1)} · {pack?.loadouts.find((l) => l.id === unit.loadout_id)?.name ?? unit.loadout_id} · {unit.figures.length} {unit.figures.length === 1 ? "figure" : "figures"}
           </button>
           {myStep && batchIds.has(unit.id)
-            ? <button style={button()} disabled={!active} onClick={() => { setPlacing(false); command("RETURN_DEPLOYMENT_UNIT", { unit_id: unit.id }); }}>Return to pool</button>
+            ? <div style={row}>
+              <button style={button()} disabled={!active} onClick={() => resetUnit(unit)}>Reset formation</button>
+              <button style={button()} disabled={!active} onClick={() => { setPlacing(false); command("RETURN_DEPLOYMENT_UNIT", { unit_id: unit.id }); }}>Return to pool</button>
+            </div>
             : <small style={{ color: theme.muted }}>Locked</small>}
         </div>)}
       </div>}

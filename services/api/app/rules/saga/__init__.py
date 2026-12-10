@@ -45,6 +45,7 @@ from app.rules.saga.deployment import (
     deployment_zone,
     formation_problem,
     placement_problem,
+    pool_unit_range,
 )
 from app.rules.saga.movement import gap_problem, obstacles
 from app.rules.saga.recruitment import (
@@ -360,10 +361,7 @@ class SagaRules:
             assert state.declared_units is not None
             remaining_units = state.declared_units - len(deployed)
         if not can_form(self.pack, remaining, remaining_units):
-            return Rejection(
-                "unusable_remainder",
-                "Your remaining figures cannot form the declared number of legal units. Return a unit to the pool and adjust its size.",
-            )
+            return Rejection("unusable_remainder", self._remainder_problem(remaining, remaining_units))
         for unit in deployed:
             if unit["id"] not in state.editable_unit_ids:
                 continue
@@ -407,6 +405,22 @@ class SagaRules:
             events.append(DomainEvent(PHASE_CHANGED, {"phase": "pregame"}))
             events.append(turn_started(self.pack, state, 0, second_seat(state)))
         return Plan(tuple(events))
+
+    def _remainder_problem(self, remaining: dict[str, int], units: int | None) -> str:
+        names = {p.id: p.name for p in self.pack.profiles}
+        left = ", ".join(f"{n} {names[p]}" for p, n in sorted(remaining.items()) if n)
+        span = pool_unit_range(self.pack, remaining)
+        if units is None or span is None:
+            return f"Your remaining figures ({left}) cannot be split into units of 4 to 12."
+        if not left:
+            return f"You declared {units} more units than you have deployed."
+        low, high = span
+        need = f"exactly {units} more unit{'s' if units != 1 else ''}"
+        able = f"{low} unit{'s' if low != 1 else ''}" if low == high else f"{low} to {high} units"
+        return (
+            f"Your remaining figures ({left}) must form {need} to match your declared count, "
+            f"but they can only form {able}. Return a unit to the pool and change its size."
+        )
 
     def _submit_recruitment(self, state: SagaState, command: Command) -> Decision:
         seat_id = command.actor_player_id

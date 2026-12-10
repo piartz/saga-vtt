@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
 import type { CommandType, FigurePosition, SagaDie, SagaGame, SagaUnit } from "../protocol.generated";
-import { cohesionLinks, dragFormation } from "./deploymentDraft";
+import { cohesionLinks, dragFormation, referenceFigure, resetFormation } from "./deploymentDraft";
 import type { Point } from "./deploymentDraft";
 import { activatableUnits, faceOf, isMounted, moveHint, payableAbilities } from "./movementDraft";
 
@@ -235,7 +235,11 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
           <button style={button(tool === "unit")} aria-pressed={tool === "unit"} onClick={() => setTool("unit")}>Move unit</button>
           <button style={button(tool === "figure")} aria-pressed={tool === "figure"} onClick={() => setTool("figure")}>Arrange figures</button>
           <button style={button(true)} disabled={!active || drag !== null} onClick={() => confirmMove()}>Confirm move</button>
-          <button style={button()} disabled={!active} onClick={() => setDraft(null)}>Reset</button>
+          <button style={button()} disabled={!active || !positions || !draftKey} onClick={() => {
+            if (positions && draftKey) setDraft({ key: draftKey, positions: resetFormation(positions, pendingUnit.figures[0].radius_q,
+              { x0: 0, y0: 0, x1: b.width_q, y1: b.height_q }) });
+          }}>Reset formation</button>
+          <button style={button()} disabled={!active} onClick={() => setDraft(null)}>Back to start</button>
           <button style={button()} disabled={!active} onClick={() => confirmMove(true)}>Stay in place</button>
         </div>
         <div role="status" style={{ color: hint ? "#fda4af" : theme.muted }}>{hint ?? "The server checks paths, gaps between other units' figures, and cohesion."}</div>
@@ -262,6 +266,12 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
             </g>)}
             {cohesionLinks(positions, 2 * b.q_per_inch + 2 * pendingUnit.figures[0].radius_q).map(([i, j]) =>
               <line key={`${i}:${j}`} x1={positions[i].x_q} y1={positions[i].y_q} x2={positions[j].x_q} y2={positions[j].y_q} stroke="#6ee7b7" strokeWidth={18} opacity={0.4} />)}
+            {(() => {
+              const radius = (isMounted(game, pendingUnit) ? 6 : 4) * b.q_per_inch;
+              const ref = referenceFigure(positions, radius, pendingUnit.figures[0].radius_q);
+              return ref >= 0 && positions.length > 1 && <circle cx={positions[ref].x_q} cy={positions[ref].y_q} r={radius}
+                fill="none" stroke="#6ee7b7" strokeWidth={10} strokeDasharray="40 35" opacity={0.5} />;
+            })()}
           </g>}
           {game.units.map((unit) => {
             const isPending = unit.id === pendingUnit?.id;

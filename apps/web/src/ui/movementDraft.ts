@@ -53,8 +53,8 @@ export function moveHint(game: SagaGame, unit: SagaUnit, ends: FigurePosition[])
   if (cohesionLinks(ends, 2 * b.q_per_inch + 2 * radius).length < ends.length - 1) {
     return "Keep the figures in one connected group within VS.";
   }
-  if (referenceFigure(ends, (mounted ? 6 : 4) * b.q_per_inch + 2 * radius) < 0) {
-    return `Keep a reference figure within ${mounted ? "M" : "S"} of every other base.`;
+  if (referenceFigure(ends, (mounted ? 6 : 4) * b.q_per_inch, radius) < 0) {
+    return `Fit every base inside a circle of radius ${mounted ? "M" : "S"} centred on one figure.`;
   }
   return null;
 }
