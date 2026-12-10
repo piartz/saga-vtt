@@ -1,7 +1,8 @@
 """The SAGA rules runtime for enforced rooms (decide/reduce, ADR 0002).
 
-The engine's table layer handles seats and pause. This runtime covers recruitment and
-Clash deployment (MVP M1/M2); turns, Orders, activations, and combat follow on the same state.
+The engine's table layer handles seats and pause. This runtime covers recruitment, Clash
+deployment, pregame dice, and the Orders/Activation turn loop (MVP M1-M3); combat follows on the
+same state.
 """
 
 from __future__ import annotations
@@ -25,7 +26,14 @@ from app.engine import (
 )
 from app.engine.table import SEAT_IDS
 from app.geometry import INCH, Circle
-from app.protocol_generated import SagaDeployment, SagaGame, SagaUnit
+from app.protocol_generated import (
+    PendingActivation,
+    SagaDeployment,
+    SagaDie,
+    SagaGame,
+    SagaTurn,
+    SagaUnit,
+)
 from app.rules.packs import load_pack
 from app.rules.packs.models import Pack
 from app.rules.saga.deployment import (
@@ -37,7 +45,9 @@ from app.rules.saga.deployment import (
     deployment_zone,
     formation_problem,
     placement_problem,
+    pool_unit_range,
 )
+from app.rules.saga.movement import gap_problem, obstacles
 from app.rules.saga.recruitment import (
     Exchange,
     figure_ids,
@@ -45,8 +55,19 @@ from app.rules.saga.recruitment import (
     recruit,
     recruitment_payload,
 )
+from app.rules.saga.turns import (
+    TURN_COMMANDS,
+    TURN_EVENTS,
+    decide_turn,
+    initial_dice,
+    reduce_turn,
+    resume_turn,
+    second_seat,
+    turn_started,
+)
 
-SetupPhase = Literal["recruitment", "deployment", "ready"]
+SetupPhase = Literal["recruitment", "deployment", "pregame", "battle"]
+TurnStep = Literal["roll", "orders", "activation"]
 DeploymentStage = Literal[
     "first_player", "declaration", "first_batch", "opponent", "remainder", "complete"
 ]
@@ -81,6 +102,14 @@ class SagaState:
     first_player_coin: int | None = None
     foot_radius_q: int = 125
     mounted_radius_q: int = 200
+    # Turns (MVP M3). Turn 0 is the second player's pregame dice placement.
+    turn_number: int = 0
+    turn_seat_id: str | None = None
+    turn_step: TurnStep | None = None
+    dice_to_roll: int = 0
+    pending_activation: tuple[str, str] | None = None  # (unit id, move | manoeuvre)
+    dice: tuple[SagaDie, ...] = ()
+    pending_draw: tuple[str, tuple[int, ...]] | None = None  # recorded SAGA dice to bind
 
     def recruited(self, seat_id: str) -> bool:
         return seat_id in self.pools
@@ -106,6 +135,7 @@ class SagaRules:
             seat_ids=seat_ids,
             foot_radius_q=base_radius(self.pack, False),
             mounted_radius_q=base_radius(self.pack, True),
+            dice=initial_dice(seat_ids, self.pack.battle_board.dice_count),
         )
 
     def decide(self, state: SagaState, command: Command) -> Decision:
@@ -138,6 +168,8 @@ class SagaRules:
             if command.type == "FINISH_DEPLOYMENT":
                 return self._finish_deployment(state, command)
             return self._edit_deployment_unit(state, command)
+        if command.type in TURN_COMMANDS:
+            return decide_turn(self.pack, state, command)
         return Rejection("unknown_command", f"Unknown command {command.type}")
 
     def reduce(self, state: SagaState, event: DomainEvent) -> SagaState:
@@ -149,6 +181,9 @@ class SagaRules:
         if event.type == PHASE_CHANGED:
             return replace(state, phase=event.payload["phase"])
         if event.type == "RANDOM_DRAWN":
+            if event.payload["purpose"].startswith("saga."):
+                values = tuple(event.payload["values"])
+                return replace(state, pending_draw=(event.payload["purpose"], values))
             if event.payload["purpose"] == "clash.first_player":
                 return replace(state, first_player_rolls=tuple(event.payload["values"]))
             if event.payload["purpose"] == "clash.first_player_tie":
@@ -201,9 +236,14 @@ class SagaRules:
             return replace(state, editable_unit_ids=())
         if event.type == "DEPLOYMENT_STAGE_CHANGED":
             return replace(state, deployment_stage=event.payload["stage"])
+        if event.type in TURN_EVENTS:
+            return reduce_turn(state, event)
         raise ValueError(f"SAGA rules cannot apply {event.type}.")
 
     def resume(self, state: SagaState) -> Decision:
+        turn = resume_turn(state)
+        if turn is not None:
+            return turn
         if state.first_player_rolls and state.first_seat_id is None:
             a, b = state.first_player_rolls
             if a == b and state.first_player_coin is None:
@@ -258,6 +298,9 @@ class SagaRules:
             "profile_id": loadout.profile_id,
             "loadout_id": loadout_id,
             "original_count": len(positions),
+            "fatigue": 0,
+            "activations_this_turn": 0,
+            "move_charge_shoot_this_turn": 0,
             "figures": [
                 {"id": fid, "x_q": pos["x_q"], "y_q": pos["y_q"], "radius_q": radius}
                 for fid, pos in zip(ids, positions)
@@ -318,10 +361,7 @@ class SagaRules:
             assert state.declared_units is not None
             remaining_units = state.declared_units - len(deployed)
         if not can_form(self.pack, remaining, remaining_units):
-            return Rejection(
-                "unusable_remainder",
-                "Your remaining figures cannot form the declared number of legal units. Return a unit to the pool and adjust its size.",
-            )
+            return Rejection("unusable_remainder", self._remainder_problem(remaining, remaining_units))
         for unit in deployed:
             if unit["id"] not in state.editable_unit_ids:
                 continue
@@ -340,6 +380,8 @@ class SagaRules:
                 problem = formation_problem(
                     circles, "horse" in loadout.equipment_ids, ordered=False
                 )
+            if problem is None:
+                problem = gap_problem(circles, obstacles(self.pack, state.units, unit))
             if problem:
                 return Rejection(
                     "invalid_placement", f"Unit {unit['id'].rsplit('/', 1)[-1]}: {problem}"
@@ -359,8 +401,26 @@ class SagaRules:
         ]
         events.append(DomainEvent("DEPLOYMENT_STAGE_CHANGED", {"stage": next_stage}))
         if next_stage == "complete":
-            events.append(DomainEvent(PHASE_CHANGED, {"phase": "ready"}))
+            # Clash: the second player rolls three SAGA dice and places them before turn one.
+            events.append(DomainEvent(PHASE_CHANGED, {"phase": "pregame"}))
+            events.append(turn_started(self.pack, state, 0, second_seat(state)))
         return Plan(tuple(events))
+
+    def _remainder_problem(self, remaining: dict[str, int], units: int | None) -> str:
+        names = {p.id: p.name for p in self.pack.profiles}
+        left = ", ".join(f"{n} {names[p]}" for p, n in sorted(remaining.items()) if n)
+        span = pool_unit_range(self.pack, remaining)
+        if units is None or span is None:
+            return f"Your remaining figures ({left}) cannot be split into units of 4 to 12."
+        if not left:
+            return f"You declared {units} more units than you have deployed."
+        low, high = span
+        need = f"exactly {units} more unit{'s' if units != 1 else ''}"
+        able = f"{low} unit{'s' if low != 1 else ''}" if low == high else f"{low} to {high} units"
+        return (
+            f"Your remaining figures ({left}) must form {need} to match your declared count, "
+            f"but they can only form {able}. Return a unit to the pool and change its size."
+        )
 
     def _submit_recruitment(self, state: SagaState, command: Command) -> Decision:
         seat_id = command.actor_player_id
@@ -391,7 +451,24 @@ class SagaRules:
 
 
 def project(state: SagaState) -> SagaGame:
-    """Public setup state; coordinates are exact q, distinct from sandbox token mm."""
+    """Public game state; coordinates are exact q, distinct from sandbox token mm.
+
+    Everything here is public: SAGA dice on battle boards are visible to both players.
+    """
+    board = load_pack(state.config.pack_id, state.config.pack_version).battle_board
+    turn: SagaTurn | None = None
+    if state.turn_seat_id is not None and state.turn_step is not None:
+        pending: PendingActivation | None = None
+        if state.pending_activation is not None:
+            unit_id, action = state.pending_activation
+            pending = {"unit_id": unit_id, "action": "manoeuvre" if action == "manoeuvre" else "move"}
+        turn = {
+            "number": state.turn_number,
+            "active_seat_id": state.turn_seat_id,
+            "step": state.turn_step,
+            "dice_to_roll": state.dice_to_roll,
+            "pending_activation": pending,
+        }
     deployment: SagaDeployment = {
         "method": "A",
         "stage": state.deployment_stage,
@@ -422,6 +499,21 @@ def project(state: SagaState) -> SagaGame:
             "mounted_radius_q": state.mounted_radius_q,
         },
         "deployment": deployment,
+        "turn": turn,
+        "battle_board": {
+            "faces": [board.face(value) for value in range(1, 7)],
+            "abilities": [
+                {
+                    "id": a.id,
+                    "name": a.name,
+                    "timings": list(a.timings),
+                    "costs": [list(cost) for cost in a.costs],
+                    "troop_classes": list(a.troop_classes),
+                }
+                for a in board.abilities
+            ],
+        },
+        "dice": deepcopy(list(state.dice)),
         "units": deepcopy(list(state.units)),
         "pools": [
             {

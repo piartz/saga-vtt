@@ -22,5 +22,17 @@
       }
     ],
     "requirements": ["R17"]
+  },
+  {
+    "id": "I03",
+    "title": "The formation radius is a circle centred on the reference figure that wholly contains every base",
+    "status": "recorded",
+    "sources": [
+      {
+        "source_id": "CORE-2022",
+        "pages": [8, 16]
+      }
+    ],
+    "requirements": ["R04"]
   }
 ]

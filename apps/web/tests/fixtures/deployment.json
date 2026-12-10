@@ -43,6 +43,225 @@
             }
           ]
         },
+        "turn": null,
+        "battle_board": {
+          "faces": [
+            "normal",
+            "normal",
+            "normal",
+            "uncommon",
+            "uncommon",
+            "rare"
+          ],
+          "abilities": [
+            {
+              "id": "activate_hero_or_hearthguards",
+              "name": "Activate Hero or Hearthguards",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "hero",
+                "hearthguards"
+              ]
+            },
+            {
+              "id": "activate_warriors",
+              "name": "Activate Warriors",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "warriors"
+              ]
+            },
+            {
+              "id": "activate_levies",
+              "name": "Activate Levies",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "levies"
+              ]
+            },
+            {
+              "id": "combat_bonus",
+              "name": "Combat Bonus",
+              "timings": [
+                "melee",
+                "shooting",
+                "shooting_reaction"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": []
+            },
+            {
+              "id": "activation_pool",
+              "name": "Activation Pool",
+              "timings": [
+                "orders"
+              ],
+              "costs": [
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": []
+            }
+          ]
+        },
+        "dice": [
+          {
+            "id": "seat-1/die/1",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/2",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/3",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/4",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/5",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/6",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/7",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/8",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/1",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/2",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/3",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/4",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/5",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/6",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/7",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/8",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          }
+        ],
         "units": [],
         "pools": []
       },
@@ -194,6 +413,8 @@
       "state_version": 7,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-1/warlord/1",
@@ -204,6 +425,7 @@
           ],
           "id": "seat-1/unit/1",
           "loadout_id": "warlord-foot",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 1,
           "profile_id": "warlord",
           "seat_id": "seat-1"
@@ -218,6 +440,8 @@
       "state_version": 8,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-1/hearthguards/1",
@@ -246,6 +470,7 @@
           ],
           "id": "seat-1/unit/2",
           "loadout_id": "hearthguards-foot",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 4,
           "profile_id": "hearthguards",
           "seat_id": "seat-1"
@@ -260,6 +485,8 @@
       "state_version": 9,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-1/warriors/1",
@@ -312,6 +539,7 @@
           ],
           "id": "seat-1/unit/3",
           "loadout_id": "warriors-foot",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 8,
           "profile_id": "warriors",
           "seat_id": "seat-1"
@@ -326,6 +554,8 @@
       "state_version": 10,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-1/warriors/1",
@@ -378,6 +608,7 @@
           ],
           "id": "seat-1/unit/3",
           "loadout_id": "warriors-foot",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 8,
           "profile_id": "warriors",
           "seat_id": "seat-1"
@@ -402,6 +633,8 @@
       "state_version": 12,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-1/warriors/1",
@@ -454,6 +687,7 @@
           ],
           "id": "seat-1/unit/4",
           "loadout_id": "warriors-foot",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 8,
           "profile_id": "warriors",
           "seat_id": "seat-1"
@@ -493,6 +727,8 @@
       "state_version": 14,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-2/warlord/1",
@@ -503,6 +739,7 @@
           ],
           "id": "seat-2/unit/1",
           "loadout_id": "warlord-horse",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 1,
           "profile_id": "warlord",
           "seat_id": "seat-2"
@@ -517,6 +754,8 @@
       "state_version": 15,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-2/hearthguards/1",
@@ -569,6 +808,7 @@
           ],
           "id": "seat-2/unit/2",
           "loadout_id": "hearthguards-horse",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 8,
           "profile_id": "hearthguards",
           "seat_id": "seat-2"
@@ -583,6 +823,8 @@
       "state_version": 16,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-2/warriors/1",
@@ -659,6 +901,7 @@
           ],
           "id": "seat-2/unit/3",
           "loadout_id": "warriors-foot",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 12,
           "profile_id": "warriors",
           "seat_id": "seat-2"
@@ -673,6 +916,8 @@
       "state_version": 17,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-2/warriors/13",
@@ -701,6 +946,7 @@
           ],
           "id": "seat-2/unit/4",
           "loadout_id": "warriors-foot",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 4,
           "profile_id": "warriors",
           "seat_id": "seat-2"
@@ -741,6 +987,8 @@
       "state_version": 19,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-1/hearthguards/5",
@@ -769,6 +1017,7 @@
           ],
           "id": "seat-1/unit/5",
           "loadout_id": "hearthguards-horse",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 4,
           "profile_id": "hearthguards",
           "seat_id": "seat-1"
@@ -783,6 +1032,8 @@
       "state_version": 20,
       "payload": {
         "unit": {
+          "activations_this_turn": 0,
+          "fatigue": 0,
           "figures": [
             {
               "id": "seat-1/warriors/9",
@@ -835,6 +1086,7 @@
           ],
           "id": "seat-1/unit/6",
           "loadout_id": "warriors-foot",
+          "move_charge_shoot_this_turn": 0,
           "original_count": 8,
           "profile_id": "warriors",
           "seat_id": "seat-1"
@@ -872,20 +1124,32 @@
       "position": 27,
       "state_version": 21,
       "payload": {
-        "phase": "ready"
+        "phase": "pregame"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "TURN_STARTED",
+      "seq": 30,
+      "position": 28,
+      "state_version": 21,
+      "payload": {
+        "dice_to_roll": 3,
+        "seat_id": "seat-2",
+        "turn": 0
       }
     }
   ],
   "final": {
     "kind": "EVENT",
     "type": "TABLE_SNAPSHOT",
-    "seq": 29,
+    "seq": 30,
     "payload": {
       "game": {
         "pack_id": "generic",
         "pack_version": "1",
         "points": 4,
-        "phase": "ready",
+        "phase": "pregame",
         "board": {
           "coordinate_system": "q",
           "width_q": 12192,
@@ -923,8 +1187,235 @@
             }
           ]
         },
+        "turn": {
+          "number": 0,
+          "active_seat_id": "seat-2",
+          "step": "roll",
+          "dice_to_roll": 3,
+          "pending_activation": null
+        },
+        "battle_board": {
+          "faces": [
+            "normal",
+            "normal",
+            "normal",
+            "uncommon",
+            "uncommon",
+            "rare"
+          ],
+          "abilities": [
+            {
+              "id": "activate_hero_or_hearthguards",
+              "name": "Activate Hero or Hearthguards",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "hero",
+                "hearthguards"
+              ]
+            },
+            {
+              "id": "activate_warriors",
+              "name": "Activate Warriors",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "warriors"
+              ]
+            },
+            {
+              "id": "activate_levies",
+              "name": "Activate Levies",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "levies"
+              ]
+            },
+            {
+              "id": "combat_bonus",
+              "name": "Combat Bonus",
+              "timings": [
+                "melee",
+                "shooting",
+                "shooting_reaction"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": []
+            },
+            {
+              "id": "activation_pool",
+              "name": "Activation Pool",
+              "timings": [
+                "orders"
+              ],
+              "costs": [
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": []
+            }
+          ]
+        },
+        "dice": [
+          {
+            "id": "seat-1/die/1",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/2",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/3",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/4",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/5",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/6",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/7",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/8",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/1",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/2",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/3",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/4",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/5",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/6",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/7",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/8",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          }
+        ],
         "units": [
           {
+            "activations_this_turn": 0,
+            "fatigue": 0,
             "figures": [
               {
                 "id": "seat-1/warlord/1",
@@ -935,11 +1426,14 @@
             ],
             "id": "seat-1/unit/1",
             "loadout_id": "warlord-foot",
+            "move_charge_shoot_this_turn": 0,
             "original_count": 1,
             "profile_id": "warlord",
             "seat_id": "seat-1"
           },
           {
+            "activations_this_turn": 0,
+            "fatigue": 0,
             "figures": [
               {
                 "id": "seat-1/hearthguards/1",
@@ -968,11 +1462,14 @@
             ],
             "id": "seat-1/unit/2",
             "loadout_id": "hearthguards-foot",
+            "move_charge_shoot_this_turn": 0,
             "original_count": 4,
             "profile_id": "hearthguards",
             "seat_id": "seat-1"
           },
           {
+            "activations_this_turn": 0,
+            "fatigue": 0,
             "figures": [
               {
                 "id": "seat-1/warriors/1",
@@ -1025,11 +1522,14 @@
             ],
             "id": "seat-1/unit/4",
             "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
             "original_count": 8,
             "profile_id": "warriors",
             "seat_id": "seat-1"
           },
           {
+            "activations_this_turn": 0,
+            "fatigue": 0,
             "figures": [
               {
                 "id": "seat-2/warlord/1",
@@ -1040,11 +1540,14 @@
             ],
             "id": "seat-2/unit/1",
             "loadout_id": "warlord-horse",
+            "move_charge_shoot_this_turn": 0,
             "original_count": 1,
             "profile_id": "warlord",
             "seat_id": "seat-2"
           },
           {
+            "activations_this_turn": 0,
+            "fatigue": 0,
             "figures": [
               {
                 "id": "seat-2/hearthguards/1",
@@ -1097,11 +1600,14 @@
             ],
             "id": "seat-2/unit/2",
             "loadout_id": "hearthguards-horse",
+            "move_charge_shoot_this_turn": 0,
             "original_count": 8,
             "profile_id": "hearthguards",
             "seat_id": "seat-2"
           },
           {
+            "activations_this_turn": 0,
+            "fatigue": 0,
             "figures": [
               {
                 "id": "seat-2/warriors/1",
@@ -1178,11 +1684,14 @@
             ],
             "id": "seat-2/unit/3",
             "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
             "original_count": 12,
             "profile_id": "warriors",
             "seat_id": "seat-2"
           },
           {
+            "activations_this_turn": 0,
+            "fatigue": 0,
             "figures": [
               {
                 "id": "seat-2/warriors/13",
@@ -1211,11 +1720,14 @@
             ],
             "id": "seat-2/unit/4",
             "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
             "original_count": 4,
             "profile_id": "warriors",
             "seat_id": "seat-2"
           },
           {
+            "activations_this_turn": 0,
+            "fatigue": 0,
             "figures": [
               {
                 "id": "seat-1/hearthguards/5",
@@ -1244,11 +1756,14 @@
             ],
             "id": "seat-1/unit/5",
             "loadout_id": "hearthguards-horse",
+            "move_charge_shoot_this_turn": 0,
             "original_count": 4,
             "profile_id": "hearthguards",
             "seat_id": "seat-1"
           },
           {
+            "activations_this_turn": 0,
+            "fatigue": 0,
             "figures": [
               {
                 "id": "seat-1/warriors/9",
@@ -1301,6 +1816,7 @@
             ],
             "id": "seat-1/unit/6",
             "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
             "original_count": 8,
             "profile_id": "warriors",
             "seat_id": "seat-1"
@@ -1317,7 +1833,7 @@
           }
         ]
       },
-      "position": 27,
+      "position": 28,
       "state_version": 21,
       "status": "active",
       "seats": [

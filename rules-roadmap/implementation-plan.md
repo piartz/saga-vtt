@@ -76,7 +76,7 @@ This is a safe default execution order, not a request for concurrent work. Speci
 
 **Touch:** `rules-roadmap/`, the source/requirement registry at `services/api/app/rules/provenance/data/`, `docs/adrs/`; metadata schema only if needed in that slice.
 
-**Status:** `P00.1` complete: the registry indexes sources (CORE-2022 pinned by SHA-256), R01-R34, D01-D15/Q01-Q11, P00-P15 slices, and the selected measurement/tie-break conventions, validated by `services/api/tests/test_rules_provenance.py`. `P00.2` complete: interpretations I01-I02 (p.26 pre-pool cap over the p.29 example; unitless shooting pools), content gates G01-G06 (G01, the generic board/activation economy, blocks P12.1-P12.3), and regression cases RC01-RC16 covering every owner ruling and interpretation. `P00.3` complete: capability/support-status metadata design in `rules-module-design.md`, pack storage at `services/api/app/rules/packs/<pack-id>/<version>/` validated by strict JSON models, and ADRs 0001-0005 in `docs/adrs/` linked from D01-D03, D06-D10, and D12-D14. **P00 is complete**; the geometry tolerance bound is assigned to P03.3 by ADR 0004.
+**Status:** `P00.1` complete: the registry indexes sources (CORE-2022 pinned by SHA-256), R01-R34, D01-D15/Q01-Q11, P00-P15 slices, and the selected measurement/tie-break conventions, validated by `services/api/tests/test_rules_provenance.py`. `P00.2` complete: interpretations I01-I02 (p.26 pre-pool cap over the p.29 example; unitless shooting pools), content gates G01-G06 (G01, the generic board/activation economy, blocks P12.1-P12.3), and regression cases RC01-RC16 covering every owner ruling and interpretation (RC17 for interpretation I03 followed with M3). `P00.3` complete: capability/support-status metadata design in `rules-module-design.md`, pack storage at `services/api/app/rules/packs/<pack-id>/<version>/` validated by strict JSON models, and ADRs 0001-0005 in `docs/adrs/` linked from D01-D03, D06-D10, and D12-D14. **P00 is complete**; the geometry tolerance bound is assigned to P03.3 by ADR 0004.
 
 **Exit:** every planned rule has a source and owner package; unresolved questions explicitly gate affected conformance. Do not defer a basic-engine design decision to “decide later” when this plan already selects a default.
 
@@ -156,6 +156,8 @@ This is a safe default execution order, not a request for concurrent work. Speci
 2. `P06.2`: Allocation cost groups, Orders effects/extra rolls, two opponent reaction windows, basic/advanced placement and trigger limits.
 3. `P06.3`: End-Orders cleanup, retained allocations, turn expiry/reset, board/dice tray and phase controls. Expose scenario turn-start/end hooks; P13 supplies complete termination.
 
+**MVP progress (2026-12-09):** M3 implements turn IDs and steps, generation, the eight-die inventory with take-back before rolling, single-die allocation, Activation Pool, end-of-Orders cleanup, persistent placed dice, and the board/dice UI. Orders/Reaction windows, multi-die costs, advanced-ability limits, and scenario turn hooks remain, so P06.1-P06.3 stay `in_progress`.
+
 **Touch:** rules turns/dice/abilities, schema/events, board panel/phase UI.
 
 **Exit/tests:** threshold changes after casualties; no ninth die; reclaim all of multi-cost; carry-over/reallocate/trigger counters; independent ordinary/SAGA rerolls; active effects and fatigue survive appropriate boundaries; cannot activate during Orders.
@@ -169,7 +171,7 @@ This is a safe default execution order, not a request for concurrent work. Speci
 3. `P07.3`: Deployment die/adjustment and A/B/C zones; scenario-defined quotas and order. For Clash, record the first player's declared final N including Warlord, require ceil(N/2) in the first batch including Warlord, then opponent-all and floor(N/2) remainder (Q11). Form units and select equipment at each opportunity; validate every figure and feasibility of the remaining pool/count. Do not impose this sequence/count declaration on other scenarios or freeze future unit groupings.
 4. `P07.4`: Second-player three-die pregame allocation, chaos setup hooks, readiness/start barrier. Provide full setup wizard and step back only before its committed/revealed boundary.
 
-**MVP progress (2026-12-01):** M2 implements the recorded d6/coin first-player procedure and Clash declaration/quotas, dynamic pool-to-unit drafts, explicit finish/handoff with geometry/feasibility checks and batch locking, Method A zones, and drag deployment UI. P07.1/P07.3 remain `in_progress` for option agreement and deployment-method selection/Methods B/C. Pregame dice and the start barrier are still pending; `ready` is the current post-deployment checkpoint.
+**MVP progress (2026-12-09):** M3 adds the Clash pregame (second player rolls and places three dice, no triggers) and the transition into turn one; P07.4 is `in_progress` (chaos hooks and a start agreement remain). M2 (2026-12-01) implements the recorded d6/coin first-player procedure and Clash declaration/quotas, dynamic pool-to-unit drafts, explicit finish/handoff with geometry/feasibility checks and batch locking, Method A zones, and drag deployment UI. P07.1/P07.3 remain `in_progress` for option agreement and deployment-method selection/Methods B/C. Pregame dice and the start barrier are still pending; `ready` is the current post-deployment checkpoint.
 
 **Touch:** scenario setup module, state/schema, setup wizard, geometry/integration tests.
 
@@ -182,6 +184,8 @@ This is a safe default execution order, not a request for concurrent work. Speci
 1. `P08.1`: Validated activation grants, separate all-action/MCS/last-kind histories, cancellation, multi-unit queue, opponent fatigue-cancellation gate before Activation/Reaction. Cancelled attempts consume costs/free use but open no reaction window; Old Grudge entitlement is consumed separately from resolved-action history.
 2. `P08.2`: Movement proposals and atomic route/formation commit; terrain/fatigue interactions; manoeuvre; preview/confirm/cancel UI.
 3. `P08.3`: Rest, exhaustion/cap, repetition timing, nearby destruction fatigue handler, no-fatigue versus free semantics; fatigue and activation status UI.
+
+**MVP progress (2026-12-09):** M3 implements die-granted move/rest activations, the free manoeuvre, separate all-activation and move/charge/shoot counters, repeated-activation fatigue, rest/exhaustion, straight-ruler movement with crossing, enemy-contact, and gap checks, and the move UI. Fatigue cancellation, reactions, L bends, terrain, and destruction fatigue remain, so P08.1-P08.3 stay `in_progress`.
 
 **Touch:** activations/fatigue/movement rule handlers, schema, board actions/choice panel.
 
