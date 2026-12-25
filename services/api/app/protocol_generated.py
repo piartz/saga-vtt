@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 7
+PROTOCOL_VERSION = 8
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -157,7 +157,7 @@ class SagaDie(TypedDict):
     value: int | None
     ability_id: str | None
 
-SagaActivationAction = Literal["move", "rest", "manoeuvre", "shoot"]
+SagaActivationAction = Literal["move", "rest", "manoeuvre", "shoot", "charge"]
 SagaCover = Literal["none", "light", "solid"]
 class SagaCombat(TypedDict):
     kind: Literal["shooting"]
@@ -183,6 +183,55 @@ class SagaCombat(TypedDict):
     casualties: int | None
     suggested_casualty_ids: List[str]
 
+class SagaMeleeSide(TypedDict):
+    unit_id: str
+    seat_id: str
+    starting_pool: int
+    attack_dice: int
+    defence_bonus: int
+    base_armour: int
+    armour: int
+    exhausted: bool
+    save_on: int
+    attack_rolls: List[int]
+    hits: int | None
+    defence_rolls: List[int]
+    cancelled: int | None
+    casualties: int | None
+    removed_ids: List[str]
+    suggested_casualty_ids: List[str]
+
+class SagaMelee(TypedDict):
+    kind: Literal["melee"]
+    attacker_unit_id: str
+    target_unit_id: str
+    attacker_seat_id: str
+    defender_seat_id: str
+    step: Literal["abilities", "casualties"]
+    next_seat_id: str | None
+    passes: int
+    defender_cover: Literal["none", "solid"]
+    attacker: SagaMeleeSide
+    defender: SagaMeleeSide
+
+class SagaMeleeSideResult(TypedDict):
+    attack_rolls: List[int]
+    hits: int
+    defence_rolls: List[int]
+    cancelled: int
+    casualty_ids: List[str]
+
+class SagaMeleeResult(TypedDict):
+    kind: Literal["melee"]
+    attacker_unit_id: str
+    target_unit_id: str
+    attacker: SagaMeleeSideResult
+    defender: SagaMeleeSideResult
+    outcome: Literal["attacker", "defender", "draw"]
+    destroyed_unit_ids: List[str]
+    withdrawn_unit_id: str | None
+
+SagaAnyCombat = SagaCombat | SagaMelee
 class SagaCombatResult(TypedDict):
     kind: Literal["shooting"]
     attacker_unit_id: str
@@ -196,9 +245,16 @@ class SagaCombatResult(TypedDict):
     casualty_ids: List[str]
     destroyed: bool
 
+class FigureMove(TypedDict):
+    id: str
+    x_q: int
+    y_q: int
+
 class PendingActivation(TypedDict):
     unit_id: str
-    action: Literal["move", "manoeuvre"]
+    action: Literal["move", "manoeuvre", "charge"]
+    target_unit_id: str | None
+    suggested_figures: List[FigureMove]
 
 class SagaTurn(TypedDict):
     number: int
@@ -206,11 +262,6 @@ class SagaTurn(TypedDict):
     step: Literal["roll", "orders", "activation"]
     dice_to_roll: int
     pending_activation: PendingActivation | None
-
-class FigureMove(TypedDict):
-    id: str
-    x_q: int
-    y_q: int
 
 SagaTerrainSize = Literal["small", "large"]
 class SagaTerrainType(TypedDict):
@@ -248,8 +299,8 @@ class SagaGame(TypedDict):
     terrain: List[SagaTerrainPiece]
     terrain_catalog: List[SagaTerrainType]
     terrain_diameters: List[SagaTerrainDiameter]
-    combat: SagaCombat | None
-    last_combat: SagaCombatResult | None
+    combat: SagaCombat | SagaMelee | None
+    last_combat: SagaCombatResult | SagaMeleeResult | None
     units: List[SagaUnit]
     pools: List[SeatPool]
 
@@ -359,9 +410,13 @@ class ACTIVATE_UNITPayload(TypedDict):
 
 class TRIGGER_COMBAT_ABILITYPayload(TypedDict):
     die_id: str
+    bonus: NotRequired[Literal["attack", "defence"]]
 
 class USE_ENEMY_FATIGUEPayload(TypedDict):
-    pass
+    effect: NotRequired[Literal["raise_armour", "lower_armour"]]
+
+class CHARGE_UNITPayload(TypedDict):
+    figures: List[FigureMove]
 
 class PASS_COMBATPayload(TypedDict):
     pass
@@ -375,7 +430,7 @@ class MOVE_UNITPayload(TypedDict):
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "CHARGE_UNIT", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
 
 
 # Event Payloads
@@ -546,45 +601,75 @@ class TERRAIN_DECLINEDPayload(TypedDict):
     seat_id: str
 
 class SHOOTING_STARTEDPayload(TypedDict):
-    combat: SagaCombat
+    combat: SagaAnyCombat
 
 class COMBAT_ABILITY_TRIGGEREDPayload(TypedDict):
     seat_id: str
     die_id: str
     ability_id: str
     dice: int
-    combat: SagaCombat
+    combat: SagaAnyCombat
 
 class COMBAT_FATIGUE_USEDPayload(TypedDict):
     seat_id: str
     unit_id: str
-    combat: SagaCombat
+    combat: SagaAnyCombat
 
 class COMBAT_PASSEDPayload(TypedDict):
     seat_id: str
-    combat: SagaCombat
+    combat: SagaAnyCombat
 
 class ATTACK_ROLLEDPayload(TypedDict):
     values: List[int]
     hits: int
-    combat: SagaCombat
+    combat: SagaAnyCombat
 
 class DEFENCE_ROLLEDPayload(TypedDict):
     values: List[int]
     cancelled: int
-    combat: SagaCombat
+    combat: SagaAnyCombat
 
 class CASUALTIES_REMOVEDPayload(TypedDict):
     unit_id: str
     figure_ids: List[str]
-    cause: Literal["shooting"]
+    cause: Literal["shooting", "melee"]
 
 class UNIT_DESTROYEDPayload(TypedDict):
     unit_id: str
     seat_id: str
 
 class COMBAT_ENDEDPayload(TypedDict):
-    result: SagaCombatResult
+    result: SagaCombatResult | SagaMeleeResult
+
+class CHARGE_DECLAREDPayload(TypedDict):
+    unit_id: str
+    target_unit_id: str
+    suggested_figures: List[FigureMove]
+    allowance_q: int
+
+class UNIT_CHARGEDPayload(TypedDict):
+    unit_id: str
+    target_unit_id: str
+    figures: List[FigureMove]
+
+class MELEE_STARTEDPayload(TypedDict):
+    combat: SagaAnyCombat
+
+class MELEE_ROLLEDPayload(TypedDict):
+    side: Literal["attacker", "defender"]
+    kind: Literal["attack", "defence"]
+    values: List[int]
+    combat: SagaAnyCombat
+
+class CASUALTIES_REQUIREDPayload(TypedDict):
+    seat_id: str
+    unit_id: str
+    count: int
+    combat: SagaAnyCombat
+
+class UNIT_WITHDREWPayload(TypedDict):
+    unit_id: str
+    figures: List[FigureMove]
 
 class TURN_STARTEDPayload(TypedDict):
     turn: int
@@ -631,13 +716,13 @@ class UNIT_MOVEDPayload(TypedDict):
 class FATIGUE_CHANGEDPayload(TypedDict):
     unit_id: str
     fatigue: int
-    reason: Literal["rest", "repeated_activation", "dangerous_terrain", "horse_terrain", "used_by_enemy", "unit_destroyed"]
+    reason: Literal["rest", "repeated_activation", "dangerous_terrain", "horse_terrain", "used_by_enemy", "unit_destroyed", "melee"]
 
 class ACTIVATION_RESOLVEDPayload(TypedDict):
     unit_id: str
     action: SagaActivationAction
 
-EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "SHOOTING_STARTED", "COMBAT_ABILITY_TRIGGERED", "COMBAT_FATIGUE_USED", "COMBAT_PASSED", "ATTACK_ROLLED", "DEFENCE_ROLLED", "CASUALTIES_REMOVED", "UNIT_DESTROYED", "COMBAT_ENDED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
+EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "SHOOTING_STARTED", "COMBAT_ABILITY_TRIGGERED", "COMBAT_FATIGUE_USED", "COMBAT_PASSED", "ATTACK_ROLLED", "DEFENCE_ROLLED", "CASUALTIES_REMOVED", "UNIT_DESTROYED", "COMBAT_ENDED", "CHARGE_DECLARED", "UNIT_CHARGED", "MELEE_STARTED", "MELEE_ROLLED", "CASUALTIES_REQUIRED", "UNIT_WITHDREW", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
 
 
 # The protocol schema itself, for runtime validation.
@@ -646,7 +731,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 7,
+    "protocol_version": 8,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -1466,7 +1551,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "move",
                 "rest",
                 "manoeuvre",
-                "shoot"
+                "shoot",
+                "charge"
             ]
         },
         "SagaCover": {
@@ -1637,6 +1723,309 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
             },
             "additionalProperties": False
         },
+        "SagaMeleeSide": {
+            "type": "object",
+            "required": [
+                "unit_id",
+                "seat_id",
+                "starting_pool",
+                "attack_dice",
+                "defence_bonus",
+                "base_armour",
+                "armour",
+                "exhausted",
+                "save_on",
+                "attack_rolls",
+                "hits",
+                "defence_rolls",
+                "cancelled",
+                "casualties",
+                "removed_ids",
+                "suggested_casualty_ids"
+            ],
+            "properties": {
+                "unit_id": {
+                    "type": "string"
+                },
+                "seat_id": {
+                    "type": "string"
+                },
+                "starting_pool": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16
+                },
+                "attack_dice": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "defence_bonus": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "base_armour": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "armour": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 6
+                },
+                "exhausted": {
+                    "type": "boolean"
+                },
+                "save_on": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 6
+                },
+                "attack_rolls": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                    }
+                },
+                "hits": {
+                    "oneOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "defence_rolls": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                    }
+                },
+                "cancelled": {
+                    "oneOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "casualties": {
+                    "oneOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "removed_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "suggested_casualty_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaMelee": {
+            "type": "object",
+            "required": [
+                "kind",
+                "attacker_unit_id",
+                "target_unit_id",
+                "attacker_seat_id",
+                "defender_seat_id",
+                "step",
+                "next_seat_id",
+                "passes",
+                "defender_cover",
+                "attacker",
+                "defender"
+            ],
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "melee"
+                    ]
+                },
+                "attacker_unit_id": {
+                    "type": "string"
+                },
+                "target_unit_id": {
+                    "type": "string"
+                },
+                "attacker_seat_id": {
+                    "type": "string"
+                },
+                "defender_seat_id": {
+                    "type": "string"
+                },
+                "step": {
+                    "type": "string",
+                    "enum": [
+                        "abilities",
+                        "casualties"
+                    ]
+                },
+                "next_seat_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "passes": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "defender_cover": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "solid"
+                    ]
+                },
+                "attacker": {
+                    "$ref": "#/definitions/SagaMeleeSide"
+                },
+                "defender": {
+                    "$ref": "#/definitions/SagaMeleeSide"
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaMeleeSideResult": {
+            "type": "object",
+            "required": [
+                "attack_rolls",
+                "hits",
+                "defence_rolls",
+                "cancelled",
+                "casualty_ids"
+            ],
+            "properties": {
+                "attack_rolls": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                    }
+                },
+                "hits": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "defence_rolls": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                    }
+                },
+                "cancelled": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "casualty_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaMeleeResult": {
+            "type": "object",
+            "required": [
+                "kind",
+                "attacker_unit_id",
+                "target_unit_id",
+                "attacker",
+                "defender",
+                "outcome",
+                "destroyed_unit_ids",
+                "withdrawn_unit_id"
+            ],
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "melee"
+                    ]
+                },
+                "attacker_unit_id": {
+                    "type": "string"
+                },
+                "target_unit_id": {
+                    "type": "string"
+                },
+                "attacker": {
+                    "$ref": "#/definitions/SagaMeleeSideResult"
+                },
+                "defender": {
+                    "$ref": "#/definitions/SagaMeleeSideResult"
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": [
+                        "attacker",
+                        "defender",
+                        "draw"
+                    ]
+                },
+                "destroyed_unit_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "withdrawn_unit_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaAnyCombat": {
+            "oneOf": [
+                {
+                    "$ref": "#/definitions/SagaCombat"
+                },
+                {
+                    "$ref": "#/definitions/SagaMelee"
+                }
+            ]
+        },
         "SagaCombatResult": {
             "type": "object",
             "required": [
@@ -1711,11 +2100,37 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
             },
             "additionalProperties": False
         },
+        "FigureMove": {
+            "type": "object",
+            "required": [
+                "id",
+                "x_q",
+                "y_q"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "x_q": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12192
+                },
+                "y_q": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9144
+                }
+            },
+            "additionalProperties": False
+        },
         "PendingActivation": {
             "type": "object",
             "required": [
                 "unit_id",
-                "action"
+                "action",
+                "target_unit_id",
+                "suggested_figures"
             ],
             "properties": {
                 "unit_id": {
@@ -1725,8 +2140,25 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "type": "string",
                     "enum": [
                         "move",
-                        "manoeuvre"
+                        "manoeuvre",
+                        "charge"
                     ]
+                },
+                "target_unit_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "suggested_figures": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/FigureMove"
+                    }
                 }
             },
             "additionalProperties": False
@@ -1770,30 +2202,6 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                             "type": "null"
                         }
                     ]
-                }
-            },
-            "additionalProperties": False
-        },
-        "FigureMove": {
-            "type": "object",
-            "required": [
-                "id",
-                "x_q",
-                "y_q"
-            ],
-            "properties": {
-                "id": {
-                    "type": "string"
-                },
-                "x_q": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 12192
-                },
-                "y_q": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9144
                 }
             },
             "additionalProperties": False
@@ -2000,6 +2408,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                             "$ref": "#/definitions/SagaCombat"
                         },
                         {
+                            "$ref": "#/definitions/SagaMelee"
+                        },
+                        {
                             "type": "null"
                         }
                     ]
@@ -2008,6 +2419,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "oneOf": [
                         {
                             "$ref": "#/definitions/SagaCombatResult"
+                        },
+                        {
+                            "$ref": "#/definitions/SagaMeleeResult"
                         },
                         {
                             "type": "null"
@@ -2502,6 +2916,13 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "properties": {
                     "die_id": {
                         "type": "string"
+                    },
+                    "bonus": {
+                        "type": "string",
+                        "enum": [
+                            "attack",
+                            "defence"
+                        ]
                     }
                 },
                 "additionalProperties": False
@@ -2511,7 +2932,34 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
             "payload": {
                 "type": "object",
                 "required": [],
-                "properties": {},
+                "properties": {
+                    "effect": {
+                        "type": "string",
+                        "enum": [
+                            "raise_armour",
+                            "lower_armour"
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "CHARGE_UNIT": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "figures"
+                ],
+                "properties": {
+                    "figures": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "items": {
+                            "$ref": "#/definitions/FigureMove"
+                        }
+                    }
+                },
                 "additionalProperties": False
             }
         },
@@ -3418,7 +3866,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 ],
                 "properties": {
                     "combat": {
-                        "$ref": "#/definitions/SagaCombat"
+                        "$ref": "#/definitions/SagaAnyCombat"
                     }
                 },
                 "additionalProperties": False
@@ -3449,7 +3897,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "minimum": 0
                     },
                     "combat": {
-                        "$ref": "#/definitions/SagaCombat"
+                        "$ref": "#/definitions/SagaAnyCombat"
                     }
                 },
                 "additionalProperties": False
@@ -3471,7 +3919,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "type": "string"
                     },
                     "combat": {
-                        "$ref": "#/definitions/SagaCombat"
+                        "$ref": "#/definitions/SagaAnyCombat"
                     }
                 },
                 "additionalProperties": False
@@ -3489,7 +3937,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "type": "string"
                     },
                     "combat": {
-                        "$ref": "#/definitions/SagaCombat"
+                        "$ref": "#/definitions/SagaAnyCombat"
                     }
                 },
                 "additionalProperties": False
@@ -3517,7 +3965,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "minimum": 0
                     },
                     "combat": {
-                        "$ref": "#/definitions/SagaCombat"
+                        "$ref": "#/definitions/SagaAnyCombat"
                     }
                 },
                 "additionalProperties": False
@@ -3545,7 +3993,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "minimum": 0
                     },
                     "combat": {
-                        "$ref": "#/definitions/SagaCombat"
+                        "$ref": "#/definitions/SagaAnyCombat"
                     }
                 },
                 "additionalProperties": False
@@ -3572,7 +4020,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "cause": {
                         "type": "string",
                         "enum": [
-                            "shooting"
+                            "shooting",
+                            "melee"
                         ]
                     }
                 },
@@ -3605,7 +4054,170 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 ],
                 "properties": {
                     "result": {
-                        "$ref": "#/definitions/SagaCombatResult"
+                        "oneOf": [
+                            {
+                                "$ref": "#/definitions/SagaCombatResult"
+                            },
+                            {
+                                "$ref": "#/definitions/SagaMeleeResult"
+                            }
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "CHARGE_DECLARED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "target_unit_id",
+                    "suggested_figures",
+                    "allowance_q"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "target_unit_id": {
+                        "type": "string"
+                    },
+                    "suggested_figures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/FigureMove"
+                        }
+                    },
+                    "allowance_q": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNIT_CHARGED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "target_unit_id",
+                    "figures"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "target_unit_id": {
+                        "type": "string"
+                    },
+                    "figures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/FigureMove"
+                        }
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "MELEE_STARTED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "combat"
+                ],
+                "properties": {
+                    "combat": {
+                        "$ref": "#/definitions/SagaAnyCombat"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "MELEE_ROLLED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "side",
+                    "kind",
+                    "values",
+                    "combat"
+                ],
+                "properties": {
+                    "side": {
+                        "type": "string",
+                        "enum": [
+                            "attacker",
+                            "defender"
+                        ]
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "attack",
+                            "defence"
+                        ]
+                    },
+                    "values": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6
+                        }
+                    },
+                    "combat": {
+                        "$ref": "#/definitions/SagaAnyCombat"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "CASUALTIES_REQUIRED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "unit_id",
+                    "count",
+                    "combat"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "combat": {
+                        "$ref": "#/definitions/SagaAnyCombat"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNIT_WITHDREW": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "figures"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "figures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/FigureMove"
+                        }
                     }
                 },
                 "additionalProperties": False
@@ -3876,7 +4488,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                             "dangerous_terrain",
                             "horse_terrain",
                             "used_by_enemy",
-                            "unit_destroyed"
+                            "unit_destroyed",
+                            "melee"
                         ]
                     }
                 },

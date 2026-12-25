@@ -85,6 +85,10 @@ def generate_definitions(definitions: Dict[str, Any]) -> str:
         elif schema_type == "object":
             lines.append(typed_dict(name, schema, definitions))
 
+        elif "oneOf" in schema:
+            # A union of other definitions, declared after its members.
+            lines.append(f"{name} = {json_schema_type_to_python(schema, definitions)}\n")
+
     return "".join(lines)
 
 

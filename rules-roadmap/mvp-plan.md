@@ -101,3 +101,19 @@ Deliberate limits:
 - Losses are not yet recorded per figure for scoring (M6).
 
 Validation: `services/api/tests/test_shooting.py` plays a scripted turn: exact-L range, the four-figure pool, Combat Bonus caps, defender Combat Bonus, casualty choice and refusals, a destroyed Warlord tiring nearby Warriors, repeated-shooting fatigue, and fatigue use for +1 Armour, with schema checks and replay. It also covers sight (front figures, third-unit gaps beyond movement's threshold, high versus low terrain, seeing out of woods), cover (whole unit, solid +1, horses none), and chain-keeping casualty suggestions. `apps/web/tests/shooting.test.mjs` mirrors a server-produced shooting fixture. Browser run (Chrome): bows move then shoot, both sides use Combat Bonus, two passes roll, the defender removes suggested casualties.
+
+## M5b status (charges, melee, withdrawal)
+
+Done (2026-12-26):
+- Charge: declare one enemy unit; the server suggests a placement (first figure in base contact, the others contacting where possible, otherwise closing in within VS of moved figures and inside the S/M circle around the first). The player can drag it before confirming; the server validates straight paths, the charge distance (M, L mounted, S in difficult terrain), no contact with other enemy units, no crossing other units or their gaps, first-figure contact, and the formation rules. Repeated-activation and terrain fatigue apply before the melee.
+- Melee: pools of ceil(figures x melee Aggression), at most 16; the alternating ability step with Combat Bonus for attack or defence dice and enemy fatigue for +1 own or -1 enemy Armour; both sides' attacks (exhausted at the start: -1 per die), defence on 5+ (4+ for a defender wholly in solid cover), casualties chosen by each side (defender first) keeping the chain and contact, the outcome, destruction fatigue, end-of-combat fatigue, and withdrawal.
+- Withdrawal moves the whole unit S directly away from the nearest enemy figure, otherwise in another direction or shorter; if blocked, the opponent steps back just enough. The attacker withdraws on a draw or against an un-outnumbered defender in solid cover; nobody withdraws if a unit was destroyed.
+- Protocol v8.
+
+Deliberate limits:
+- No close ranks.
+- Contact uses an interim tolerance (edges at most 0.5 mm apart; ADR 0004 note) until P03.3.
+- `CHARGE_UNIT` does not verify that every later figure contacted the target whenever it could; the server's suggestion does so whenever its sampled positions allow.
+- Withdrawal translates the unit as a block instead of moving figure by figure.
+
+Validation: `services/api/tests/test_melee.py` plays a charge after a move (repeated fatigue before the melee), refuses an unreachable target and an illegal placement, checks pools and Armour, enemy-fatigue Armour reduction, a defence Combat Bonus, scripted rolls for both sides, the defender's contact-keeping casualty choice, the attacker's choice, the outcome, end-of-combat fatigue, and withdrawal out of contact; a draw sends the attacker back, and a wiped-out defender leaves no withdrawal (with the attacker still choosing its own loss). A 300-melee random simulation matched the expected hit and loss rates and found the empty-enemy suggestion bug fixed here. `apps/web/tests/melee.test.mjs` mirrors a server-produced fixture. Browser runs (Chrome): two moves then a charge, the suggested placement confirmed, both sides passing or using Combat Bonus, casualty choices on both sides, a draw with the attacker withdrawing and a win with the defender withdrawing.

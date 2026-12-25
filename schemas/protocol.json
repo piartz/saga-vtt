@@ -3,7 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
-  "protocol_version": 7,
+  "protocol_version": 8,
 
   "definitions": {
     "ActivationType": {
@@ -534,7 +534,7 @@
 
     "SagaActivationAction": {
       "type": "string",
-      "enum": ["move", "rest", "manoeuvre", "shoot"]
+      "enum": ["move", "rest", "manoeuvre", "shoot", "charge"]
     },
 
     "SagaCover": {
@@ -574,6 +574,86 @@
       "additionalProperties": false
     },
 
+    "SagaMeleeSide": {
+      "type": "object",
+      "required": ["unit_id", "seat_id", "starting_pool", "attack_dice", "defence_bonus", "base_armour", "armour",
+        "exhausted", "save_on", "attack_rolls", "hits", "defence_rolls", "cancelled", "casualties", "removed_ids",
+        "suggested_casualty_ids"],
+      "properties": {
+        "unit_id": {"type": "string"},
+        "seat_id": {"type": "string"},
+        "starting_pool": {"type": "integer", "minimum": 0, "maximum": 16},
+        "attack_dice": {"type": "integer", "minimum": 0},
+        "defence_bonus": {"type": "integer", "minimum": 0},
+        "base_armour": {"type": "integer", "minimum": 1},
+        "armour": {"type": "integer", "minimum": 2, "maximum": 6},
+        "exhausted": {"type": "boolean"},
+        "save_on": {"type": "integer", "minimum": 2, "maximum": 6},
+        "attack_rolls": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}},
+        "hits": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "defence_rolls": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}},
+        "cancelled": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "casualties": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "removed_ids": {"type": "array", "items": {"type": "string"}},
+        "suggested_casualty_ids": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+
+    "SagaMelee": {
+      "type": "object",
+      "required": ["kind", "attacker_unit_id", "target_unit_id", "attacker_seat_id", "defender_seat_id", "step",
+        "next_seat_id", "passes", "defender_cover", "attacker", "defender"],
+      "properties": {
+        "kind": {"type": "string", "enum": ["melee"]},
+        "attacker_unit_id": {"type": "string"},
+        "target_unit_id": {"type": "string"},
+        "attacker_seat_id": {"type": "string"},
+        "defender_seat_id": {"type": "string"},
+        "step": {"type": "string", "enum": ["abilities", "casualties"]},
+        "next_seat_id": {"oneOf": [{"type": "string"}, {"type": "null"}]},
+        "passes": {"type": "integer", "minimum": 0},
+        "defender_cover": {"type": "string", "enum": ["none", "solid"]},
+        "attacker": {"$ref": "#/definitions/SagaMeleeSide"},
+        "defender": {"$ref": "#/definitions/SagaMeleeSide"}
+      },
+      "additionalProperties": false
+    },
+
+    "SagaMeleeSideResult": {
+      "type": "object",
+      "required": ["attack_rolls", "hits", "defence_rolls", "cancelled", "casualty_ids"],
+      "properties": {
+        "attack_rolls": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}},
+        "hits": {"type": "integer", "minimum": 0},
+        "defence_rolls": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}},
+        "cancelled": {"type": "integer", "minimum": 0},
+        "casualty_ids": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+
+    "SagaMeleeResult": {
+      "type": "object",
+      "required": ["kind", "attacker_unit_id", "target_unit_id", "attacker", "defender", "outcome",
+        "destroyed_unit_ids", "withdrawn_unit_id"],
+      "properties": {
+        "kind": {"type": "string", "enum": ["melee"]},
+        "attacker_unit_id": {"type": "string"},
+        "target_unit_id": {"type": "string"},
+        "attacker": {"$ref": "#/definitions/SagaMeleeSideResult"},
+        "defender": {"$ref": "#/definitions/SagaMeleeSideResult"},
+        "outcome": {"type": "string", "enum": ["attacker", "defender", "draw"]},
+        "destroyed_unit_ids": {"type": "array", "items": {"type": "string"}},
+        "withdrawn_unit_id": {"oneOf": [{"type": "string"}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+
+    "SagaAnyCombat": {
+      "oneOf": [{"$ref": "#/definitions/SagaCombat"}, {"$ref": "#/definitions/SagaMelee"}]
+    },
+
     "SagaCombatResult": {
       "type": "object",
       "required": ["kind", "attacker_unit_id", "target_unit_id", "attack_rolls", "armour", "hits", "defence_rolls",
@@ -594,12 +674,25 @@
       "additionalProperties": false
     },
 
+    "FigureMove": {
+      "type": "object",
+      "required": ["id", "x_q", "y_q"],
+      "properties": {
+        "id": {"type": "string"},
+        "x_q": {"type": "integer", "minimum": 0, "maximum": 12192},
+        "y_q": {"type": "integer", "minimum": 0, "maximum": 9144}
+      },
+      "additionalProperties": false
+    },
+
     "PendingActivation": {
       "type": "object",
-      "required": ["unit_id", "action"],
+      "required": ["unit_id", "action", "target_unit_id", "suggested_figures"],
       "properties": {
         "unit_id": {"type": "string"},
-        "action": {"type": "string", "enum": ["move", "manoeuvre"]}
+        "action": {"type": "string", "enum": ["move", "manoeuvre", "charge"]},
+        "target_unit_id": {"oneOf": [{"type": "string"}, {"type": "null"}]},
+        "suggested_figures": {"type": "array", "items": {"$ref": "#/definitions/FigureMove"}}
       },
       "additionalProperties": false
     },
@@ -613,17 +706,6 @@
         "step": {"type": "string", "enum": ["roll", "orders", "activation"]},
         "dice_to_roll": {"type": "integer", "minimum": 0, "maximum": 8},
         "pending_activation": {"oneOf": [{"$ref": "#/definitions/PendingActivation"}, {"type": "null"}]}
-      },
-      "additionalProperties": false
-    },
-
-    "FigureMove": {
-      "type": "object",
-      "required": ["id", "x_q", "y_q"],
-      "properties": {
-        "id": {"type": "string"},
-        "x_q": {"type": "integer", "minimum": 0, "maximum": 12192},
-        "y_q": {"type": "integer", "minimum": 0, "maximum": 9144}
       },
       "additionalProperties": false
     },
@@ -689,8 +771,8 @@
         "terrain": {"type": "array", "items": {"$ref": "#/definitions/SagaTerrainPiece"}},
         "terrain_catalog": {"type": "array", "items": {"$ref": "#/definitions/SagaTerrainType"}},
         "terrain_diameters": {"type": "array", "items": {"$ref": "#/definitions/SagaTerrainDiameter"}},
-        "combat": {"oneOf": [{"$ref": "#/definitions/SagaCombat"}, {"type": "null"}]},
-        "last_combat": {"oneOf": [{"$ref": "#/definitions/SagaCombatResult"}, {"type": "null"}]},
+        "combat": {"oneOf": [{"$ref": "#/definitions/SagaCombat"}, {"$ref": "#/definitions/SagaMelee"}, {"type": "null"}]},
+        "last_combat": {"oneOf": [{"$ref": "#/definitions/SagaCombatResult"}, {"$ref": "#/definitions/SagaMeleeResult"}, {"type": "null"}]},
         "units": {"type": "array", "items": {"$ref": "#/definitions/SagaUnit"}},
         "pools": {
           "type": "array",
@@ -1047,13 +1129,32 @@
       "payload": {
         "type": "object",
         "required": ["die_id"],
-        "properties": {"die_id": {"type": "string"}},
+        "properties": {
+          "die_id": {"type": "string"},
+          "bonus": {"type": "string", "enum": ["attack", "defence"]}
+        },
         "additionalProperties": false
       }
     },
 
     "USE_ENEMY_FATIGUE": {
-      "payload": {"type": "object", "required": [], "properties": {}, "additionalProperties": false}
+      "payload": {
+        "type": "object",
+        "required": [],
+        "properties": {"effect": {"type": "string", "enum": ["raise_armour", "lower_armour"]}},
+        "additionalProperties": false
+      }
+    },
+
+    "CHARGE_UNIT": {
+      "payload": {
+        "type": "object",
+        "required": ["figures"],
+        "properties": {
+          "figures": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"$ref": "#/definitions/FigureMove"}}
+        },
+        "additionalProperties": false
+      }
     },
 
     "PASS_COMBAT": {
@@ -1704,7 +1805,7 @@
     "SHOOTING_STARTED": {
       "payload": {
         "type": "object", "required": ["combat"],
-        "properties": {"combat": {"$ref": "#/definitions/SagaCombat"}},
+        "properties": {"combat": {"$ref": "#/definitions/SagaAnyCombat"}},
         "additionalProperties": false
       }
     },
@@ -1715,7 +1816,7 @@
         "properties": {
           "seat_id": {"type": "string"}, "die_id": {"type": "string"}, "ability_id": {"type": "string"},
           "dice": {"type": "integer", "minimum": 0},
-          "combat": {"$ref": "#/definitions/SagaCombat"}
+          "combat": {"$ref": "#/definitions/SagaAnyCombat"}
         },
         "additionalProperties": false
       }
@@ -1726,7 +1827,7 @@
         "type": "object", "required": ["seat_id", "unit_id", "combat"],
         "properties": {
           "seat_id": {"type": "string"}, "unit_id": {"type": "string"},
-          "combat": {"$ref": "#/definitions/SagaCombat"}
+          "combat": {"$ref": "#/definitions/SagaAnyCombat"}
         },
         "additionalProperties": false
       }
@@ -1735,7 +1836,7 @@
     "COMBAT_PASSED": {
       "payload": {
         "type": "object", "required": ["seat_id", "combat"],
-        "properties": {"seat_id": {"type": "string"}, "combat": {"$ref": "#/definitions/SagaCombat"}},
+        "properties": {"seat_id": {"type": "string"}, "combat": {"$ref": "#/definitions/SagaAnyCombat"}},
         "additionalProperties": false
       }
     },
@@ -1746,7 +1847,7 @@
         "properties": {
           "values": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}},
           "hits": {"type": "integer", "minimum": 0},
-          "combat": {"$ref": "#/definitions/SagaCombat"}
+          "combat": {"$ref": "#/definitions/SagaAnyCombat"}
         },
         "additionalProperties": false
       }
@@ -1758,7 +1859,7 @@
         "properties": {
           "values": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}},
           "cancelled": {"type": "integer", "minimum": 0},
-          "combat": {"$ref": "#/definitions/SagaCombat"}
+          "combat": {"$ref": "#/definitions/SagaAnyCombat"}
         },
         "additionalProperties": false
       }
@@ -1770,7 +1871,7 @@
         "properties": {
           "unit_id": {"type": "string"},
           "figure_ids": {"type": "array", "items": {"type": "string"}},
-          "cause": {"type": "string", "enum": ["shooting"]}
+          "cause": {"type": "string", "enum": ["shooting", "melee"]}
         },
         "additionalProperties": false
       }
@@ -1787,7 +1888,74 @@
     "COMBAT_ENDED": {
       "payload": {
         "type": "object", "required": ["result"],
-        "properties": {"result": {"$ref": "#/definitions/SagaCombatResult"}},
+        "properties": {"result": {"oneOf": [{"$ref": "#/definitions/SagaCombatResult"}, {"$ref": "#/definitions/SagaMeleeResult"}]}},
+        "additionalProperties": false
+      }
+    },
+
+    "CHARGE_DECLARED": {
+      "payload": {
+        "type": "object", "required": ["unit_id", "target_unit_id", "suggested_figures", "allowance_q"],
+        "properties": {
+          "unit_id": {"type": "string"}, "target_unit_id": {"type": "string"},
+          "suggested_figures": {"type": "array", "items": {"$ref": "#/definitions/FigureMove"}},
+          "allowance_q": {"type": "integer", "minimum": 0}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "UNIT_CHARGED": {
+      "payload": {
+        "type": "object", "required": ["unit_id", "target_unit_id", "figures"],
+        "properties": {
+          "unit_id": {"type": "string"}, "target_unit_id": {"type": "string"},
+          "figures": {"type": "array", "items": {"$ref": "#/definitions/FigureMove"}}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "MELEE_STARTED": {
+      "payload": {
+        "type": "object", "required": ["combat"],
+        "properties": {"combat": {"$ref": "#/definitions/SagaAnyCombat"}},
+        "additionalProperties": false
+      }
+    },
+
+    "MELEE_ROLLED": {
+      "payload": {
+        "type": "object", "required": ["side", "kind", "values", "combat"],
+        "properties": {
+          "side": {"type": "string", "enum": ["attacker", "defender"]},
+          "kind": {"type": "string", "enum": ["attack", "defence"]},
+          "values": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}},
+          "combat": {"$ref": "#/definitions/SagaAnyCombat"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "CASUALTIES_REQUIRED": {
+      "payload": {
+        "type": "object", "required": ["seat_id", "unit_id", "count", "combat"],
+        "properties": {
+          "seat_id": {"type": "string"}, "unit_id": {"type": "string"},
+          "count": {"type": "integer", "minimum": 1},
+          "combat": {"$ref": "#/definitions/SagaAnyCombat"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "UNIT_WITHDREW": {
+      "payload": {
+        "type": "object", "required": ["unit_id", "figures"],
+        "properties": {
+          "unit_id": {"type": "string"},
+          "figures": {"type": "array", "items": {"$ref": "#/definitions/FigureMove"}}
+        },
         "additionalProperties": false
       }
     },
@@ -1924,7 +2092,7 @@
         "properties": {
           "unit_id": {"type": "string"},
           "fatigue": {"type": "integer", "minimum": 0, "maximum": 3},
-          "reason": {"type": "string", "enum": ["rest", "repeated_activation", "dangerous_terrain", "horse_terrain", "used_by_enemy", "unit_destroyed"]}
+          "reason": {"type": "string", "enum": ["rest", "repeated_activation", "dangerous_terrain", "horse_terrain", "used_by_enemy", "unit_destroyed", "melee"]}
         },
         "additionalProperties": false
       }

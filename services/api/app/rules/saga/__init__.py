@@ -29,10 +29,10 @@ from app.geometry import INCH, Circle
 from app.protocol_generated import (
     PendingActivation,
     SagaCombat,
-    SagaCombatResult,
     SagaDeployment,
     SagaDie,
     SagaGame,
+    SagaMelee,
     SagaTerrainPiece,
     SagaTurn,
     SagaUnit,
@@ -59,6 +59,7 @@ from app.rules.saga.recruitment import (
     recruit,
     recruitment_payload,
 )
+from app.rules.saga.melee import MELEE_EVENTS, decide_melee, resume_melee
 from app.rules.saga.shooting import (
     COMBAT_COMMANDS,
     COMBAT_EVENTS,
@@ -136,8 +137,10 @@ class SagaState:
     terrain_final_offer: bool = False
     terrain_serial: int = 0
     # Combat (MVP M5a): the shooting attack being resolved, then the last result for display.
-    combat: SagaCombat | None = None
-    last_combat: SagaCombatResult | None = None
+    combat: SagaCombat | SagaMelee | None = None
+    last_combat: Any = None  # SagaCombatResult | SagaMeleeResult
+    # A declared charge: (target unit id, suggested placement in move order).
+    pending_charge: tuple[str, tuple[Any, ...]] | None = None
 
     def recruited(self, seat_id: str) -> bool:
         return seat_id in self.pools
@@ -210,6 +213,8 @@ class SagaRules:
         if command.type in COMBAT_COMMANDS:
             if state.phase != "battle":
                 return Rejection("wrong_phase", "There is no combat outside the battle.")
+            if state.combat is not None and state.combat["kind"] == "melee":
+                return decide_melee(self.pack, state, command)
             return decide_combat(self.pack, state, command)
         return Rejection("unknown_command", f"Unknown command {command.type}")
 
@@ -222,7 +227,7 @@ class SagaRules:
         if event.type == PHASE_CHANGED:
             return replace(state, phase=event.payload["phase"])
         if event.type == "RANDOM_DRAWN":
-            if event.payload["purpose"].startswith(("saga.", "combat.")):
+            if event.payload["purpose"].startswith(("saga.", "combat.", "melee.")):
                 values = tuple(event.payload["values"])
                 return replace(state, pending_draw=(event.payload["purpose"], values))
             if event.payload["purpose"] == "clash.first_player":
@@ -301,7 +306,7 @@ class SagaRules:
             return replace(state, deployment_stage=event.payload["stage"])
         if event.type in TURN_EVENTS:
             return reduce_turn(state, event)
-        if event.type in COMBAT_EVENTS:
+        if event.type in COMBAT_EVENTS or event.type in MELEE_EVENTS:
             return reduce_combat(state, event)
         raise ValueError(f"SAGA rules cannot apply {event.type}.")
 
@@ -312,6 +317,9 @@ class SagaRules:
         combat = resume_combat(self.pack, state)
         if combat is not None:
             return combat
+        melee = resume_melee(self.pack, state)
+        if melee is not None:
+            return melee
         if state.first_player_rolls and state.first_seat_id is None:
             a, b = state.first_player_rolls
             if a == b and state.first_player_coin is None:
@@ -581,7 +589,13 @@ def project(state: SagaState) -> SagaGame:
         pending: PendingActivation | None = None
         if state.pending_activation is not None:
             unit_id, action = state.pending_activation
-            pending = {"unit_id": unit_id, "action": "manoeuvre" if action == "manoeuvre" else "move"}
+            charge = state.pending_charge if action == "charge" else None
+            pending = {
+                "unit_id": unit_id,
+                "action": "charge" if charge else "manoeuvre" if action == "manoeuvre" else "move",
+                "target_unit_id": charge[0] if charge else None,
+                "suggested_figures": deepcopy(list(charge[1])) if charge else [],
+            }
         turn = {
             "number": state.turn_number,
             "active_seat_id": state.turn_seat_id,

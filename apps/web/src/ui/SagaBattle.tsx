@@ -5,6 +5,7 @@ import { cohesionLinks, dragFormation, referenceFigure, resetFormation } from ".
 import type { Point } from "./deploymentDraft";
 import { activatableUnits, faceOf, isMounted, moveHint, payableAbilities } from "./movementDraft";
 import { TerrainLayer } from "./TerrainLayer";
+import { casualtyChooser, CombatPanel } from "./CombatPanel";
 import { moveSlowed } from "./terrainDraft";
 
 // Pregame dice and the Orders/Activation turn loop (MVP M3). The server validates every command;
@@ -20,7 +21,7 @@ type Props = {
   lastError: string | null;
   command: (type: CommandType, payload: unknown) => void;
 };
-type Selection = { key: string; dieId: string | null; unitId: string | null; reclaim: string[]; aiming?: boolean };
+type Selection = { key: string; dieId: string | null; unitId: string | null; reclaim: string[]; aiming?: "shoot" | "charge" | null };
 type Drag = { pointerId: number; figureIndex: number | null; origin: Point; original: FigurePosition[] };
 
 const NAMES: Record<string, string> = { warlord: "Warlord", hearthguards: "Hearthguards", warriors: "Warriors", levies: "Levies" };
@@ -73,9 +74,16 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const stepKey = `${turn?.number}:${step}:${pending?.unit_id ?? ""}`;
   const sel = selection.key === stepKey ? selection : { key: stepKey, dieId: null, unitId: null, reclaim: [] };
   const select = (change: Partial<Selection>) => setSelection({ ...sel, ...change });
-  const draftKey = pending && turn ? `${turn.number}:${pending.unit_id}` : null;
-  const positions = draft && draft.key === draftKey ? draft.positions
-    : pendingUnit?.figures.map((f) => ({ x_q: f.x_q, y_q: f.y_q })) ?? null;
+  // One draft per activation: a later move or charge of the same unit starts afresh.
+  const draftKey = pending && turn && pendingUnit
+    ? `${turn.number}:${pending.unit_id}:${pendingUnit.activations_this_turn}:${pending.action}` : null;
+  const charging = pending?.action === "charge";
+  // A charge starts from the server's suggested placement; a move starts where the unit stands.
+  const startPositions = pendingUnit?.figures.map((f) => {
+    const suggested = charging ? pending?.suggested_figures.find((s) => s.id === f.id) : undefined;
+    return { x_q: suggested?.x_q ?? f.x_q, y_q: suggested?.y_q ?? f.y_q };
+  }) ?? null;
+  const positions = draft && draft.key === draftKey ? draft.positions : startPositions;
 
   const ownDice = game.dice.filter((d) => d.seat_id === seatId);
   const availableCount = ownDice.filter((d) => d.state === "available").length;
@@ -85,7 +93,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const eligible = new Set(step === "activation" && !pending && selectedDie?.state === "placed"
     ? activatableUnits(game, selectedDie, seatId, troopClasses).map((u) => u.id) : []);
   const selectedAbility = game.battle_board.abilities.find((a) => a.id === selectedDie?.ability_id);
-  const hint = pendingUnit && positions ? moveHint(game, pendingUnit, positions) : null;
+  const hint = pendingUnit && positions && !charging ? moveHint(game, pendingUnit, positions) : null;
   const slowed = !!pendingUnit && !!positions && moveSlowed(game, pendingUnit.figures, positions, pendingUnit.figures[0].radius_q);
   const allowanceInches = slowed ? 4 : pendingUnit && isMounted(game, pendingUnit) ? 12 : 6;
   const toRoll = turn ? Math.min(turn.dice_to_roll, availableCount + sel.reclaim.length) : 0;
@@ -118,36 +126,38 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   function clickUnit(unit: SagaUnit) {
     if (pending || combat) return;
     if (sel.aiming && selectedUnit && unit.seat_id !== seatId) {
-      command("ACTIVATE_UNIT", { unit_id: selectedUnit.id, action: "shoot", die_id: selectedDie?.id ?? null, target_unit_id: unit.id });
-      select({ aiming: false });
+      command("ACTIVATE_UNIT", { unit_id: selectedUnit.id, action: sel.aiming, die_id: selectedDie?.id ?? null, target_unit_id: unit.id });
+      select({ aiming: null });
       return;
     }
-    select({ unitId: unit.id, aiming: false });
+    select({ unitId: unit.id, aiming: null });
   }
 
-  // Combat (MVP M5a): both seats see the shooting attack; whoever has the opportunity acts.
+  // Combat (MVP M5): both seats see the shooting or melee; whoever has the opportunity acts.
   const combat = game.combat;
-  const combatKey = combat ? `${combat.attacker_unit_id}:${combat.target_unit_id}:${combat.step}:${combat.casualties}` : "";
-  const casualtyIds = combat?.step === "casualties"
-    ? picked && picked.key === combatKey ? picked.ids : combat.suggested_casualty_ids : [];
+  const chooser = casualtyChooser(game);
+  const combatKey = combat ? `${combat.kind}:${combat.attacker_unit_id}:${combat.target_unit_id}:${chooser?.unitId}:${chooser?.count}` : "";
+  const casualtyIds = chooser ? picked && picked.key === combatKey ? picked.ids : chooser.suggested : [];
   const myOpportunity = !!combat && canAct && combat.next_seat_id === seatId;
-  const attacking = combat?.attacker_seat_id === seatId;
-  const combatDice = game.dice.filter((d) => d.seat_id === seatId && d.state === "placed" &&
-    game.battle_board.abilities.some((a) => a.id === d.ability_id &&
-      a.timings.includes(attacking ? "shooting" : "shooting_reaction") && a.id === "combat_bonus"));
   const unitName = (id: string | undefined) => {
     const u = game.units.find((x) => x.id === id);
     return u ? `${NAMES[u.profile_id] ?? u.profile_id}${u.loadout_id.endsWith("bow") ? " (bows)" : ""} of ${u.seat_id}` : "a destroyed unit";
   };
   function toggleCasualty(figureId: string) {
-    if (!combat || combat.step !== "casualties" || !myOpportunity) return;
+    if (!chooser || !myOpportunity) return;
     const ids = casualtyIds.includes(figureId) ? casualtyIds.filter((id) => id !== figureId)
-      : [...casualtyIds, figureId].slice(-(combat.casualties ?? 0));
+      : [...casualtyIds, figureId].slice(-chooser.count);
     setPicked({ key: combatKey, ids });
   }
 
   function confirmMove(stay = false) {
     if (!pendingUnit || !positions) return;
+    if (charging && pending) {
+      // Charges keep the suggested move order: the first figure is the one in contact.
+      const at = new Map(pendingUnit.figures.map((f, i) => [f.id, positions[i]]));
+      command("CHARGE_UNIT", { figures: pending.suggested_figures.map((s) => ({ id: s.id, ...at.get(s.id)! })) });
+      return;
+    }
     command("MOVE_UNIT", { figures: pendingUnit.figures.map((f, i) => ({
       id: f.id, x_q: stay ? f.x_q : positions[i].x_q, y_q: stay ? f.y_q : positions[i].y_q,
     })) });
@@ -259,16 +269,19 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
         </div>
       </div>}
       {myTurn && step === "activation" && !pending && !combat && <div style={{ ...card, display: "grid", gap: 8 }}>
-        <span>{sel.aiming ? "Click the enemy unit to shoot at. Figures without range or sight do not shoot."
-          : selectedDie ? eligible.size ? "Choose a highlighted unit, then move, rest, or shoot."
+        <span>{sel.aiming === "shoot" ? "Click the enemy unit to shoot at. Figures without range or sight do not shoot."
+          : sel.aiming === "charge" ? "Click the enemy unit to charge; the server suggests a placement you can adjust."
+          : selectedDie ? eligible.size ? "Choose a highlighted unit, then move, charge, rest, or shoot."
           : "That die cannot activate one of your units." : "Select a die on an Activation ability, or select a unit to manoeuvre."}</span>
         {selectedUnit && selectedUnit.seat_id === seatId && <div style={row}>
           <strong>{NAMES[selectedUnit.profile_id]} · unit {selectedUnit.id.split("/").at(-1)}</strong>
           {eligible.has(selectedUnit.id) && <>
             <button style={button(true)} disabled={!active || selectedUnit.fatigue >= EXHAUSTED} onClick={() => activate(selectedUnit, "move")}>Move</button>
             <button style={button()} disabled={!active || selectedUnit.activations_this_turn > 0} onClick={() => activate(selectedUnit, "rest")}>Rest</button>
-            {ranged.has(selectedUnit.loadout_id) && <button style={button(!!sel.aiming)} disabled={!active || selectedUnit.fatigue >= EXHAUSTED}
-              onClick={() => select({ aiming: !sel.aiming })}>{sel.aiming ? "Cancel shooting" : "Shoot"}</button>}
+            <button style={button(sel.aiming === "charge")} disabled={!active || selectedUnit.fatigue >= EXHAUSTED}
+              onClick={() => select({ aiming: sel.aiming === "charge" ? null : "charge" })}>{sel.aiming === "charge" ? "Cancel charge" : "Charge"}</button>
+            {ranged.has(selectedUnit.loadout_id) && <button style={button(sel.aiming === "shoot")} disabled={!active || selectedUnit.fatigue >= EXHAUSTED}
+              onClick={() => select({ aiming: sel.aiming === "shoot" ? null : "shoot" })}>{sel.aiming === "shoot" ? "Cancel shooting" : "Shoot"}</button>}
           </>}
           <button style={button()} disabled={!active || selectedUnit.activations_this_turn > 0 || selectedUnit.fatigue >= EXHAUSTED}
             onClick={() => activate(selectedUnit, "manoeuvre")}>Manoeuvre (free)</button>
@@ -276,50 +289,25 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
         <div><button style={button()} disabled={!active} onClick={() => command("END_TURN", {})}>End turn</button></div>
       </div>}
       {myTurn && pendingUnit && <div style={{ ...card, display: "grid", gap: 8 }}>
-        <span>{pending?.action === "manoeuvre" ? "Manoeuvre: stay further than L from every enemy figure."
+        <span>{charging ? `Charge ${unitName(pending?.target_unit_id ?? undefined)}: the suggested placement puts the first figure in contact and closes the others in. Adjust it if you like, then confirm.`
+          : pending?.action === "manoeuvre" ? "Manoeuvre: stay further than L from every enemy figure."
           : `Move: each figure up to ${slowed ? "S (uneven or dangerous terrain)" : isMounted(game, pendingUnit) ? "L" : "M"}.`} Drag the unit, or choose Arrange figures.</span>
         <div style={row}>
           <button style={button(tool === "unit")} aria-pressed={tool === "unit"} onClick={() => setTool("unit")}>Move unit</button>
           <button style={button(tool === "figure")} aria-pressed={tool === "figure"} onClick={() => setTool("figure")}>Arrange figures</button>
-          <button style={button(true)} disabled={!active || drag !== null} onClick={() => confirmMove()}>Confirm move</button>
+          <button style={button(true)} disabled={!active || drag !== null} onClick={() => confirmMove()}>{charging ? "Confirm charge" : "Confirm move"}</button>
           <button style={button()} disabled={!active || !positions || !draftKey} onClick={() => {
             if (positions && draftKey) setDraft({ key: draftKey, positions: resetFormation(positions, pendingUnit.figures[0].radius_q,
               { x0: 0, y0: 0, x1: b.width_q, y1: b.height_q }) });
           }}>Reset formation</button>
-          <button style={button()} disabled={!active} onClick={() => setDraft(null)}>Back to start</button>
-          <button style={button()} disabled={!active} onClick={() => confirmMove(true)}>Stay in place</button>
+          <button style={button()} disabled={!active} onClick={() => setDraft(null)}>{charging ? "Back to suggestion" : "Back to start"}</button>
+          {!charging && <button style={button()} disabled={!active} onClick={() => confirmMove(true)}>Stay in place</button>}
         </div>
         <div role="status" style={{ color: hint ? "#fda4af" : theme.muted }}>{hint ?? "The server checks paths, gaps between other units' figures, and cohesion."}</div>
       </div>}
 
-      {combat && <div style={{ ...card, display: "grid", gap: 8, border: "1px solid #f59e0b" }}>
-        <strong>Shooting: {unitName(combat.attacker_unit_id)} at {unitName(combat.target_unit_id)}</strong>
-        <span>{combat.shooter_ids.length} {combat.shooter_ids.length === 1 ? "figure has" : "figures have"} range and sight:
-          {" "}{combat.starting_pool} attack {combat.starting_pool === 1 ? "die" : "dice"}, now {combat.attack_dice} (at most {2 * combat.starting_pool}).
-          {" "}Target Armour {combat.armour}{combat.cover !== "none" ? `, ${combat.cover} cover` : ""}; each defence die of {combat.save_on}+ cancels a hit.
-          {combat.defence_bonus > 0 && ` Defence bonus dice: ${combat.defence_bonus}.`}</span>
-        {combat.attack_rolls.length > 0 && <span>Attack rolls: {combat.attack_rolls.join(", ")} → {combat.hits} {combat.hits === 1 ? "hit" : "hits"}.
-          {" "}{combat.defence_rolls.length > 0 && `Defence rolls: ${combat.defence_rolls.join(", ")} → ${combat.cancelled} cancelled.`}</span>}
-        {combat.step === "abilities" && (myOpportunity ? <div style={row}>
-          <span>Your opportunity:</span>
-          {combatDice.map((d) => <button key={d.id} style={button(true)} onClick={() => command("TRIGGER_COMBAT_ABILITY", { die_id: d.id })}>
-            Combat Bonus with {d.value} (+{faceOf(game, d) === "rare" ? 2 : 1} {attacking ? "attack" : "defence"} {faceOf(game, d) === "rare" ? "dice" : "die"})</button>)}
-          {!attacking && (game.units.find((u) => u.id === combat.attacker_unit_id)?.fatigue ?? 0) > 0 &&
-            <button style={button()} onClick={() => command("USE_ENEMY_FATIGUE", {})}>Use a fatigue of the shooters: +1 Armour</button>}
-          <button style={button()} onClick={() => command("PASS_COMBAT", {})}>Pass</button>
-        </div> : <span style={{ color: theme.muted }}>Waiting for {combat.next_seat_id} (Saga abilities and fatigue; two passes in a row roll the dice).</span>)}
-        {combat.step === "casualties" && (myOpportunity ? <div style={row}>
-          <span>Choose {combat.casualties} {combat.casualties === 1 ? "casualty" : "casualties"} on the board ({casualtyIds.length} chosen); the unit must keep its chain.</span>
-          <button style={button(true)} disabled={casualtyIds.length !== combat.casualties}
-            onClick={() => command("REMOVE_CASUALTIES", { figure_ids: casualtyIds })}>Remove casualties</button>
-          <button style={button()} onClick={() => setPicked({ key: combatKey, ids: combat.suggested_casualty_ids })}>Suggest</button>
-        </div> : <span style={{ color: theme.muted }}>Waiting for {combat.defender_seat_id} to remove {combat.casualties} {combat.casualties === 1 ? "casualty" : "casualties"}.</span>)}
-      </div>}
-      {!combat && game.last_combat && <small style={{ color: theme.muted }}>
-        Last shooting: {game.last_combat.attack_rolls.join(", ") || "no dice"} against Armour {game.last_combat.armour} → {game.last_combat.hits} {game.last_combat.hits === 1 ? "hit" : "hits"};
-        {" "}defence {game.last_combat.defence_rolls.join(", ") || "none"} ({game.last_combat.save_on}+) → {game.last_combat.cancelled} cancelled;
-        {" "}{game.last_combat.casualty_ids.length} {game.last_combat.casualty_ids.length === 1 ? "casualty" : "casualties"}{game.last_combat.destroyed ? ", unit destroyed" : ""}.
-      </small>}
+      <CombatPanel game={game} seatId={seatId} canAct={canAct} theme={theme} command={command}
+        casualtyIds={casualtyIds} pickCasualties={(ids) => setPicked({ key: combatKey, ids })} unitName={unitName} />
 
       <div style={row}>
         <span style={{ color: theme.muted, fontSize: 12 }}>Grid: S (4 inches) · blue: seat-1 · orange: seat-2 · numbers: fatigue</span>
@@ -357,7 +345,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
             const shown = isPending && positions ? positions : unit.figures;
             return <g key={unit.id}>
               {unit.figures.map((f, index) => <g key={f.id} onPointerDown={(e) => startDrag(e, unit, index)}
-                onClick={() => { if (combat?.step === "casualties" && unit.id === combat.target_unit_id) toggleCasualty(f.id); else clickUnit(unit); }}
+                onClick={() => { if (chooser && unit.id === chooser.unitId) toggleCasualty(f.id); else clickUnit(unit); }}
                 style={{ cursor: isPending && active ? "grab" : "pointer" }}>
                 <circle cx={shown[index].x_q} cy={shown[index].y_q} r={f.radius_q + (highlighted ? 28 : 0)}
                   fill={isPending && hint ? "#fb7185" : SEAT_COLORS[unit.seat_id] ?? theme.accent}

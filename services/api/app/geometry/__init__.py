@@ -80,6 +80,17 @@ def segments_intersect(a1: Point, a2: Point, b1: Point, b2: Point) -> bool:
     )
 
 
+def boxes_apart(a1: Point, a2: Point, b1: Point, b2: Point, margin: int) -> bool:
+    """The segments' bounding boxes are more than ``margin`` apart on some axis, so the segments
+    are too. A cheap integer test before an exact distance."""
+    return (
+        min(a1[0], a2[0]) - margin > max(b1[0], b2[0])
+        or min(b1[0], b2[0]) - margin > max(a1[0], a2[0])
+        or min(a1[1], a2[1]) - margin > max(b1[1], b2[1])
+        or min(b1[1], b2[1]) - margin > max(a1[1], a2[1])
+    )
+
+
 def segment_distance2(a1: Point, a2: Point, b1: Point, b2: Point) -> Fraction:
     """Exact squared distance between two closed segments."""
     if segments_intersect(a1, a2, b1, b2):

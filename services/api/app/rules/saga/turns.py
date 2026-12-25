@@ -23,6 +23,7 @@ from app.protocol_generated import SagaDie, SagaUnit
 from app.rules.packs import saga_dice
 from app.rules.packs.models import BoardAbility, Pack
 from app.rules.saga.movement import circles, manoeuvre_problem, movement_problem, obstacles
+from app.rules.saga.melee import charge_problem, start_melee, suggest_charge
 from app.rules.saga.shooting import start_shooting
 from app.rules.saga.terrain import end_fatigue
 
@@ -42,6 +43,7 @@ TURN_COMMANDS = frozenset(
         "END_ORDERS",
         "ACTIVATE_UNIT",
         "MOVE_UNIT",
+        "CHARGE_UNIT",
         "END_TURN",
     }
 )
@@ -58,6 +60,8 @@ TURN_EVENTS = frozenset(
         "UNIT_MOVED",
         "FATIGUE_CHANGED",
         "ACTIVATION_RESOLVED",
+        "CHARGE_DECLARED",
+        "UNIT_CHARGED",
     }
 )
 STEP_OF_COMMAND = {
@@ -67,6 +71,7 @@ STEP_OF_COMMAND = {
     "END_ORDERS": "orders",
     "ACTIVATE_UNIT": "activation",
     "MOVE_UNIT": "activation",
+    "CHARGE_UNIT": "activation",
     "END_TURN": "activation",
 }
 STEP_NAMES = {"roll": "the start of Orders", "orders": "Orders", "activation": "Activation"}
@@ -141,6 +146,8 @@ def decide_turn(pack: Pack, state: SagaState, command: Any) -> Decision:
         return Rejection("combat_pending", "Finish the combat first.")
     if command.type == "MOVE_UNIT":
         return _move_unit(pack, state, seat, command.payload)
+    if command.type == "CHARGE_UNIT":
+        return _charge_unit(pack, state, seat, command.payload)
     if state.pending_activation is not None:
         return Rejection("activation_pending", "Finish moving the activated unit first.")
     handlers = {
@@ -276,6 +283,10 @@ def _activate(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision
             f"A unit can only {action} as its first activation of the turn.",
         )
     started = None
+    if action == "charge":
+        started = _declare_charge(pack, state, unit, payload.get("target_unit_id"))
+        if isinstance(started, Rejection):
+            return started
     if action == "shoot":
         started = start_shooting(pack, state, unit, payload.get("target_unit_id"))
         if isinstance(started, Rejection):
@@ -308,10 +319,99 @@ def _activate(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision
     return Plan(tuple(events))
 
 
+def _declare_charge(
+    pack: Pack, state: SagaState, unit: SagaUnit, target_id: Any
+) -> DomainEvent | Rejection:
+    target = next((u for u in state.units if u["id"] == target_id), None)
+    if target is None or target["seat_id"] == unit["seat_id"]:
+        return Rejection("invalid_target", "Choose an enemy unit to charge.")
+    mounted = "horse" in next(i for i in pack.loadouts if i.id == unit["loadout_id"]).equipment_ids
+    others = [
+        o for o in obstacles(pack, state.units, unit) if set(o.figures) != set(circles(target))
+    ]
+    suggestion = suggest_charge(unit["figures"], mounted, circles(target), others, state.terrain)
+    if suggestion is None:
+        return Rejection("charge_impossible", "No figure of the unit can reach the target unit.")
+    allowance = max(
+        ((int(p["x_q"]) - f["x_q"]) ** 2 + (int(p["y_q"]) - f["y_q"]) ** 2) ** 0.5
+        for p in suggestion
+        for f in unit["figures"]
+        if f["id"] == p["id"]
+    )
+    return DomainEvent(
+        "CHARGE_DECLARED",
+        {
+            "unit_id": unit["id"],
+            "target_unit_id": target["id"],
+            "suggested_figures": suggestion,
+            "allowance_q": round(allowance),
+        },
+        unit["seat_id"],
+    )
+
+
+def _charge_unit(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision:
+    if (
+        state.pending_activation is None
+        or state.pending_activation[1] != "charge"
+        or state.pending_charge is None
+    ):
+        return Rejection("no_activation", "Activate a unit to charge before charging.")
+    unit_id = state.pending_activation[0]
+    target_id = state.pending_charge[0]
+    unit = next(u for u in state.units if u["id"] == unit_id)
+    target = next(u for u in state.units if u["id"] == target_id)
+    by_id = {f["id"]: f for f in unit["figures"]}
+    order = [f["id"] for f in payload["figures"]]
+    if len(set(order)) != len(order) or set(order) != set(by_id):
+        return Rejection(
+            "invalid_move",
+            "Give a final position for every figure of the unit once, in move order.",
+        )
+    starts = [
+        Circle(by_id[f["id"]]["x_q"], by_id[f["id"]]["y_q"], by_id[f["id"]]["radius_q"])
+        for f in payload["figures"]
+    ]
+    ends = [
+        Circle(f["x_q"], f["y_q"], s.r) for f, s in zip(payload["figures"], starts, strict=True)
+    ]
+    mounted = "horse" in next(i for i in pack.loadouts if i.id == unit["loadout_id"]).equipment_ids
+    others = [
+        o for o in obstacles(pack, state.units, unit) if set(o.figures) != set(circles(target))
+    ]
+    problem = charge_problem(starts, ends, mounted, circles(target), others, state.terrain)
+    if problem:
+        return Rejection("invalid_charge", problem)
+    figures = [{"id": f["id"], "x_q": f["x_q"], "y_q": f["y_q"]} for f in payload["figures"]]
+    events = [
+        DomainEvent(
+            "UNIT_CHARGED",
+            {"unit_id": unit_id, "target_unit_id": target_id, "figures": figures},
+            seat,
+        )
+    ]
+    # Repeated-activation and terrain fatigue come before the melee (pp.30, 35, 39).
+    causes = ["repeated_activation"] if unit["move_charge_shoot_this_turn"] > 0 else []
+    fatigue = unit["fatigue"]
+    for cause in [*causes, *end_fatigue(ends, mounted, state.terrain)]:
+        if fatigue < EXHAUSTION:
+            fatigue += 1
+            events.append(_fatigue(unit, fatigue, cause))
+    moved = {
+        **unit,
+        "figures": [{**by_id[f["id"]], "x_q": f["x_q"], "y_q": f["y_q"]} for f in figures],
+    }
+    combat = start_melee(pack, moved, fatigue, target, state.terrain)  # type: ignore[arg-type]
+    events.append(DomainEvent("MELEE_STARTED", {"combat": combat}))
+    return Plan(tuple(events))
+
+
 def _move_unit(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision:
     if state.pending_activation is None:
         return Rejection("no_activation", "Activate a unit to move before moving it.")
     unit_id, action = state.pending_activation
+    if action == "charge":
+        return Rejection("charge_pending", "Confirm the charge placement first.")
     unit = next(u for u in state.units if u["id"] == unit_id)
     targets = {f["id"]: f for f in payload["figures"]}
     if len(targets) != len(payload["figures"]) or set(targets) != {
@@ -439,6 +539,22 @@ def reduce_turn(state: SagaState, event: DomainEvent) -> SagaState:
         if event.type == "UNIT_ACTIVATED" and p["action"] in ("move", "manoeuvre"):
             state = replace(state, pending_activation=(p["unit_id"], p["action"]))
         return state
+    if event.type == "CHARGE_DECLARED":
+        suggested = tuple(p["suggested_figures"])
+        return replace(
+            state,
+            pending_activation=(p["unit_id"], "charge"),
+            pending_charge=(p["target_unit_id"], suggested),
+        )
+    if event.type == "UNIT_CHARGED":
+        targets = {f["id"]: f for f in p["figures"]}
+        unit = next(u for u in state.units if u["id"] == p["unit_id"])
+        figures = [
+            {**f, "x_q": targets[f["id"]]["x_q"], "y_q": targets[f["id"]]["y_q"]}
+            for f in unit["figures"]
+        ]
+        units = _update_unit(state, p["unit_id"], figures=figures)
+        return replace(state, units=units, pending_activation=None, pending_charge=None)
     if event.type == "UNIT_MOVED":
         targets = {f["id"]: f for f in p["figures"]}
         unit = next(u for u in state.units if u["id"] == p["unit_id"])
@@ -451,7 +567,7 @@ def reduce_turn(state: SagaState, event: DomainEvent) -> SagaState:
         return replace(state, units=_update_unit(state, p["unit_id"], fatigue=p["fatigue"]))
     if event.type == "ACTIVATION_RESOLVED":
         unit = next(u for u in state.units if u["id"] == p["unit_id"])
-        counted = 1 if p["action"] in ("move", "manoeuvre", "shoot") else 0
+        counted = 1 if p["action"] in ("move", "manoeuvre", "shoot", "charge") else 0
         units = _update_unit(
             state,
             p["unit_id"],

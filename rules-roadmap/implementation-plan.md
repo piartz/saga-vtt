@@ -215,6 +215,8 @@ This is a safe default execution order, not a request for concurrent work. Speci
 2. `P10.2`: Close ranks and solid-cover consequences, both pools with explicit pre-pool figure/natural-dice limits, alternating effects/fatigue, latched exhaustion, simultaneous attack/defence handling, ordered casualty selection and contact preservation.
 3. `P10.3`: Outcome calculation, end fatigue, withdrawal obligation and validated blocked-route fallback; complete placement UI and resume at every choice.
 
+**MVP progress (2026-12-26):** M5b implements charge declaration with a server-suggested, player-adjustable placement validated for distance, paths, contact, and formation; melee pools, the alternating Combat Bonus/fatigue step, exhaustion penalty, both sides' attacks and defences with solid cover, ordered contact-keeping casualty choices, outcome, end fatigue, and block withdrawal with an opponent fallback. Close ranks, the full contact/maximal-approach solver, figure-by-figure withdrawal, and the P03.3 tolerance remain, so P10.1-P10.3 stay `in_progress`.
+
 **Touch:** charge/melee/withdrawal policies, geometry solver, ledger, UI, regression fixtures.
 
 **Exit/tests:** each R15/R18/R19 case, including failed last figure, 32 dice, early destruction versus contact break, odd closed-ranks pool, mutual annihilation, protected defender forcing retreat, blocked withdrawal and alternate separation. No completed melee leaves units illegally touching.

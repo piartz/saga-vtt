@@ -5,7 +5,7 @@
  * Run 'pnpm generate-types' to regenerate
  */
 
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 export type ActivationType = "move" | "charge" | "shoot" | "rest";
 
@@ -185,7 +185,7 @@ export interface SagaDie {
   ability_id: string | null;
 }
 
-export type SagaActivationAction = "move" | "rest" | "manoeuvre" | "shoot";
+export type SagaActivationAction = "move" | "rest" | "manoeuvre" | "shoot" | "charge";
 
 export type SagaCover = "none" | "light" | "solid";
 
@@ -214,6 +214,60 @@ export interface SagaCombat {
   suggested_casualty_ids: string[];
 }
 
+export interface SagaMeleeSide {
+  unit_id: string;
+  seat_id: string;
+  starting_pool: number;
+  attack_dice: number;
+  defence_bonus: number;
+  base_armour: number;
+  armour: number;
+  exhausted: boolean;
+  save_on: number;
+  attack_rolls: number[];
+  hits: number | null;
+  defence_rolls: number[];
+  cancelled: number | null;
+  casualties: number | null;
+  removed_ids: string[];
+  suggested_casualty_ids: string[];
+}
+
+export interface SagaMelee {
+  kind: "melee";
+  attacker_unit_id: string;
+  target_unit_id: string;
+  attacker_seat_id: string;
+  defender_seat_id: string;
+  step: "abilities" | "casualties";
+  next_seat_id: string | null;
+  passes: number;
+  defender_cover: "none" | "solid";
+  attacker: SagaMeleeSide;
+  defender: SagaMeleeSide;
+}
+
+export interface SagaMeleeSideResult {
+  attack_rolls: number[];
+  hits: number;
+  defence_rolls: number[];
+  cancelled: number;
+  casualty_ids: string[];
+}
+
+export interface SagaMeleeResult {
+  kind: "melee";
+  attacker_unit_id: string;
+  target_unit_id: string;
+  attacker: SagaMeleeSideResult;
+  defender: SagaMeleeSideResult;
+  outcome: "attacker" | "defender" | "draw";
+  destroyed_unit_ids: string[];
+  withdrawn_unit_id: string | null;
+}
+
+export type SagaAnyCombat = SagaCombat | SagaMelee;
+
 export interface SagaCombatResult {
   kind: "shooting";
   attacker_unit_id: string;
@@ -228,9 +282,17 @@ export interface SagaCombatResult {
   destroyed: boolean;
 }
 
+export interface FigureMove {
+  id: string;
+  x_q: number;
+  y_q: number;
+}
+
 export interface PendingActivation {
   unit_id: string;
-  action: "move" | "manoeuvre";
+  action: "move" | "manoeuvre" | "charge";
+  target_unit_id: string | null;
+  suggested_figures: FigureMove[];
 }
 
 export interface SagaTurn {
@@ -239,12 +301,6 @@ export interface SagaTurn {
   step: "roll" | "orders" | "activation";
   dice_to_roll: number;
   pending_activation: PendingActivation | null;
-}
-
-export interface FigureMove {
-  id: string;
-  x_q: number;
-  y_q: number;
 }
 
 export type SagaTerrainSize = "small" | "large";
@@ -287,8 +343,8 @@ export interface SagaGame {
   terrain: SagaTerrainPiece[];
   terrain_catalog: SagaTerrainType[];
   terrain_diameters: SagaTerrainDiameter[];
-  combat: SagaCombat | null;
-  last_combat: SagaCombatResult | null;
+  combat: SagaCombat | SagaMelee | null;
+  last_combat: SagaCombatResult | SagaMeleeResult | null;
   units: SagaUnit[];
   pools: SeatPool[];
 }
@@ -411,9 +467,16 @@ export type ACTIVATE_UNITPayload = {
 
 export type TRIGGER_COMBAT_ABILITYPayload = {
   die_id: string;
+  bonus?: "attack" | "defence";
 };
 
-export type USE_ENEMY_FATIGUEPayload = Record<string, never>;
+export type USE_ENEMY_FATIGUEPayload = {
+  effect?: "raise_armour" | "lower_armour";
+};
+
+export type CHARGE_UNITPayload = {
+  figures: FigureMove[];
+};
 
 export type PASS_COMBATPayload = Record<string, never>;
 
@@ -429,7 +492,7 @@ export type RESYNCPayload = {
   after_position?: number;
 };
 
-export type CommandType = "PING" | "MOVE_TOKEN" | "ACTIVATE_TOKEN" | "START_GAME" | "CHOOSE_TURN_ORDER" | "END_TURN" | "REQUEST_UNDO" | "RESPOND_UNDO_REQUEST" | "ROLL_DICE" | "CLAIM_SEAT" | "RESUME_SEAT" | "ROLL_FIRST_PLAYER" | "DECLARE_UNIT_COUNT" | "REPOSITION_DEPLOYMENT_UNIT" | "RETURN_DEPLOYMENT_UNIT" | "FINISH_DEPLOYMENT" | "DEPLOY_UNIT" | "SUBMIT_RECRUITMENT" | "PLACE_TERRAIN" | "MOVE_TERRAIN" | "DECLINE_TERRAIN" | "ROLL_SAGA_DICE" | "PLACE_SAGA_DIE" | "TRIGGER_ORDERS_ABILITY" | "END_ORDERS" | "ACTIVATE_UNIT" | "TRIGGER_COMBAT_ABILITY" | "USE_ENEMY_FATIGUE" | "PASS_COMBAT" | "REMOVE_CASUALTIES" | "MOVE_UNIT" | "RESYNC";
+export type CommandType = "PING" | "MOVE_TOKEN" | "ACTIVATE_TOKEN" | "START_GAME" | "CHOOSE_TURN_ORDER" | "END_TURN" | "REQUEST_UNDO" | "RESPOND_UNDO_REQUEST" | "ROLL_DICE" | "CLAIM_SEAT" | "RESUME_SEAT" | "ROLL_FIRST_PLAYER" | "DECLARE_UNIT_COUNT" | "REPOSITION_DEPLOYMENT_UNIT" | "RETURN_DEPLOYMENT_UNIT" | "FINISH_DEPLOYMENT" | "DEPLOY_UNIT" | "SUBMIT_RECRUITMENT" | "PLACE_TERRAIN" | "MOVE_TERRAIN" | "DECLINE_TERRAIN" | "ROLL_SAGA_DICE" | "PLACE_SAGA_DIE" | "TRIGGER_ORDERS_ABILITY" | "END_ORDERS" | "ACTIVATE_UNIT" | "TRIGGER_COMBAT_ABILITY" | "USE_ENEMY_FATIGUE" | "CHARGE_UNIT" | "PASS_COMBAT" | "REMOVE_CASUALTIES" | "MOVE_UNIT" | "RESYNC";
 
 export interface CommandEnvelope {
   kind: "COMMAND";
@@ -643,7 +706,7 @@ export type TERRAIN_DECLINEDPayload = {
 };
 
 export type SHOOTING_STARTEDPayload = {
-  combat: SagaCombat;
+  combat: SagaAnyCombat;
 };
 
 export type COMBAT_ABILITY_TRIGGEREDPayload = {
@@ -651,36 +714,36 @@ export type COMBAT_ABILITY_TRIGGEREDPayload = {
   die_id: string;
   ability_id: string;
   dice: number;
-  combat: SagaCombat;
+  combat: SagaAnyCombat;
 };
 
 export type COMBAT_FATIGUE_USEDPayload = {
   seat_id: string;
   unit_id: string;
-  combat: SagaCombat;
+  combat: SagaAnyCombat;
 };
 
 export type COMBAT_PASSEDPayload = {
   seat_id: string;
-  combat: SagaCombat;
+  combat: SagaAnyCombat;
 };
 
 export type ATTACK_ROLLEDPayload = {
   values: number[];
   hits: number;
-  combat: SagaCombat;
+  combat: SagaAnyCombat;
 };
 
 export type DEFENCE_ROLLEDPayload = {
   values: number[];
   cancelled: number;
-  combat: SagaCombat;
+  combat: SagaAnyCombat;
 };
 
 export type CASUALTIES_REMOVEDPayload = {
   unit_id: string;
   figure_ids: string[];
-  cause: "shooting";
+  cause: "shooting" | "melee";
 };
 
 export type UNIT_DESTROYEDPayload = {
@@ -689,7 +752,43 @@ export type UNIT_DESTROYEDPayload = {
 };
 
 export type COMBAT_ENDEDPayload = {
-  result: SagaCombatResult;
+  result: SagaCombatResult | SagaMeleeResult;
+};
+
+export type CHARGE_DECLAREDPayload = {
+  unit_id: string;
+  target_unit_id: string;
+  suggested_figures: FigureMove[];
+  allowance_q: number;
+};
+
+export type UNIT_CHARGEDPayload = {
+  unit_id: string;
+  target_unit_id: string;
+  figures: FigureMove[];
+};
+
+export type MELEE_STARTEDPayload = {
+  combat: SagaAnyCombat;
+};
+
+export type MELEE_ROLLEDPayload = {
+  side: "attacker" | "defender";
+  kind: "attack" | "defence";
+  values: number[];
+  combat: SagaAnyCombat;
+};
+
+export type CASUALTIES_REQUIREDPayload = {
+  seat_id: string;
+  unit_id: string;
+  count: number;
+  combat: SagaAnyCombat;
+};
+
+export type UNIT_WITHDREWPayload = {
+  unit_id: string;
+  figures: FigureMove[];
 };
 
 export type TURN_STARTEDPayload = {
@@ -749,7 +848,7 @@ export type UNIT_MOVEDPayload = {
 export type FATIGUE_CHANGEDPayload = {
   unit_id: string;
   fatigue: number;
-  reason: "rest" | "repeated_activation" | "dangerous_terrain" | "horse_terrain" | "used_by_enemy" | "unit_destroyed";
+  reason: "rest" | "repeated_activation" | "dangerous_terrain" | "horse_terrain" | "used_by_enemy" | "unit_destroyed" | "melee";
 };
 
 export type ACTIVATION_RESOLVEDPayload = {
@@ -757,7 +856,7 @@ export type ACTIVATION_RESOLVEDPayload = {
   action: SagaActivationAction;
 };
 
-export type EventType = "PONG" | "HELLO" | "PLAYER_JOINED" | "PLAYER_LEFT" | "INITIATIVE_ROLLED" | "TURN_ORDER_CHOSEN" | "GAME_STARTED" | "INITIATIVE_RESET" | "TURN_CHANGED" | "TOKEN_MOVED" | "TOKEN_ACTIVATED" | "UNDO_REQUESTED" | "UNDO_APPLIED" | "UNDO_REJECTED" | "UNDO_CANCELLED" | "DICE_ROLLED" | "ERROR" | "TABLE_SNAPSHOT" | "SEAT_CLAIMED" | "SEAT_CREDENTIAL" | "SEAT_RESUMED" | "SEAT_PRESENCE" | "GAME_PAUSED" | "GAME_RESUMED" | "COMMAND_RECEIPT" | "RECRUITMENT_SUBMITTED" | "RANDOM_DRAWN" | "FIRST_PLAYER_DETERMINED" | "UNIT_COUNT_DECLARED" | "UNIT_REPOSITIONED" | "UNIT_RETURNED" | "DEPLOYMENT_FINISHED" | "UNIT_PLACED" | "DEPLOYMENT_STAGE_CHANGED" | "PHASE_CHANGED" | "TERRAIN_PLACED" | "TERRAIN_MOVED" | "TERRAIN_DECLINED" | "SHOOTING_STARTED" | "COMBAT_ABILITY_TRIGGERED" | "COMBAT_FATIGUE_USED" | "COMBAT_PASSED" | "ATTACK_ROLLED" | "DEFENCE_ROLLED" | "CASUALTIES_REMOVED" | "UNIT_DESTROYED" | "COMBAT_ENDED" | "TURN_STARTED" | "TURN_STEP_CHANGED" | "SAGA_DICE_RECLAIMED" | "SAGA_DICE_ROLLED" | "SAGA_DIE_PLACED" | "ORDERS_ABILITY_TRIGGERED" | "ORDERS_ENDED" | "UNIT_ACTIVATED" | "UNIT_MOVED" | "FATIGUE_CHANGED" | "ACTIVATION_RESOLVED";
+export type EventType = "PONG" | "HELLO" | "PLAYER_JOINED" | "PLAYER_LEFT" | "INITIATIVE_ROLLED" | "TURN_ORDER_CHOSEN" | "GAME_STARTED" | "INITIATIVE_RESET" | "TURN_CHANGED" | "TOKEN_MOVED" | "TOKEN_ACTIVATED" | "UNDO_REQUESTED" | "UNDO_APPLIED" | "UNDO_REJECTED" | "UNDO_CANCELLED" | "DICE_ROLLED" | "ERROR" | "TABLE_SNAPSHOT" | "SEAT_CLAIMED" | "SEAT_CREDENTIAL" | "SEAT_RESUMED" | "SEAT_PRESENCE" | "GAME_PAUSED" | "GAME_RESUMED" | "COMMAND_RECEIPT" | "RECRUITMENT_SUBMITTED" | "RANDOM_DRAWN" | "FIRST_PLAYER_DETERMINED" | "UNIT_COUNT_DECLARED" | "UNIT_REPOSITIONED" | "UNIT_RETURNED" | "DEPLOYMENT_FINISHED" | "UNIT_PLACED" | "DEPLOYMENT_STAGE_CHANGED" | "PHASE_CHANGED" | "TERRAIN_PLACED" | "TERRAIN_MOVED" | "TERRAIN_DECLINED" | "SHOOTING_STARTED" | "COMBAT_ABILITY_TRIGGERED" | "COMBAT_FATIGUE_USED" | "COMBAT_PASSED" | "ATTACK_ROLLED" | "DEFENCE_ROLLED" | "CASUALTIES_REMOVED" | "UNIT_DESTROYED" | "COMBAT_ENDED" | "CHARGE_DECLARED" | "UNIT_CHARGED" | "MELEE_STARTED" | "MELEE_ROLLED" | "CASUALTIES_REQUIRED" | "UNIT_WITHDREW" | "TURN_STARTED" | "TURN_STEP_CHANGED" | "SAGA_DICE_RECLAIMED" | "SAGA_DICE_ROLLED" | "SAGA_DIE_PLACED" | "ORDERS_ABILITY_TRIGGERED" | "ORDERS_ENDED" | "UNIT_ACTIVATED" | "UNIT_MOVED" | "FATIGUE_CHANGED" | "ACTIVATION_RESOLVED";
 
 export interface EventEnvelope {
   kind: "EVENT";
