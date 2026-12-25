@@ -380,6 +380,8 @@
           }
         ],
         "combat": null,
+        "losses": [],
+        "result": null,
         "last_combat": null,
         "terrain_diameters": [
           {
@@ -2728,6 +2730,21 @@
           }
         ],
         "combat": null,
+        "losses": [
+          {
+            "seat_id": "seat-2",
+            "profile_id": "warlord",
+            "figures": 1,
+            "units_destroyed": 1
+          },
+          {
+            "seat_id": "seat-2",
+            "profile_id": "warriors",
+            "figures": 1,
+            "units_destroyed": 0
+          }
+        ],
+        "result": null,
         "last_combat": {
           "armour": 5,
           "attack_rolls": [

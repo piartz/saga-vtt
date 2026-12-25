@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
+import { load } from "./load.mjs";
 
-const source = await readFile(new URL("../src/ui/deploymentDraft.ts", import.meta.url), "utf8");
-const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { formationAt, dragFormation, placementHint, referenceFigure, resetFormation, sizeProblem, poolUnitRange } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const { formationAt, dragFormation, placementHint, referenceFigure, resetFormation, sizeProblem, poolUnitRange } = await load("deploymentDraft");
 const board = { width: 12192, height: 9144 };
 const zone = { seat_id: "seat-1", x_min_q: 0, y_min_q: 1016, x_max_q: 12192, y_max_q: 3048 };
 

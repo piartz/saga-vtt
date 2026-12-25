@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 8
+PROTOCOL_VERSION = 9
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -137,7 +137,7 @@ class SagaDeployment(TypedDict):
     zones: List[DeploymentZone]
     terrain_final_offer: bool
 
-SagaPhase = Literal["recruitment", "deployment", "pregame", "battle"]
+SagaPhase = Literal["recruitment", "deployment", "pregame", "battle", "ended"]
 SagaFace = Literal["normal", "uncommon", "rare"]
 class SagaBoardAbility(TypedDict):
     id: str
@@ -286,6 +286,27 @@ class SagaTerrainPiece(TypedDict):
     y_q: int
     radius_q: int
 
+class SagaLoss(TypedDict):
+    seat_id: str
+    profile_id: str
+    figures: int
+    units_destroyed: int
+
+class SagaScore(TypedDict):
+    seat_id: str
+    points: int
+    heroes: int
+    hearthguards: int
+    warriors: int
+    levies: int
+    destroyed_units: int
+
+class SagaResult(TypedDict):
+    reason: Literal["turn_limit", "no_saga_dice", "concession"]
+    winner_seat_id: str | None
+    turns_played: int
+    scores: List[SagaScore]
+
 class SagaGame(TypedDict):
     pack_id: str
     pack_version: str
@@ -300,6 +321,8 @@ class SagaGame(TypedDict):
     terrain_catalog: List[SagaTerrainType]
     terrain_diameters: List[SagaTerrainDiameter]
     combat: SagaCombat | SagaMelee | None
+    losses: List[SagaLoss]
+    result: SagaResult | None
     last_combat: SagaCombatResult | SagaMeleeResult | None
     units: List[SagaUnit]
     pools: List[SeatPool]
@@ -389,6 +412,9 @@ class MOVE_TERRAINPayload(TypedDict):
 class DECLINE_TERRAINPayload(TypedDict):
     pass
 
+class CONCEDEPayload(TypedDict):
+    pass
+
 class ROLL_SAGA_DICEPayload(TypedDict):
     reclaim_die_ids: List[str]
 
@@ -430,7 +456,7 @@ class MOVE_UNITPayload(TypedDict):
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "CHARGE_UNIT", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "CONCEDE", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "CHARGE_UNIT", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
 
 
 # Event Payloads
@@ -671,6 +697,9 @@ class UNIT_WITHDREWPayload(TypedDict):
     unit_id: str
     figures: List[FigureMove]
 
+class GAME_ENDEDPayload(TypedDict):
+    result: SagaResult
+
 class TURN_STARTEDPayload(TypedDict):
     turn: int
     seat_id: str
@@ -722,7 +751,7 @@ class ACTIVATION_RESOLVEDPayload(TypedDict):
     unit_id: str
     action: SagaActivationAction
 
-EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "SHOOTING_STARTED", "COMBAT_ABILITY_TRIGGERED", "COMBAT_FATIGUE_USED", "COMBAT_PASSED", "ATTACK_ROLLED", "DEFENCE_ROLLED", "CASUALTIES_REMOVED", "UNIT_DESTROYED", "COMBAT_ENDED", "CHARGE_DECLARED", "UNIT_CHARGED", "MELEE_STARTED", "MELEE_ROLLED", "CASUALTIES_REQUIRED", "UNIT_WITHDREW", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
+EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "SHOOTING_STARTED", "COMBAT_ABILITY_TRIGGERED", "COMBAT_FATIGUE_USED", "COMBAT_PASSED", "ATTACK_ROLLED", "DEFENCE_ROLLED", "CASUALTIES_REMOVED", "UNIT_DESTROYED", "COMBAT_ENDED", "CHARGE_DECLARED", "UNIT_CHARGED", "MELEE_STARTED", "MELEE_ROLLED", "CASUALTIES_REQUIRED", "UNIT_WITHDREW", "GAME_ENDED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
 
 
 # The protocol schema itself, for runtime validation.
@@ -731,7 +760,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 8,
+    "protocol_version": 9,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -1414,7 +1443,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "recruitment",
                 "deployment",
                 "pregame",
-                "battle"
+                "battle",
+                "ended"
             ]
         },
         "SagaFace": {
@@ -2324,6 +2354,114 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
             },
             "additionalProperties": False
         },
+        "SagaLoss": {
+            "type": "object",
+            "required": [
+                "seat_id",
+                "profile_id",
+                "figures",
+                "units_destroyed"
+            ],
+            "properties": {
+                "seat_id": {
+                    "type": "string"
+                },
+                "profile_id": {
+                    "type": "string"
+                },
+                "figures": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "units_destroyed": {
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaScore": {
+            "type": "object",
+            "required": [
+                "seat_id",
+                "points",
+                "heroes",
+                "hearthguards",
+                "warriors",
+                "levies",
+                "destroyed_units"
+            ],
+            "properties": {
+                "seat_id": {
+                    "type": "string"
+                },
+                "points": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "heroes": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "hearthguards": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "warriors": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "levies": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "destroyed_units": {
+                    "type": "integer",
+                    "minimum": 0
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaResult": {
+            "type": "object",
+            "required": [
+                "reason",
+                "winner_seat_id",
+                "turns_played",
+                "scores"
+            ],
+            "properties": {
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "turn_limit",
+                        "no_saga_dice",
+                        "concession"
+                    ]
+                },
+                "winner_seat_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "turns_played": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "scores": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaScore"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
         "SagaGame": {
             "type": "object",
             "required": [
@@ -2342,7 +2480,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "terrain_catalog",
                 "terrain_diameters",
                 "combat",
-                "last_combat"
+                "last_combat",
+                "losses",
+                "result"
             ],
             "properties": {
                 "pack_id": {
@@ -2409,6 +2549,22 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         },
                         {
                             "$ref": "#/definitions/SagaMelee"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "losses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaLoss"
+                    }
+                },
+                "result": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/SagaResult"
                         },
                         {
                             "type": "null"
@@ -2803,6 +2959,14 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
             }
         },
         "DECLINE_TERRAIN": {
+            "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": False
+            }
+        },
+        "CONCEDE": {
             "payload": {
                 "type": "object",
                 "required": [],
@@ -4218,6 +4382,20 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "items": {
                             "$ref": "#/definitions/FigureMove"
                         }
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "GAME_ENDED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "result"
+                ],
+                "properties": {
+                    "result": {
+                        "$ref": "#/definitions/SagaResult"
                     }
                 },
                 "additionalProperties": False

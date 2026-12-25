@@ -346,6 +346,8 @@
           }
         ],
         "combat": null,
+        "losses": [],
+        "result": null,
         "last_combat": null,
         "terrain_diameters": [
           {
@@ -1705,6 +1707,8 @@
           }
         ],
         "combat": null,
+        "losses": [],
+        "result": null,
         "last_combat": null,
         "terrain_diameters": [
           {

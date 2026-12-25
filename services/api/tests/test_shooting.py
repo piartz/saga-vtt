@@ -16,6 +16,7 @@ from app.engine import Accepted, Command, InMemoryEventStore
 from app.geometry import INCH
 from app.rules.saga import GameConfig, project, saga_engine
 from app.rules.saga.deployment import BANDS
+from app.rules.saga.scoring import score
 from app.rules.saga.shooting import can_see, cover, shooters, suggest_casualties
 from test_deployment import PACK, place_terrain
 
@@ -218,6 +219,10 @@ def test_a_full_turn_of_shooting_with_bonuses_fatigue_choice_and_destruction() -
     assert engine.state.rules.combat is None
     assert engine.state.rules.last_combat["casualty_ids"] == []
     assert unit_by_id(engine, bows["id"])["fatigue"] == 1
+    # The loss ledger feeds massacre points: one Warrior and the whole Warlord unit.
+    losses = {(e["seat_id"], e["profile_id"]): (e["figures"], e["units_destroyed"]) for e in engine.state.rules.ledger}
+    assert losses == {("seat-2", "warlord"): (1, 1), ("seat-2", "warriors"): (1, 0)}
+    assert score(PACK, engine.state.rules.ledger, "seat-1")["points"] == 4 + 1 + 1
     # Every event and the projection match the schema, and replay rebuilds the same game.
     assert (
         schema_error(

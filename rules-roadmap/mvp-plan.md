@@ -117,3 +117,23 @@ Deliberate limits:
 - Withdrawal translates the unit as a block instead of moving figure by figure.
 
 Validation: `services/api/tests/test_melee.py` plays a charge after a move (repeated fatigue before the melee), refuses an unreachable target and an illegal placement, checks pools and Armour, enemy-fatigue Armour reduction, a defence Combat Bonus, scripted rolls for both sides, the defender's contact-keeping casualty choice, the attacker's choice, the outcome, end-of-combat fatigue, and withdrawal out of contact; a draw sends the attacker back, and a wiped-out defender leaves no withdrawal (with the attacker still choosing its own loss). A 300-melee random simulation matched the expected hit and loss rates and found the empty-enemy suggestion bug fixed here. `apps/web/tests/melee.test.mjs` mirrors a server-produced fixture. Browser runs (Chrome): two moves then a charge, the suggested placement confirmed, both sides passing or using Combat Bonus, casualty choices on both sides, a draw with the attacker withdrawing and a win with the defender withdrawing.
+
+## M6 status (end of game)
+
+Done (2026-12-26). With M6 the MVP is playable end to end with basic rules: recruitment, terrain, deployment, pregame dice, Orders and Activation, movement, shooting, charges, melee, withdrawal, fatigue, and the end of the game.
+
+- A loss ledger records every figure slain and unit destroyed, per seat and profile.
+- The game ends after six player turns each, when a warband about to start its turn generates no SAGA dice (its opponent wins; losing the Warlord alone does not end the game), or when either seat concedes (any time, even out of turn).
+- Massacre points: 4 per enemy Hero, 1 per Hearthguard, half the Warriors and a third of the Levies (each rounded up on the class total), and 1 per entirely destroyed unit. At the turn limit a side wins with at least 8 points and a lead of 2; anything else is a draw.
+- Web: turn count out of 12, the live score, a Concede button with confirmation, and a result screen with each side's points by category above the final board.
+- Protocol v9.
+
+Deliberate limits and open points:
+- The Warlord counts as a unit for the destroyed-unit bonus, so killing it scores 4 + 1 (literal p.49; confirm).
+- No mercenary or Legendary scoring (the generic pack has neither), no battlefield chaos, no rematch.
+
+Validation: `services/api/tests/test_end_of_game.py` covers class-level rounding (five Warriors split across two units score three), own losses never scoring, the 7-0/8-7/8-6 thresholds, the twelve-turn end and refused play afterwards, zero generation (three Warriors on the table) versus a lost Warlord, and concession out of turn; `test_shooting.py` checks the ledger after a shooting turn. `apps/web/tests/end.test.mjs` mirrors a concession and the ledger and checks the live score. Browser runs (Chrome): twelve turns ending in a 0-0 draw on both screens, and a concession through the confirmation dialog.
+
+## After the MVP
+
+Iterate along the implementation plan's packages: close ranks and full combat depth (P09-P10), reactions and fatigue cancellation (P05, P08.1), Warlord and equipment special rules (P11), full geometry and shaped terrain (P03, P04), the remaining setup options (P07), and durable games (P14).

@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
+import { load } from "./load.mjs";
 
 // The actual pure view reducer, checked against a shooting turn produced by the server tests.
-const source = await readFile(new URL("../src/ui/sagaView.ts", import.meta.url), "utf8");
-const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { deriveSagaView } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const { deriveSagaView } = await load("sagaView");
 const fixture = JSON.parse(await readFile(new URL("./fixtures/shooting.json", import.meta.url), "utf8"));
 const index = (type, from = 0) => fixture.events.findIndex((e, i) => i >= from && e.type === type);
 const viewAfter = (i) => deriveSagaView([fixture.initial, ...fixture.events.slice(0, i + 1)]);

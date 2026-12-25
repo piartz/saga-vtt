@@ -1,22 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
+import { load } from "./load.mjs";
 
-// Transpile a source module to a data: URL, rewriting relative imports to already-built modules.
-async function moduleUrl(name, imports = {}) {
-  let source = await readFile(new URL(`../src/ui/${name}.ts`, import.meta.url), "utf8");
-  for (const [from, to] of Object.entries(imports)) source = source.replaceAll(`"${from}"`, `"${to}"`);
-  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-  return `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`;
-}
-
-const { deriveSagaView } = await import(await moduleUrl("sagaView"));
-const draft = await moduleUrl("deploymentDraft");
-const terrain = await moduleUrl("terrainDraft");
-const { activatableUnits, moveHint, payableAbilities } = await import(
-  await moduleUrl("movementDraft", { "./deploymentDraft": draft, "./terrainDraft": terrain }));
-const { catalogProblem, moveSlowed, terrainPositionHint } = await import(terrain);
+const { deriveSagaView } = await load("sagaView");
+const { activatableUnits, moveHint, payableAbilities } = await load("movementDraft");
+const { catalogProblem, moveSlowed, terrainPositionHint } = await load("terrainDraft");
 const fixture = JSON.parse(await readFile(new URL("./fixtures/battle.json", import.meta.url), "utf8"));
 const index = (type, from = 0) => fixture.events.findIndex((e, i) => i >= from && e.type === type);
 const viewAfter = (i) => deriveSagaView([fixture.initial, ...fixture.events.slice(0, i + 1)]);

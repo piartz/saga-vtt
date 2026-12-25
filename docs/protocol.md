@@ -351,6 +351,16 @@ Turn errors: `wrong_phase`, `not_your_turn`, `wrong_step`, `activation_pending`,
 - Ability step as for shooting, alternating from the attacker, with `melee` timing: `TRIGGER_COMBAT_ABILITY {die_id, bonus:"attack"|"defence"}`; `USE_ENEMY_FATIGUE {effect:"raise_armour"|"lower_armour"}` (either side; removes one fatigue from the opposing unit; Armour stays 2..6); `PASS_COMBAT`. Two passes roll, in order, the attacker's attacks, the defender's attacks (each die at or above the opposing Armour hits; -1 to every die for a unit exhausted at the start), then each side's defence (one die per hit suffered plus bonus dice): `RANDOM_DRAWN` `melee.attack.attacker` / `melee.attack.defender` / `melee.defence.attacker` / `melee.defence.defender`, each followed by `MELEE_ROLLED {side, kind, values, combat}`.
 - Casualties, defender first: when a side loses some but not all figures, `CASUALTIES_REQUIRED {seat_id, unit_id, count, combat}` and that seat sends `REMOVE_CASUALTIES {figure_ids}` (chain kept, and a figure kept in contact when the suggestion manages to). Then: the outcome (more losses inflicted wins; wiping out the enemy wins; both wiped out or equal losses is a draw), `UNIT_DESTROYED` with fatigue for friends within S, end-of-combat fatigue for each surviving unit (`reason:"melee"`), and `UNIT_WITHDREW {unit_id, figures}`: the loser (the attacker on a draw, or when the defender in solid cover is not outnumbered) moves S directly away, else in another direction or shorter; if it cannot, the opponent steps back just enough. No withdrawal when a unit was destroyed. `COMBAT_ENDED {result}` (`kind:"melee"`, both sides' rolls and losses, `outcome`, `destroyed_unit_ids`, `withdrawn_unit_id`) and `ACTIVATION_RESOLVED {action:"charge"}` close it.
 
+### SAGA end of game (MVP M6)
+
+- `game.losses`: the loss ledger, one entry per seat and profile: `{seat_id (the losing seat), profile_id, figures, units_destroyed}`, from `CASUALTIES_REMOVED` and `UNIT_DESTROYED`.
+- The game ends (`PHASE_CHANGED {phase:"ended"}`, then `GAME_ENDED {result}`) when:
+  - `END_TURN` finishes the twelfth player turn (six each): `reason:"turn_limit"`, winner by massacre points;
+  - a player turn is about to start and that warband generates no SAGA dice: `reason:"no_saga_dice"`, the opponent wins (losing the Warlord alone does not end the game);
+  - either seat sends `CONCEDE {}`, at any time and even out of turn: `reason:"concession"`, the opponent wins.
+- `game.result` (null until then): `{reason, winner_seat_id (null for a draw), turns_played, scores}`; each score is `{seat_id, points, heroes, hearthguards, warriors, levies, destroyed_units}` from the enemy's losses: 4 per Hero (the Warlord included), 1 per Hearthguard, half the Warriors and a third of the Levies (each rounded up on the class total), and 1 per entirely destroyed unit. A side wins at the turn limit with at least 8 points and a lead of at least 2; otherwise it is a draw.
+- After the end every command is refused with `game_over`.
+
 ## Errors
 Every `ERROR.payload` has a human-readable `message` and a stable `code`, plus `client_msg_id` when the command had one. Clients should branch on `code`, not on `message`.
 
@@ -376,7 +386,7 @@ Every `ERROR.payload` has a human-readable `message` and a stable `code`, plus `
 Rules runtimes add their own codes for their rejections.
 
 ## Versioning
-The protocol version lives in `schemas/protocol.json` (`protocol_version`, currently `8`). Both generators emit it as `PROTOCOL_VERSION`, and `HELLO` and `POST /games` report it.
+The protocol version lives in `schemas/protocol.json` (`protocol_version`, currently `9`). Both generators emit it as `PROTOCOL_VERSION`, and `HELLO` and `POST /games` report it.
 - Clients connect to `/games/{game_id}/ws?protocol_version=N`; the web client does.
 - A different `N` gets a private `ERROR` (`protocol_version_mismatch`) and the socket closes with code 4400 before the client joins a room.
 - Omitting the parameter is still accepted, for tools and tests.
@@ -388,3 +398,4 @@ The protocol version lives in `schemas/protocol.json` (`protocol_version`, curre
 - Version 6 adds the `terrain` deployment stage, `game.terrain`, `terrain_catalog`, `terrain_diameters`, `deployment.terrain_final_offer`, the terrain commands and events, and the terrain fatigue reasons. Start a fresh development room.
 - Version 7 adds shooting: the `shoot` action with `target_unit_id`, `game.combat` and `game.last_combat`, the combat commands and events, and the `used_by_enemy`/`unit_destroyed` fatigue reasons. Start a fresh development room.
 - Version 8 adds charges and melee: the `charge` action, `CHARGE_UNIT`, `pending_activation.target_unit_id`/`suggested_figures`, `SagaMelee`/`SagaMeleeResult` in `combat`/`last_combat`, the melee events, `bonus`/`effect` options on the combat commands, and the `melee` fatigue reason. Start a fresh development room.
+- Version 9 adds the end of game: the `ended` phase, `game.losses`, `game.result`, `CONCEDE`, and `GAME_ENDED`. Start a fresh development room.

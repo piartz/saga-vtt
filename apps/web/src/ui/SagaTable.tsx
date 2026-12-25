@@ -267,7 +267,7 @@ export function SagaTable({ gameId, events, send, theme, apiBaseUrl, connected }
           ))}
         </section>
       )}
-      {game && (game.phase === "pregame" || game.phase === "battle") && <SagaBattle
+      {game && (game.phase === "pregame" || game.phase === "battle" || game.phase === "ended") && <SagaBattle
         game={game} seatId={view.selfSeatId} canAct={canAct} apiBaseUrl={apiBaseUrl}
         theme={theme} command={command} lastError={view.lastError}
       />}

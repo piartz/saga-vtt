@@ -1,8 +1,9 @@
 // Pure derivation of the enforced SAGA table view from the event log (no React).
 import type {
-  EventEnvelope, FigureCount, FigureMove, SagaAnyCombat, SagaDie, SagaGame, SagaTerrainPiece, SagaUnit,
+  EventEnvelope, FigureCount, FigureMove, SagaAnyCombat, SagaDie, SagaGame, SagaResult, SagaTerrainPiece, SagaUnit,
   SeatState, TableStatus,
 } from "../protocol.generated";
+import { recordLoss } from "./scoring";
 
 export type SagaView = {
   snapshotSeq: number;
@@ -285,11 +286,24 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
       case "CASUALTIES_REMOVED":
         if (view.game) {
           const gone = new Set(p.figure_ids as string[]);
+          const hit = view.game.units.find((u) => u.id === p.unit_id);
+          if (hit) view.game.losses = recordLoss(view.game.losses, hit.seat_id, hit.profile_id, gone.size, 0);
           updateUnit(view.game, p.unit_id, (unit) => ({ ...unit, figures: unit.figures.filter((f) => !gone.has(f.id)) }));
         }
         break;
       case "UNIT_DESTROYED":
-        if (view.game) view.game.units = view.game.units.filter((u) => u.id !== p.unit_id);
+        if (view.game) {
+          const lost = view.game.units.find((u) => u.id === p.unit_id);
+          if (lost) view.game.losses = recordLoss(view.game.losses, lost.seat_id, lost.profile_id, 0, 1);
+          view.game.units = view.game.units.filter((u) => u.id !== p.unit_id);
+        }
+        break;
+      case "GAME_ENDED":
+        if (view.game) {
+          view.game.result = structuredClone(p.result as SagaResult);
+          view.game.combat = null;
+          if (view.game.turn) view.game.turn = { ...view.game.turn, pending_activation: null };
+        }
         break;
       case "COMBAT_ENDED":
         if (view.game) {
