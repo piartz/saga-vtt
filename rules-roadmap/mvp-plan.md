@@ -10,7 +10,7 @@ Each MVP slice is a thin vertical cut: server rules, protocol, and a minimal web
 | M2 | Deployment: form units from the pool, place figures in deployment zones following the Clash sequence, unit formation checks | P02.2, P03, P07, P13 | Method A only; fixed round bases; deployment formation only; no terrain yet |
 | M3 | Turn loop: first player, Orders (generate and roll SAGA dice, place them on the generic board, Activation Pool), Activation (spend a die to activate, move or rest), fatigue and exhaustion, end turn | P05, P06, P08 | No reactions or cancellation; no Warlord special rules |
 | M4 | Terrain: place a small terrain set at setup; movement limits and cover from terrain | P04 | Circular footprints; height and cover recorded for M5 |
-| M5 | Combat: charge into contact, melee and shooting with Aggression, Armour, Combat Bonus, casualties, and combat fatigue | P09, P10 | No close ranks; simplified casualty selection |
+| M5 | Combat, in two parts: M5a shooting, M5b charges, melee, and withdrawal, with Aggression, Armour, Combat Bonus, casualties, and combat fatigue | P09, P10 | No close ranks; centre-to-centre sight |
 | M6 | End of game: Clash turn limit and scoring, result screen | P13 | Clash only |
 
 After M6 the game is playable end to end with basic rules. Iteration then follows the implementation plan's packages in dependency order: special rules (P11), reactions and cancellation (P05), and full geometry (P03).
@@ -83,3 +83,21 @@ Deliberate limits:
 - No impassable terrain (no Clash preset uses it) and no battlefield chaos options.
 
 Validation: `services/api/tests/test_terrain.py` covers setup alternation, catalog counts and sizes, one large per type, exact S spacing, the three-piece threshold, exact M moves, the final offer and decline, locking, whole-unit S slowing for crossing/starting/ending (hill excluded), horses losing L, manoeuvres in open terrain only, and dangerous/horse fatigue only at the end of a move. The web fixtures include terrain setup; `battle.test.mjs` and `sagaView.test.mjs` check terrain previews and the setup mirror. Browser run (Chrome via Playwright): terrain placement with a refused too-close piece, a move, the final piece, deployment around terrain, and a mounted unit slowed to S in fields.
+
+## M5a status (shooting)
+
+M5 is split in two: M5a shooting (this part) builds the combat pool, Saga ability window, rolls, and casualty choice; M5b adds charges, melee, and withdrawal on the same machinery.
+
+Done (2026-12-25):
+- A unit with a ranged weapon (Levies with bows, range L) activates to shoot one enemy unit. Figures with the target within L and in sight shoot: ceil(figures x 1/2), at most 8 dice. Sight is blocked by other bases (including target figures in front), by the space between figures of a third unit at any distance, and by passing through high terrain; seeing into or out of high terrain is fine, low terrain never blocks.
+- Saga ability step: alternating from the attacker, either player may use Combat Bonus (+1 die, +2 with a rare die; attack dice capped at twice the pool), the defender may spend one of the shooters' fatigue for +1 Armour, or pass; two passes in a row roll the dice. The defender acts out of turn from the same panel.
+- Attack dice hit on the target's shooting Armour or more (solid cover +1, at most 6); one defence die per hit plus bonus dice cancels on 4+, or 3+ with the whole unit in cover (never for horses). The defender chooses casualties, keeping the unit's chain, with a suggestion preselected (furthest from the shooters).
+- A destroyed unit leaves the table and every friendly unit within S of its last positions gains a fatigue. Shooting after another move/charge/shoot that turn costs a fatigue afterwards.
+- Protocol v7.
+
+Deliberate limits:
+- Sight and range use base centres for the line and base edges for range; P09.1 will check base-to-base sight lines.
+- The generic board has no rerolls or other combat abilities; only Combat Bonus and fatigue use exist.
+- Losses are not yet recorded per figure for scoring (M6).
+
+Validation: `services/api/tests/test_shooting.py` plays a scripted turn: exact-L range, the four-figure pool, Combat Bonus caps, defender Combat Bonus, casualty choice and refusals, a destroyed Warlord tiring nearby Warriors, repeated-shooting fatigue, and fatigue use for +1 Armour, with schema checks and replay. It also covers sight (front figures, third-unit gaps beyond movement's threshold, high versus low terrain, seeing out of woods), cover (whole unit, solid +1, horses none), and chain-keeping casualty suggestions. `apps/web/tests/shooting.test.mjs` mirrors a server-produced shooting fixture. Browser run (Chrome): bows move then shoot, both sides use Combat Bonus, two passes roll, the defender removes suggested casualties.

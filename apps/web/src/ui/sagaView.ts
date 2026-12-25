@@ -1,6 +1,7 @@
 // Pure derivation of the enforced SAGA table view from the event log (no React).
 import type {
-  EventEnvelope, FigureCount, FigureMove, SagaDie, SagaGame, SagaTerrainPiece, SagaUnit, SeatState, TableStatus,
+  EventEnvelope, FigureCount, FigureMove, SagaCombat, SagaCombatResult, SagaDie, SagaGame, SagaTerrainPiece, SagaUnit,
+  SeatState, TableStatus,
 } from "../protocol.generated";
 
 export type SagaView = {
@@ -208,7 +209,7 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
       case "UNIT_ACTIVATED":
         if (view.game) {
           if (typeof p.die_id === "string") updateDice(view.game, [p.die_id], toAvailable);
-          if (p.action !== "rest" && view.game.turn) view.game.turn = {
+          if ((p.action === "move" || p.action === "manoeuvre") && view.game.turn) view.game.turn = {
             ...view.game.turn,
             pending_activation: { unit_id: p.unit_id as string, action: p.action as "move" | "manoeuvre" },
           };
@@ -231,13 +232,41 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
         break;
       case "ACTIVATION_RESOLVED":
         if (view.game) {
-          const counted = p.action === "move" || p.action === "manoeuvre" ? 1 : 0;
+          const counted = p.action === "move" || p.action === "manoeuvre" || p.action === "shoot" ? 1 : 0;
           updateUnit(view.game, p.unit_id, (unit) => ({
             ...unit,
             activations_this_turn: unit.activations_this_turn + 1,
             move_charge_shoot_this_turn: unit.move_charge_shoot_this_turn + counted,
           }));
           if (view.game.turn) view.game.turn = { ...view.game.turn, pending_activation: null };
+        }
+        break;
+      case "SHOOTING_STARTED":
+      case "COMBAT_FATIGUE_USED":
+      case "COMBAT_PASSED":
+      case "ATTACK_ROLLED":
+      case "DEFENCE_ROLLED":
+        if (view.game) view.game.combat = structuredClone(p.combat as SagaCombat);
+        break;
+      case "COMBAT_ABILITY_TRIGGERED":
+        if (view.game) {
+          view.game.combat = structuredClone(p.combat as SagaCombat);
+          updateDice(view.game, [p.die_id as string], toAvailable);
+        }
+        break;
+      case "CASUALTIES_REMOVED":
+        if (view.game) {
+          const gone = new Set(p.figure_ids as string[]);
+          updateUnit(view.game, p.unit_id, (unit) => ({ ...unit, figures: unit.figures.filter((f) => !gone.has(f.id)) }));
+        }
+        break;
+      case "UNIT_DESTROYED":
+        if (view.game) view.game.units = view.game.units.filter((u) => u.id !== p.unit_id);
+        break;
+      case "COMBAT_ENDED":
+        if (view.game) {
+          view.game.combat = null;
+          view.game.last_combat = structuredClone(p.result as SagaCombatResult);
         }
         break;
       case "COMMAND_RECEIPT":

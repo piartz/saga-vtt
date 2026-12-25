@@ -201,6 +201,8 @@ This is a safe default execution order, not a request for concurrent work. Speci
 2. `P09.2`: Initial/bonus pool caps, ability/fatigue window, ordered attack/defence RNG/effects, automatic hits, cover and Armour.
 3. `P09.3`: Prevention extension hooks, owned casualty choices/cohesion, loss/destruction ledger, post-shoot fatigue and complete combat summary. Special prevention implementations arrive P11.
 
+**MVP progress (2026-12-25):** M5a implements single-target shooting with range and centre-line sight (bases, third-unit hulls, high terrain), the capped pool, the alternating Combat Bonus/fatigue window, attack/defence rolls with cover and solid-cover Armour, defender-chosen chain-keeping casualties, destruction fatigue, and the combat UI. Base-to-base sight, rerolls/other effects, unitless shooting, and the per-figure loss ledger remain, so P09.1-P09.3 stay `in_progress`.
+
 **Touch:** shooting resolver, dice/effects/casualties, UI target/combat/casualty controls, focused WS tests.
 
 **Exit/tests:** scripted dice make expected losses; stage caps and fractional aggression; no sight after reaction cancels without refund; choose out-of-range casualty; no client-defined hit totals; reconnect in every step; unitless restrictions. A deterministic fixture battle can finish a shot with no manual intervention.

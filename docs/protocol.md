@@ -335,6 +335,14 @@ Commands (active seat only, with the usual dedupe ID and expected version):
 
 Turn errors: `wrong_phase`, `not_your_turn`, `wrong_step`, `activation_pending`, `no_activation`, `invalid_die`, `unknown_ability`, `wrong_face`, `no_trigger_in_pregame`, `unsupported_ability`, `dice_unplaced`, `invalid_unit`, `wrong_ability`, `exhausted`, `already_activated`, `manoeuvre_blocked`, `invalid_move`. M3 has no reactions, fatigue cancellation, Warlord special rules, charges, shooting, terrain, or turn limit; see `rules-roadmap/mvp-plan.md`.
 
+### SAGA shooting (MVP M5a)
+
+- `ACTIVATE_UNIT {unit_id, action:"shoot", die_id, target_unit_id}`: a unit with a ranged weapon (generic pack: Levies with bows, range L) activates to shoot one enemy unit. Figures with the target within range (base edge to base edge) and in sight form the pool: ceil(figures x shooting Aggression), at most 8. Sight runs between base centres and is blocked by every base except the shooting unit's and the chosen target figure, by the space between figures of any third unit (the hull of its figure centres, any distance), and by passing through high terrain. Emits `UNIT_ACTIVATED` then `SHOOTING_STARTED {combat}`. Refusals: `cannot_shoot`, `invalid_target`, `no_line_of_sight`, plus the usual activation refusals.
+- `game.combat` (null outside a combat): `kind`, attacker/target unit and seat IDs, `shooter_ids`, `step` (`abilities` or `casualties`), `next_seat_id`, `passes`, `starting_pool`, `attack_dice` (with bonuses, at most twice the pool), `defence_bonus`, `base_armour`, `armour` (shooting Armour with fatigue use and solid cover, 2..6), `cover` (`none`/`light`/`solid`; the whole unit must be inside covering terrain, never for mounted units), `save_on` (4, or 3 in cover), `attack_rolls`, `hits`, `defence_rolls`, `cancelled`, `casualties`, `suggested_casualty_ids`. Every combat event carries the updated `combat`.
+- Saga ability step, alternating from the attacker; whoever is `next_seat_id` acts, even out of turn: `TRIGGER_COMBAT_ABILITY {die_id}` (a die on Combat Bonus: +1 attack die for the attacker or defence die for the defender, +2 with a rare die; `COMBAT_ABILITY_TRIGGERED {seat_id, die_id, ability_id, dice, combat}`, the die returns to available), `USE_ENEMY_FATIGUE {}` (defender only: remove one fatigue from the shooting unit for +1 Armour; `COMBAT_FATIGUE_USED` and `FATIGUE_CHANGED {reason:"used_by_enemy"}`), or `PASS_COMBAT {}` (`COMBAT_PASSED`). Two passes in a row roll the attack (`RANDOM_DRAWN` `combat.attack`, `ATTACK_ROLLED {values, hits, combat}`; each die at or above Armour hits) and then the defence (`combat.defence`, `DEFENCE_ROLLED {values, cancelled, combat}`; one die per hit plus bonus dice).
+- With casualties short of the whole unit, `step` becomes `casualties` and the defender sends `REMOVE_CASUALTIES {figure_ids}`: exactly that many figures of the target, leaving its VS chain intact. Otherwise losses apply at once. Then `CASUALTIES_REMOVED {unit_id, figure_ids, cause}`, `UNIT_DESTROYED {unit_id, seat_id}` when no figure is left (friendly units within S of its last positions gain `FATIGUE_CHANGED {reason:"unit_destroyed"}`), `COMBAT_ENDED {result}` (kept as `game.last_combat`), repeated-activation fatigue for the shooters, and `ACTIVATION_RESOLVED {action:"shoot"}`.
+- Combat errors: `no_combat`, `wrong_step`, `not_your_opportunity`, `defender_only`, `no_fatigue`, `invalid_die`, `wrong_timing`, `invalid_casualties`; turn commands during a combat get `combat_pending`.
+
 ## Errors
 Every `ERROR.payload` has a human-readable `message` and a stable `code`, plus `client_msg_id` when the command had one. Clients should branch on `code`, not on `message`.
 
@@ -360,7 +368,7 @@ Every `ERROR.payload` has a human-readable `message` and a stable `code`, plus `
 Rules runtimes add their own codes for their rejections.
 
 ## Versioning
-The protocol version lives in `schemas/protocol.json` (`protocol_version`, currently `6`). Both generators emit it as `PROTOCOL_VERSION`, and `HELLO` and `POST /games` report it.
+The protocol version lives in `schemas/protocol.json` (`protocol_version`, currently `7`). Both generators emit it as `PROTOCOL_VERSION`, and `HELLO` and `POST /games` report it.
 - Clients connect to `/games/{game_id}/ws?protocol_version=N`; the web client does.
 - A different `N` gets a private `ERROR` (`protocol_version_mismatch`) and the socket closes with code 4400 before the client joins a room.
 - Omitting the parameter is still accepted, for tools and tests.
@@ -370,3 +378,4 @@ The protocol version lives in `schemas/protocol.json` (`protocol_version`, curre
 - Version 4 adds editable deployment batches, `UNIT_PLACED` (replacing v3 `UNIT_DEPLOYED`), reposition/return commands and events, and explicit `FINISH_DEPLOYMENT`. Rebuild/reload both clients and server together and start a fresh development room. Rooms and credentials remain in memory; no durable snapshot migration exists yet.
 - Version 5 replaces the `ready` phase with `pregame`/`battle`, adds `game.turn`, `game.dice`, `game.battle_board`, unit fatigue and activation counters, the turn commands and events, and the deployment gap check. Start a fresh development room.
 - Version 6 adds the `terrain` deployment stage, `game.terrain`, `terrain_catalog`, `terrain_diameters`, `deployment.terrain_final_offer`, the terrain commands and events, and the terrain fatigue reasons. Start a fresh development room.
+- Version 7 adds shooting: the `shoot` action with `target_unit_id`, `game.combat` and `game.last_combat`, the combat commands and events, and the `used_by_enemy`/`unit_destroyed` fatigue reasons. Start a fresh development room.
