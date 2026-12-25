@@ -5,7 +5,7 @@
  * Run 'pnpm generate-types' to regenerate
  */
 
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 export type ActivationType = "move" | "charge" | "shoot" | "rest";
 
@@ -149,7 +149,7 @@ export interface DeploymentZone {
 
 export interface SagaDeployment {
   method: "A";
-  stage: "first_player" | "declaration" | "first_batch" | "opponent" | "remainder" | "complete";
+  stage: "first_player" | "terrain" | "declaration" | "first_batch" | "opponent" | "remainder" | "complete";
   first_seat_id: string | null;
   active_seat_id: string | null;
   declared_units: number | null;
@@ -157,6 +157,7 @@ export interface SagaDeployment {
   first_player_coin: number | null;
   editable_unit_ids: string[];
   zones: DeploymentZone[];
+  terrain_final_offer: boolean;
 }
 
 export type SagaPhase = "recruitment" | "deployment" | "pregame" | "battle";
@@ -205,6 +206,33 @@ export interface FigureMove {
   y_q: number;
 }
 
+export type SagaTerrainSize = "small" | "large";
+
+export interface SagaTerrainType {
+  id: string;
+  name: string;
+  height: "low" | "high";
+  difficulty: "open" | "uneven" | "dangerous";
+  cover: "none" | "light" | "solid";
+  max_count: number;
+  sizes: SagaTerrainSize[];
+}
+
+export interface SagaTerrainDiameter {
+  size: SagaTerrainSize;
+  min_q: number;
+  max_q: number;
+}
+
+export interface SagaTerrainPiece {
+  id: string;
+  type_id: string;
+  size: SagaTerrainSize;
+  x_q: number;
+  y_q: number;
+  radius_q: number;
+}
+
 export interface SagaGame {
   pack_id: string;
   pack_version: string;
@@ -215,6 +243,9 @@ export interface SagaGame {
   turn: SagaTurn | null;
   battle_board: SagaBattleBoard;
   dice: SagaDie[];
+  terrain: SagaTerrainPiece[];
+  terrain_catalog: SagaTerrainType[];
+  terrain_diameters: SagaTerrainDiameter[];
   units: SagaUnit[];
   pools: SeatPool[];
 }
@@ -297,6 +328,22 @@ export type SUBMIT_RECRUITMENTPayload = {
   exchange: BundleExchange | null;
 };
 
+export type PLACE_TERRAINPayload = {
+  type_id: string;
+  size: SagaTerrainSize;
+  diameter_q: number;
+  x_q: number;
+  y_q: number;
+};
+
+export type MOVE_TERRAINPayload = {
+  piece_id: string;
+  x_q: number;
+  y_q: number;
+};
+
+export type DECLINE_TERRAINPayload = Record<string, never>;
+
 export type ROLL_SAGA_DICEPayload = {
   reclaim_die_ids: string[];
 };
@@ -326,7 +373,7 @@ export type RESYNCPayload = {
   after_position?: number;
 };
 
-export type CommandType = "PING" | "MOVE_TOKEN" | "ACTIVATE_TOKEN" | "START_GAME" | "CHOOSE_TURN_ORDER" | "END_TURN" | "REQUEST_UNDO" | "RESPOND_UNDO_REQUEST" | "ROLL_DICE" | "CLAIM_SEAT" | "RESUME_SEAT" | "ROLL_FIRST_PLAYER" | "DECLARE_UNIT_COUNT" | "REPOSITION_DEPLOYMENT_UNIT" | "RETURN_DEPLOYMENT_UNIT" | "FINISH_DEPLOYMENT" | "DEPLOY_UNIT" | "SUBMIT_RECRUITMENT" | "ROLL_SAGA_DICE" | "PLACE_SAGA_DIE" | "TRIGGER_ORDERS_ABILITY" | "END_ORDERS" | "ACTIVATE_UNIT" | "MOVE_UNIT" | "RESYNC";
+export type CommandType = "PING" | "MOVE_TOKEN" | "ACTIVATE_TOKEN" | "START_GAME" | "CHOOSE_TURN_ORDER" | "END_TURN" | "REQUEST_UNDO" | "RESPOND_UNDO_REQUEST" | "ROLL_DICE" | "CLAIM_SEAT" | "RESUME_SEAT" | "ROLL_FIRST_PLAYER" | "DECLARE_UNIT_COUNT" | "REPOSITION_DEPLOYMENT_UNIT" | "RETURN_DEPLOYMENT_UNIT" | "FINISH_DEPLOYMENT" | "DEPLOY_UNIT" | "SUBMIT_RECRUITMENT" | "PLACE_TERRAIN" | "MOVE_TERRAIN" | "DECLINE_TERRAIN" | "ROLL_SAGA_DICE" | "PLACE_SAGA_DIE" | "TRIGGER_ORDERS_ABILITY" | "END_ORDERS" | "ACTIVATE_UNIT" | "MOVE_UNIT" | "RESYNC";
 
 export interface CommandEnvelope {
   kind: "COMMAND";
@@ -516,11 +563,27 @@ export type UNIT_PLACEDPayload = {
 };
 
 export type DEPLOYMENT_STAGE_CHANGEDPayload = {
-  stage: "first_player" | "declaration" | "first_batch" | "opponent" | "remainder" | "complete";
+  stage: "first_player" | "terrain" | "declaration" | "first_batch" | "opponent" | "remainder" | "complete";
 };
 
 export type PHASE_CHANGEDPayload = {
   phase: SagaPhase;
+};
+
+export type TERRAIN_PLACEDPayload = {
+  seat_id: string;
+  piece: SagaTerrainPiece;
+};
+
+export type TERRAIN_MOVEDPayload = {
+  seat_id: string;
+  piece_id: string;
+  x_q: number;
+  y_q: number;
+};
+
+export type TERRAIN_DECLINEDPayload = {
+  seat_id: string;
 };
 
 export type TURN_STARTEDPayload = {
@@ -580,7 +643,7 @@ export type UNIT_MOVEDPayload = {
 export type FATIGUE_CHANGEDPayload = {
   unit_id: string;
   fatigue: number;
-  reason: "rest" | "repeated_activation";
+  reason: "rest" | "repeated_activation" | "dangerous_terrain" | "horse_terrain";
 };
 
 export type ACTIVATION_RESOLVEDPayload = {
@@ -588,7 +651,7 @@ export type ACTIVATION_RESOLVEDPayload = {
   action: SagaActivationAction;
 };
 
-export type EventType = "PONG" | "HELLO" | "PLAYER_JOINED" | "PLAYER_LEFT" | "INITIATIVE_ROLLED" | "TURN_ORDER_CHOSEN" | "GAME_STARTED" | "INITIATIVE_RESET" | "TURN_CHANGED" | "TOKEN_MOVED" | "TOKEN_ACTIVATED" | "UNDO_REQUESTED" | "UNDO_APPLIED" | "UNDO_REJECTED" | "UNDO_CANCELLED" | "DICE_ROLLED" | "ERROR" | "TABLE_SNAPSHOT" | "SEAT_CLAIMED" | "SEAT_CREDENTIAL" | "SEAT_RESUMED" | "SEAT_PRESENCE" | "GAME_PAUSED" | "GAME_RESUMED" | "COMMAND_RECEIPT" | "RECRUITMENT_SUBMITTED" | "RANDOM_DRAWN" | "FIRST_PLAYER_DETERMINED" | "UNIT_COUNT_DECLARED" | "UNIT_REPOSITIONED" | "UNIT_RETURNED" | "DEPLOYMENT_FINISHED" | "UNIT_PLACED" | "DEPLOYMENT_STAGE_CHANGED" | "PHASE_CHANGED" | "TURN_STARTED" | "TURN_STEP_CHANGED" | "SAGA_DICE_RECLAIMED" | "SAGA_DICE_ROLLED" | "SAGA_DIE_PLACED" | "ORDERS_ABILITY_TRIGGERED" | "ORDERS_ENDED" | "UNIT_ACTIVATED" | "UNIT_MOVED" | "FATIGUE_CHANGED" | "ACTIVATION_RESOLVED";
+export type EventType = "PONG" | "HELLO" | "PLAYER_JOINED" | "PLAYER_LEFT" | "INITIATIVE_ROLLED" | "TURN_ORDER_CHOSEN" | "GAME_STARTED" | "INITIATIVE_RESET" | "TURN_CHANGED" | "TOKEN_MOVED" | "TOKEN_ACTIVATED" | "UNDO_REQUESTED" | "UNDO_APPLIED" | "UNDO_REJECTED" | "UNDO_CANCELLED" | "DICE_ROLLED" | "ERROR" | "TABLE_SNAPSHOT" | "SEAT_CLAIMED" | "SEAT_CREDENTIAL" | "SEAT_RESUMED" | "SEAT_PRESENCE" | "GAME_PAUSED" | "GAME_RESUMED" | "COMMAND_RECEIPT" | "RECRUITMENT_SUBMITTED" | "RANDOM_DRAWN" | "FIRST_PLAYER_DETERMINED" | "UNIT_COUNT_DECLARED" | "UNIT_REPOSITIONED" | "UNIT_RETURNED" | "DEPLOYMENT_FINISHED" | "UNIT_PLACED" | "DEPLOYMENT_STAGE_CHANGED" | "PHASE_CHANGED" | "TERRAIN_PLACED" | "TERRAIN_MOVED" | "TERRAIN_DECLINED" | "TURN_STARTED" | "TURN_STEP_CHANGED" | "SAGA_DICE_RECLAIMED" | "SAGA_DICE_ROLLED" | "SAGA_DIE_PLACED" | "ORDERS_ABILITY_TRIGGERED" | "ORDERS_ENDED" | "UNIT_ACTIVATED" | "UNIT_MOVED" | "FATIGUE_CHANGED" | "ACTIVATION_RESOLVED";
 
 export interface EventEnvelope {
   kind: "EVENT";

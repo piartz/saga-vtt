@@ -2,7 +2,7 @@
   "initial": {
     "kind": "EVENT",
     "type": "TABLE_SNAPSHOT",
-    "seq": 26,
+    "seq": 32,
     "payload": {
       "game": {
         "pack_id": "generic",
@@ -44,7 +44,8 @@
               "x_max_q": 12192,
               "y_max_q": 8128
             }
-          ]
+          ],
+          "terrain_final_offer": true
         },
         "turn": {
           "number": 0,
@@ -269,6 +270,125 @@
             "state": "available",
             "value": null,
             "ability_id": null
+          }
+        ],
+        "terrain": [
+          {
+            "id": "terrain/1",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "rocky_ground",
+            "x_q": 11430,
+            "y_q": 1524
+          },
+          {
+            "id": "terrain/2",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "ruins",
+            "x_q": 11430,
+            "y_q": 4572
+          },
+          {
+            "id": "terrain/3",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "fields",
+            "x_q": 11430,
+            "y_q": 7620
+          }
+        ],
+        "terrain_catalog": [
+          {
+            "id": "fields",
+            "name": "Fields or scrubland",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 2,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          },
+          {
+            "id": "hill",
+            "name": "Hill",
+            "height": "high",
+            "difficulty": "open",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "marsh",
+            "name": "Marsh or fen",
+            "height": "low",
+            "difficulty": "dangerous",
+            "cover": "none",
+            "max_count": 2,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "rocky_ground",
+            "name": "Rocky ground",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "ruins",
+            "name": "Ruins",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "steep_hill",
+            "name": "Steep hill",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "woods",
+            "name": "Woods",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 3,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          }
+        ],
+        "terrain_diameters": [
+          {
+            "size": "small",
+            "min_q": 1016,
+            "max_q": 2032
+          },
+          {
+            "size": "large",
+            "min_q": 1524,
+            "max_q": 3048
           }
         ],
         "units": [
@@ -680,8 +800,8 @@
           }
         ]
       },
-      "position": 24,
-      "state_version": 17,
+      "position": 30,
+      "state_version": 22,
       "status": "active",
       "seats": [
         {
@@ -702,9 +822,9 @@
     {
       "kind": "EVENT",
       "type": "RANDOM_DRAWN",
-      "seq": 27,
-      "position": 25,
-      "state_version": 18,
+      "seq": 33,
+      "position": 31,
+      "state_version": 23,
       "payload": {
         "purpose": "saga.orders",
         "sides": 6,
@@ -718,9 +838,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DICE_ROLLED",
-      "seq": 28,
-      "position": 26,
-      "state_version": 18,
+      "seq": 34,
+      "position": 32,
+      "state_version": 23,
       "payload": {
         "dice": [
           {
@@ -743,9 +863,9 @@
     {
       "kind": "EVENT",
       "type": "TURN_STEP_CHANGED",
-      "seq": 29,
-      "position": 27,
-      "state_version": 18,
+      "seq": 35,
+      "position": 33,
+      "state_version": 23,
       "payload": {
         "step": "orders"
       }
@@ -753,9 +873,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DIE_PLACED",
-      "seq": 30,
-      "position": 28,
-      "state_version": 19,
+      "seq": 36,
+      "position": 34,
+      "state_version": 24,
       "payload": {
         "ability_id": "activate_warriors",
         "die_id": "seat-2/die/1",
@@ -765,9 +885,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DIE_PLACED",
-      "seq": 31,
-      "position": 29,
-      "state_version": 20,
+      "seq": 37,
+      "position": 35,
+      "state_version": 25,
       "payload": {
         "ability_id": "activate_levies",
         "die_id": "seat-2/die/2",
@@ -777,9 +897,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DIE_PLACED",
-      "seq": 32,
-      "position": 30,
-      "state_version": 21,
+      "seq": 38,
+      "position": 36,
+      "state_version": 26,
       "payload": {
         "ability_id": "combat_bonus",
         "die_id": "seat-2/die/3",
@@ -789,9 +909,9 @@
     {
       "kind": "EVENT",
       "type": "ORDERS_ENDED",
-      "seq": 33,
-      "position": 31,
-      "state_version": 22,
+      "seq": 39,
+      "position": 37,
+      "state_version": 27,
       "payload": {
         "returned_die_ids": [],
         "seat_id": "seat-2"
@@ -800,9 +920,9 @@
     {
       "kind": "EVENT",
       "type": "PHASE_CHANGED",
-      "seq": 34,
-      "position": 32,
-      "state_version": 22,
+      "seq": 40,
+      "position": 38,
+      "state_version": 27,
       "payload": {
         "phase": "battle"
       }
@@ -810,9 +930,9 @@
     {
       "kind": "EVENT",
       "type": "TURN_STARTED",
-      "seq": 35,
-      "position": 33,
-      "state_version": 22,
+      "seq": 41,
+      "position": 39,
+      "state_version": 27,
       "payload": {
         "dice_to_roll": 4,
         "seat_id": "seat-1",
@@ -822,9 +942,9 @@
     {
       "kind": "EVENT",
       "type": "RANDOM_DRAWN",
-      "seq": 36,
-      "position": 34,
-      "state_version": 23,
+      "seq": 42,
+      "position": 40,
+      "state_version": 28,
       "payload": {
         "purpose": "saga.orders",
         "sides": 6,
@@ -839,9 +959,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DICE_ROLLED",
-      "seq": 37,
-      "position": 35,
-      "state_version": 23,
+      "seq": 43,
+      "position": 41,
+      "state_version": 28,
       "payload": {
         "dice": [
           {
@@ -868,9 +988,9 @@
     {
       "kind": "EVENT",
       "type": "TURN_STEP_CHANGED",
-      "seq": 38,
-      "position": 36,
-      "state_version": 23,
+      "seq": 44,
+      "position": 42,
+      "state_version": 28,
       "payload": {
         "step": "orders"
       }
@@ -878,9 +998,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DIE_PLACED",
-      "seq": 39,
-      "position": 37,
-      "state_version": 24,
+      "seq": 45,
+      "position": 43,
+      "state_version": 29,
       "payload": {
         "ability_id": "activate_hero_or_hearthguards",
         "die_id": "seat-1/die/1",
@@ -890,9 +1010,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DIE_PLACED",
-      "seq": 40,
-      "position": 38,
-      "state_version": 25,
+      "seq": 46,
+      "position": 44,
+      "state_version": 30,
       "payload": {
         "ability_id": "activate_levies",
         "die_id": "seat-1/die/2",
@@ -902,9 +1022,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DIE_PLACED",
-      "seq": 41,
-      "position": 39,
-      "state_version": 26,
+      "seq": 47,
+      "position": 45,
+      "state_version": 31,
       "payload": {
         "ability_id": "activation_pool",
         "die_id": "seat-1/die/3",
@@ -914,9 +1034,9 @@
     {
       "kind": "EVENT",
       "type": "ORDERS_ENDED",
-      "seq": 42,
-      "position": 40,
-      "state_version": 27,
+      "seq": 48,
+      "position": 46,
+      "state_version": 32,
       "payload": {
         "returned_die_ids": [
           "seat-1/die/4"
@@ -927,9 +1047,9 @@
     {
       "kind": "EVENT",
       "type": "TURN_STEP_CHANGED",
-      "seq": 43,
-      "position": 41,
-      "state_version": 27,
+      "seq": 49,
+      "position": 47,
+      "state_version": 32,
       "payload": {
         "step": "activation"
       }
@@ -937,9 +1057,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_ACTIVATED",
-      "seq": 44,
-      "position": 42,
-      "state_version": 28,
+      "seq": 50,
+      "position": 48,
+      "state_version": 33,
       "payload": {
         "ability_id": "activate_hero_or_hearthguards",
         "action": "move",
@@ -951,9 +1071,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_MOVED",
-      "seq": 45,
-      "position": 43,
-      "state_version": 29,
+      "seq": 51,
+      "position": 49,
+      "state_version": 34,
       "payload": {
         "figures": [
           {
@@ -968,9 +1088,9 @@
     {
       "kind": "EVENT",
       "type": "ACTIVATION_RESOLVED",
-      "seq": 46,
-      "position": 44,
-      "state_version": 29,
+      "seq": 52,
+      "position": 50,
+      "state_version": 34,
       "payload": {
         "action": "move",
         "unit_id": "seat-1/unit/1"
@@ -979,9 +1099,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_ACTIVATED",
-      "seq": 47,
-      "position": 45,
-      "state_version": 30,
+      "seq": 53,
+      "position": 51,
+      "state_version": 35,
       "payload": {
         "ability_id": null,
         "action": "manoeuvre",
@@ -993,9 +1113,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_MOVED",
-      "seq": 48,
-      "position": 46,
-      "state_version": 31,
+      "seq": 54,
+      "position": 52,
+      "state_version": 36,
       "payload": {
         "figures": [
           {
@@ -1045,9 +1165,9 @@
     {
       "kind": "EVENT",
       "type": "ACTIVATION_RESOLVED",
-      "seq": 49,
-      "position": 47,
-      "state_version": 31,
+      "seq": 55,
+      "position": 53,
+      "state_version": 36,
       "payload": {
         "action": "manoeuvre",
         "unit_id": "seat-1/unit/3"
@@ -1056,9 +1176,9 @@
     {
       "kind": "EVENT",
       "type": "TURN_STARTED",
-      "seq": 50,
-      "position": 48,
-      "state_version": 32,
+      "seq": 56,
+      "position": 54,
+      "state_version": 37,
       "payload": {
         "dice_to_roll": 4,
         "seat_id": "seat-2",
@@ -1068,9 +1188,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DICE_RECLAIMED",
-      "seq": 51,
-      "position": 49,
-      "state_version": 33,
+      "seq": 57,
+      "position": 55,
+      "state_version": 38,
       "payload": {
         "die_ids": [
           "seat-2/die/1"
@@ -1081,9 +1201,9 @@
     {
       "kind": "EVENT",
       "type": "RANDOM_DRAWN",
-      "seq": 52,
-      "position": 50,
-      "state_version": 33,
+      "seq": 58,
+      "position": 56,
+      "state_version": 38,
       "payload": {
         "purpose": "saga.orders",
         "sides": 6,
@@ -1098,9 +1218,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DICE_ROLLED",
-      "seq": 53,
-      "position": 51,
-      "state_version": 33,
+      "seq": 59,
+      "position": 57,
+      "state_version": 38,
       "payload": {
         "dice": [
           {
@@ -1127,9 +1247,9 @@
     {
       "kind": "EVENT",
       "type": "TURN_STEP_CHANGED",
-      "seq": 54,
-      "position": 52,
-      "state_version": 33,
+      "seq": 60,
+      "position": 58,
+      "state_version": 38,
       "payload": {
         "step": "orders"
       }
@@ -1137,9 +1257,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DIE_PLACED",
-      "seq": 55,
-      "position": 53,
-      "state_version": 34,
+      "seq": 61,
+      "position": 59,
+      "state_version": 39,
       "payload": {
         "ability_id": "activation_pool",
         "die_id": "seat-2/die/4",
@@ -1149,9 +1269,9 @@
     {
       "kind": "EVENT",
       "type": "ORDERS_ABILITY_TRIGGERED",
-      "seq": 56,
-      "position": 54,
-      "state_version": 35,
+      "seq": 62,
+      "position": 60,
+      "state_version": 40,
       "payload": {
         "ability_id": "activation_pool",
         "die_id": "seat-2/die/4",
@@ -1161,9 +1281,9 @@
     {
       "kind": "EVENT",
       "type": "RANDOM_DRAWN",
-      "seq": 57,
-      "position": 55,
-      "state_version": 35,
+      "seq": 63,
+      "position": 61,
+      "state_version": 40,
       "payload": {
         "purpose": "saga.activation_pool",
         "sides": 6,
@@ -1176,9 +1296,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DICE_ROLLED",
-      "seq": 58,
-      "position": 56,
-      "state_version": 35,
+      "seq": 64,
+      "position": 62,
+      "state_version": 40,
       "payload": {
         "dice": [
           {
@@ -1197,9 +1317,9 @@
     {
       "kind": "EVENT",
       "type": "SAGA_DIE_PLACED",
-      "seq": 59,
-      "position": 57,
-      "state_version": 36,
+      "seq": 65,
+      "position": 63,
+      "state_version": 41,
       "payload": {
         "ability_id": "activate_hero_or_hearthguards",
         "die_id": "seat-2/die/1",
@@ -1209,9 +1329,9 @@
     {
       "kind": "EVENT",
       "type": "ORDERS_ENDED",
-      "seq": 60,
-      "position": 58,
-      "state_version": 37,
+      "seq": 66,
+      "position": 64,
+      "state_version": 42,
       "payload": {
         "returned_die_ids": [
           "seat-2/die/4",
@@ -1225,9 +1345,9 @@
     {
       "kind": "EVENT",
       "type": "TURN_STEP_CHANGED",
-      "seq": 61,
-      "position": 59,
-      "state_version": 37,
+      "seq": 67,
+      "position": 65,
+      "state_version": 42,
       "payload": {
         "step": "activation"
       }
@@ -1235,9 +1355,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_ACTIVATED",
-      "seq": 62,
-      "position": 60,
-      "state_version": 38,
+      "seq": 68,
+      "position": 66,
+      "state_version": 43,
       "payload": {
         "ability_id": "activate_hero_or_hearthguards",
         "action": "rest",
@@ -1249,9 +1369,9 @@
     {
       "kind": "EVENT",
       "type": "ACTIVATION_RESOLVED",
-      "seq": 63,
-      "position": 61,
-      "state_version": 38,
+      "seq": 69,
+      "position": 67,
+      "state_version": 43,
       "payload": {
         "action": "rest",
         "unit_id": "seat-2/unit/2"
@@ -1261,7 +1381,7 @@
   "final": {
     "kind": "EVENT",
     "type": "TABLE_SNAPSHOT",
-    "seq": 63,
+    "seq": 69,
     "payload": {
       "game": {
         "pack_id": "generic",
@@ -1303,7 +1423,8 @@
               "x_max_q": 12192,
               "y_max_q": 8128
             }
-          ]
+          ],
+          "terrain_final_offer": true
         },
         "turn": {
           "number": 2,
@@ -1528,6 +1649,125 @@
             "state": "available",
             "value": null,
             "ability_id": null
+          }
+        ],
+        "terrain": [
+          {
+            "id": "terrain/1",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "rocky_ground",
+            "x_q": 11430,
+            "y_q": 1524
+          },
+          {
+            "id": "terrain/2",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "ruins",
+            "x_q": 11430,
+            "y_q": 4572
+          },
+          {
+            "id": "terrain/3",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "fields",
+            "x_q": 11430,
+            "y_q": 7620
+          }
+        ],
+        "terrain_catalog": [
+          {
+            "id": "fields",
+            "name": "Fields or scrubland",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 2,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          },
+          {
+            "id": "hill",
+            "name": "Hill",
+            "height": "high",
+            "difficulty": "open",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "marsh",
+            "name": "Marsh or fen",
+            "height": "low",
+            "difficulty": "dangerous",
+            "cover": "none",
+            "max_count": 2,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "rocky_ground",
+            "name": "Rocky ground",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "ruins",
+            "name": "Ruins",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "steep_hill",
+            "name": "Steep hill",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "woods",
+            "name": "Woods",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 3,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          }
+        ],
+        "terrain_diameters": [
+          {
+            "size": "small",
+            "min_q": 1016,
+            "max_q": 2032
+          },
+          {
+            "size": "large",
+            "min_q": 1524,
+            "max_q": 3048
           }
         ],
         "units": [
@@ -1939,8 +2179,8 @@
           }
         ]
       },
-      "position": 61,
-      "state_version": 38,
+      "position": 67,
+      "state_version": 43,
       "status": "active",
       "seats": [
         {

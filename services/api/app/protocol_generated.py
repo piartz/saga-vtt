@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 5
+PROTOCOL_VERSION = 6
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -127,7 +127,7 @@ class DeploymentZone(TypedDict):
 
 class SagaDeployment(TypedDict):
     method: Literal["A"]
-    stage: Literal["first_player", "declaration", "first_batch", "opponent", "remainder", "complete"]
+    stage: Literal["first_player", "terrain", "declaration", "first_batch", "opponent", "remainder", "complete"]
     first_seat_id: str | None
     active_seat_id: str | None
     declared_units: int | None
@@ -135,6 +135,7 @@ class SagaDeployment(TypedDict):
     first_player_coin: int | None
     editable_unit_ids: List[str]
     zones: List[DeploymentZone]
+    terrain_final_offer: bool
 
 SagaPhase = Literal["recruitment", "deployment", "pregame", "battle"]
 SagaFace = Literal["normal", "uncommon", "rare"]
@@ -173,6 +174,29 @@ class FigureMove(TypedDict):
     x_q: int
     y_q: int
 
+SagaTerrainSize = Literal["small", "large"]
+class SagaTerrainType(TypedDict):
+    id: str
+    name: str
+    height: Literal["low", "high"]
+    difficulty: Literal["open", "uneven", "dangerous"]
+    cover: Literal["none", "light", "solid"]
+    max_count: int
+    sizes: List[SagaTerrainSize]
+
+class SagaTerrainDiameter(TypedDict):
+    size: SagaTerrainSize
+    min_q: int
+    max_q: int
+
+class SagaTerrainPiece(TypedDict):
+    id: str
+    type_id: str
+    size: SagaTerrainSize
+    x_q: int
+    y_q: int
+    radius_q: int
+
 class SagaGame(TypedDict):
     pack_id: str
     pack_version: str
@@ -183,6 +207,9 @@ class SagaGame(TypedDict):
     turn: SagaTurn | None
     battle_board: SagaBattleBoard
     dice: List[SagaDie]
+    terrain: List[SagaTerrainPiece]
+    terrain_catalog: List[SagaTerrainType]
+    terrain_diameters: List[SagaTerrainDiameter]
     units: List[SagaUnit]
     pools: List[SeatPool]
 
@@ -256,6 +283,21 @@ class SUBMIT_RECRUITMENTPayload(TypedDict):
     bundles: List[BundlePurchase]
     exchange: BundleExchange | None
 
+class PLACE_TERRAINPayload(TypedDict):
+    type_id: str
+    size: SagaTerrainSize
+    diameter_q: int
+    x_q: int
+    y_q: int
+
+class MOVE_TERRAINPayload(TypedDict):
+    piece_id: str
+    x_q: int
+    y_q: int
+
+class DECLINE_TERRAINPayload(TypedDict):
+    pass
+
 class ROLL_SAGA_DICEPayload(TypedDict):
     reclaim_die_ids: List[str]
 
@@ -280,7 +322,7 @@ class MOVE_UNITPayload(TypedDict):
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "MOVE_UNIT", "RESYNC"]
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "MOVE_UNIT", "RESYNC"]
 
 
 # Event Payloads
@@ -432,10 +474,23 @@ class UNIT_PLACEDPayload(TypedDict):
     unit: SagaUnit
 
 class DEPLOYMENT_STAGE_CHANGEDPayload(TypedDict):
-    stage: Literal["first_player", "declaration", "first_batch", "opponent", "remainder", "complete"]
+    stage: Literal["first_player", "terrain", "declaration", "first_batch", "opponent", "remainder", "complete"]
 
 class PHASE_CHANGEDPayload(TypedDict):
     phase: SagaPhase
+
+class TERRAIN_PLACEDPayload(TypedDict):
+    seat_id: str
+    piece: SagaTerrainPiece
+
+class TERRAIN_MOVEDPayload(TypedDict):
+    seat_id: str
+    piece_id: str
+    x_q: int
+    y_q: int
+
+class TERRAIN_DECLINEDPayload(TypedDict):
+    seat_id: str
 
 class TURN_STARTEDPayload(TypedDict):
     turn: int
@@ -482,13 +537,13 @@ class UNIT_MOVEDPayload(TypedDict):
 class FATIGUE_CHANGEDPayload(TypedDict):
     unit_id: str
     fatigue: int
-    reason: Literal["rest", "repeated_activation"]
+    reason: Literal["rest", "repeated_activation", "dangerous_terrain", "horse_terrain"]
 
 class ACTIVATION_RESOLVEDPayload(TypedDict):
     unit_id: str
     action: SagaActivationAction
 
-EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
+EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
 
 
 # The protocol schema itself, for runtime validation.
@@ -497,7 +552,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 5,
+    "protocol_version": 6,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -1082,7 +1137,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "first_player_rolls",
                 "first_player_coin",
                 "editable_unit_ids",
-                "zones"
+                "zones",
+                "terrain_final_offer"
             ],
             "properties": {
                 "method": {
@@ -1095,6 +1151,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "type": "string",
                     "enum": [
                         "first_player",
+                        "terrain",
                         "declaration",
                         "first_batch",
                         "opponent",
@@ -1165,6 +1222,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "items": {
                         "$ref": "#/definitions/DeploymentZone"
                     }
+                },
+                "terrain_final_offer": {
+                    "type": "boolean"
                 }
             },
             "additionalProperties": False
@@ -1401,6 +1461,124 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
             },
             "additionalProperties": False
         },
+        "SagaTerrainSize": {
+            "type": "string",
+            "enum": [
+                "small",
+                "large"
+            ]
+        },
+        "SagaTerrainType": {
+            "type": "object",
+            "required": [
+                "id",
+                "name",
+                "height",
+                "difficulty",
+                "cover",
+                "max_count",
+                "sizes"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "height": {
+                    "type": "string",
+                    "enum": [
+                        "low",
+                        "high"
+                    ]
+                },
+                "difficulty": {
+                    "type": "string",
+                    "enum": [
+                        "open",
+                        "uneven",
+                        "dangerous"
+                    ]
+                },
+                "cover": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "light",
+                        "solid"
+                    ]
+                },
+                "max_count": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "sizes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaTerrainSize"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaTerrainDiameter": {
+            "type": "object",
+            "required": [
+                "size",
+                "min_q",
+                "max_q"
+            ],
+            "properties": {
+                "size": {
+                    "$ref": "#/definitions/SagaTerrainSize"
+                },
+                "min_q": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "max_q": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaTerrainPiece": {
+            "type": "object",
+            "required": [
+                "id",
+                "type_id",
+                "size",
+                "x_q",
+                "y_q",
+                "radius_q"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "type_id": {
+                    "type": "string"
+                },
+                "size": {
+                    "$ref": "#/definitions/SagaTerrainSize"
+                },
+                "x_q": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "y_q": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "radius_q": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": False
+        },
         "SagaGame": {
             "type": "object",
             "required": [
@@ -1414,7 +1592,10 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "turn",
                 "battle_board",
                 "dice",
-                "units"
+                "units",
+                "terrain",
+                "terrain_catalog",
+                "terrain_diameters"
             ],
             "properties": {
                 "pack_id": {
@@ -1454,6 +1635,24 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/SagaDie"
+                    }
+                },
+                "terrain": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaTerrainPiece"
+                    }
+                },
+                "terrain_catalog": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaTerrainType"
+                    }
+                },
+                "terrain_diameters": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SagaTerrainDiameter"
                     }
                 },
                 "units": {
@@ -1765,6 +1964,76 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         ]
                     }
                 },
+                "additionalProperties": False
+            }
+        },
+        "PLACE_TERRAIN": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "type_id",
+                    "size",
+                    "diameter_q",
+                    "x_q",
+                    "y_q"
+                ],
+                "properties": {
+                    "type_id": {
+                        "type": "string"
+                    },
+                    "size": {
+                        "$ref": "#/definitions/SagaTerrainSize"
+                    },
+                    "diameter_q": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9144
+                    },
+                    "x_q": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 12192
+                    },
+                    "y_q": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9144
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "MOVE_TERRAIN": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "piece_id",
+                    "x_q",
+                    "y_q"
+                ],
+                "properties": {
+                    "piece_id": {
+                        "type": "string"
+                    },
+                    "x_q": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 12192
+                    },
+                    "y_q": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9144
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "DECLINE_TERRAIN": {
+            "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
                 "additionalProperties": False
             }
         },
@@ -2638,6 +2907,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "type": "string",
                         "enum": [
                             "first_player",
+                            "terrain",
                             "declaration",
                             "first_batch",
                             "opponent",
@@ -2658,6 +2928,66 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "properties": {
                     "phase": {
                         "$ref": "#/definitions/SagaPhase"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TERRAIN_PLACED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "piece"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "piece": {
+                        "$ref": "#/definitions/SagaTerrainPiece"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TERRAIN_MOVED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "piece_id",
+                    "x_q",
+                    "y_q"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "piece_id": {
+                        "type": "string"
+                    },
+                    "x_q": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "y_q": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TERRAIN_DECLINED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
                     }
                 },
                 "additionalProperties": False
@@ -2924,7 +3254,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "type": "string",
                         "enum": [
                             "rest",
-                            "repeated_activation"
+                            "repeated_activation",
+                            "dangerous_terrain",
+                            "horse_terrain"
                         ]
                     }
                 },

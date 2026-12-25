@@ -62,3 +62,20 @@ test("snapshot recovery restores deployment and clears errors", () => {
   assert.deepEqual(view.game, fixture.final.payload.game);
   assert.equal(view.lastError, null);
 });
+
+test("terrain setup alternates seats and the final offer hands back to the first player", () => {
+  const placed = fixture.events.filter((e) => e.type === "TERRAIN_PLACED");
+  assert.equal(placed.length, 3);
+  const first = fixture.events.findIndex((e) => e.type === "TERRAIN_PLACED");
+  const afterFirst = deriveSagaView([fixture.initial, ...fixture.events.slice(0, first + 1)]);
+  assert.equal(afterFirst.game.deployment.stage, "terrain");
+  assert.notEqual(afterFirst.game.deployment.active_seat_id, afterFirst.game.deployment.first_seat_id);
+  const moved = fixture.events.findIndex((e) => e.type === "TERRAIN_MOVED");
+  const offer = deriveSagaView([fixture.initial, ...fixture.events.slice(0, moved + 1)]);
+  assert.equal(offer.game.deployment.terrain_final_offer, true);
+  const declined = fixture.events.findIndex((e) => e.type === "TERRAIN_DECLINED");
+  const done = deriveSagaView([fixture.initial, ...fixture.events.slice(0, declined + 2)]);
+  assert.equal(done.game.deployment.stage, "declaration");
+  assert.equal(done.game.deployment.active_seat_id, done.game.deployment.first_seat_id);
+  assert.equal(done.game.terrain.length, 3);
+});

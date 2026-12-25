@@ -9,7 +9,7 @@ Each MVP slice is a thin vertical cut: server rules, protocol, and a minimal web
 | M1 | Create SAGA games from the web app; claim/resume seats; recruit; see both pools and the setup phase | P01, P02, P15 | No game configuration screen beyond points |
 | M2 | Deployment: form units from the pool, place figures in deployment zones following the Clash sequence, unit formation checks | P02.2, P03, P07, P13 | Method A only; fixed round bases; deployment formation only; no terrain yet |
 | M3 | Turn loop: first player, Orders (generate and roll SAGA dice, place them on the generic board, Activation Pool), Activation (spend a die to activate, move or rest), fatigue and exhaustion, end turn | P05, P06, P08 | No reactions or cancellation; no Warlord special rules |
-| M4 | Terrain: place a small terrain set at setup; movement limits and cover from terrain | P04 | Few presets; simplified footprints |
+| M4 | Terrain: place a small terrain set at setup; movement limits and cover from terrain | P04 | Circular footprints; height and cover recorded for M5 |
 | M5 | Combat: charge into contact, melee and shooting with Aggression, Armour, Combat Bonus, casualties, and combat fatigue | P09, P10 | No close ranks; simplified casualty selection |
 | M6 | End of game: Clash turn limit and scoring, result screen | P13 | Clash only |
 
@@ -67,3 +67,19 @@ Fixes after the first M3 review (2026-12-10):
 - **Reset formation** restores the default rectangle for a deployment unit (kept inside the zone) or for a unit being moved (kept on the table).
 
 Validation: `services/api/tests/test_turns.py` covers pregame placement and the no-trigger rule, generation thresholds and the eight-die cap, availability-limited rolls and take-back, Activation Pool (spent die rerolled, placed dice untouched), end-of-Orders cleanup, die/troop-class matching, pending moves, exact M/L allowances, repeated-move fatigue to exhaustion, rest-first and rest-then-move, free manoeuvres and the L path limit, gap/crossing/contact/cohesion geometry, seat alternation, dedupe without redrawing, replay, and schema conformance. `apps/web/tests/battle.test.mjs` compares the web reducer to a server-produced battle fixture (regenerate with `UPDATE_DEPLOYMENT_FIXTURE=1 poetry run pytest tests/test_turns.py tests/test_deployment.py`) and checks the face/troop-class and move previews.
+
+## M4 status
+
+Done (2026-12-25):
+- Clash terrain setup (p.48) between the first-player roll and the unit-count declaration: the first player places a piece anywhere on the table, then seats alternate, each piece at least S from the others, within the catalog's counts and sizes (at most one large piece per type). Once three pieces are down, a player may move one up to M instead; the opponent then places one final piece or declines, and terrain locks.
+- The seven Clash presets with independent traits: Fields or scrubland (low, uneven, light cover), Hill (high, open), Marsh or fen (low, dangerous), Rocky ground (low, uneven, solid cover), Ruins (high, uneven, solid cover), Steep hill (high, uneven), Woods (high, uneven, light cover).
+- Movement (pp.18, 35, 39): a unit with any figure in uneven or dangerous terrain at any point of its move moves at most S, mounted units included. Ending a move with any figure in dangerous terrain adds a fatigue; a mounted unit ending in uneven or dangerous terrain adds one more (two in dangerous terrain). Crossing or starting in terrain adds none. A manoeuvre must start and stay in open terrain.
+- Web: a terrain setup board (choose type, size, and width; click to place; spacing rings; drag to move; final offer), terrain drawn on the deployment and battle boards, and move hints and allowance rings that drop to S in terrain.
+- Protocol v6.
+
+Deliberate limits:
+- Every piece is a circle: small 4 to 8 inches across (fits the M+VS square, never narrower than S), large 6 to 12 inches (fits the L square, never narrower than M). Shaped footprints and rotation remain P04.1.
+- Height and cover are recorded and shown but have no effect until sight, shooting, and melee (M5).
+- No impassable terrain (no Clash preset uses it) and no battlefield chaos options.
+
+Validation: `services/api/tests/test_terrain.py` covers setup alternation, catalog counts and sizes, one large per type, exact S spacing, the three-piece threshold, exact M moves, the final offer and decline, locking, whole-unit S slowing for crossing/starting/ending (hill excluded), horses losing L, manoeuvres in open terrain only, and dangerous/horse fatigue only at the end of a move. The web fixtures include terrain setup; `battle.test.mjs` and `sagaView.test.mjs` check terrain previews and the setup mirror. Browser run (Chrome via Playwright): terrain placement with a refused too-close piece, a move, the final piece, deployment around terrain, and a mounted unit slowed to S in fields.

@@ -132,6 +132,8 @@ This is a safe default execution order, not a request for concurrent work. Speci
 2. `P04.2`: Path-wide unit restrictions, partial/full containment, high-terrain sight queries, terrain fatigue hooks and horse-specific contribution.
 3. `P04.3`: Terrain placement preview, authoritative rejection reasons, trait/cover overlay, setup locks.
 
+**MVP progress (2026-12-25):** M4 implements the seven Clash presets with independent traits, circular small/large footprints with the size limits, setup placement/move/final offer with exact S spacing and M moves, whole-unit S slowing, dangerous and horse terrain fatigue, open-terrain manoeuvres, and the setup/board UI. Shaped footprints, impassable terrain, sight, and cover effects remain, so P04.1-P04.3 and P07.2 stay `in_progress`.
+
 **Touch:** rules terrain policies/catalog, geometry tests, schema, board terrain UI.
 
 **Exit/tests:** crossing versus finishing; one figure slows whole unit; no cover from partial containment; hill blocks through-sight without slowing; rocky ground slows/protects without height; large-only/count rules; dangerous and uneven remain distinct traits.

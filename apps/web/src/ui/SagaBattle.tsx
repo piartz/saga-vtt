@@ -4,6 +4,8 @@ import type { CommandType, FigurePosition, SagaDie, SagaGame, SagaUnit } from ".
 import { cohesionLinks, dragFormation, referenceFigure, resetFormation } from "./deploymentDraft";
 import type { Point } from "./deploymentDraft";
 import { activatableUnits, faceOf, isMounted, moveHint, payableAbilities } from "./movementDraft";
+import { TerrainLayer } from "./TerrainLayer";
+import { moveSlowed } from "./terrainDraft";
 
 // Pregame dice and the Orders/Activation turn loop (MVP M3). The server validates every command;
 // highlights and move hints here are advisory.
@@ -75,6 +77,8 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
     ? activatableUnits(game, selectedDie, seatId, troopClasses).map((u) => u.id) : []);
   const selectedAbility = game.battle_board.abilities.find((a) => a.id === selectedDie?.ability_id);
   const hint = pendingUnit && positions ? moveHint(game, pendingUnit, positions) : null;
+  const slowed = !!pendingUnit && !!positions && moveSlowed(game, pendingUnit.figures, positions, pendingUnit.figures[0].radius_q);
+  const allowanceInches = slowed ? 4 : pendingUnit && isMounted(game, pendingUnit) ? 12 : 6;
   const toRoll = turn ? Math.min(turn.dice_to_roll, availableCount + sel.reclaim.length) : 0;
   const row: CSSProperties = { display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" };
   const button = (chosen = false): CSSProperties => ({
@@ -230,7 +234,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
       </div>}
       {myTurn && pendingUnit && <div style={{ ...card, display: "grid", gap: 8 }}>
         <span>{pending?.action === "manoeuvre" ? "Manoeuvre: stay further than L from every enemy figure."
-          : `Move: each figure up to ${isMounted(game, pendingUnit) ? "L" : "M"}.`} Drag the unit, or choose Arrange figures.</span>
+          : `Move: each figure up to ${slowed ? "S (uneven or dangerous terrain)" : isMounted(game, pendingUnit) ? "L" : "M"}.`} Drag the unit, or choose Arrange figures.</span>
         <div style={row}>
           <button style={button(tool === "unit")} aria-pressed={tool === "unit"} onClick={() => setTool("unit")}>Move unit</button>
           <button style={button(tool === "figure")} aria-pressed={tool === "figure"} onClick={() => setTool("figure")}>Arrange figures</button>
@@ -258,9 +262,10 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
           <rect width={b.width_q} height={b.height_q} fill={theme.inputBg} />
           {Array.from({ length: 13 }, (_, i) => <line key={`x${i}`} x1={i * 4 * b.q_per_inch} x2={i * 4 * b.q_per_inch} y2={b.height_q} stroke={theme.border} strokeWidth={8} />)}
           {Array.from({ length: 10 }, (_, i) => <line key={`y${i}`} y1={i * 4 * b.q_per_inch} y2={i * 4 * b.q_per_inch} x2={b.width_q} stroke={theme.border} strokeWidth={8} />)}
+          <g style={{ pointerEvents: "none" }}><TerrainLayer game={game} textColor={theme.text} /></g>
           {pendingUnit && positions && <g style={{ pointerEvents: "none" }}>
             {pendingUnit.figures.map((f, i) => <g key={f.id}>
-              <circle cx={f.x_q} cy={f.y_q} r={(isMounted(game, pendingUnit) ? 12 : 6) * b.q_per_inch} fill="none"
+              <circle cx={f.x_q} cy={f.y_q} r={allowanceInches * b.q_per_inch} fill="none"
                 stroke="#6ee7b7" strokeWidth={6} strokeDasharray="30 40" opacity={0.25} />
               <line x1={f.x_q} y1={f.y_q} x2={positions[i].x_q} y2={positions[i].y_q} stroke="#6ee7b7" strokeWidth={14} opacity={0.6} />
             </g>)}

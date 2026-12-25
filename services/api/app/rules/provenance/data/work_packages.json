@@ -118,17 +118,17 @@
       {
         "id": "P04.1",
         "title": "Terrain traits, footprints, and presets",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P04.2",
         "title": "Containment, sight, and terrain fatigue",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P04.3",
         "title": "Terrain placement UI",
-        "status": "planned"
+        "status": "in_progress"
       }
     ]
   },
@@ -201,7 +201,7 @@
       {
         "id": "P07.2",
         "title": "Terrain placement sequence",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P07.3",

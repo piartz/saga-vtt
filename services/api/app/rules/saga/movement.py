@@ -1,8 +1,9 @@
 """Movement for move activations and manoeuvres (MVP M3; R04, R14).
 
 MVP simplifications, recorded in ``rules-roadmap/mvp-plan.md``:
-- Open ground only: no terrain yet, so every move has its full allowance (M, or L when mounted)
-  and a manoeuvre only needs distance from the enemy.
+- Terrain (M4): a unit with any figure in uneven or dangerous terrain at any point of the move,
+  starting, crossing, or ending, moves at most S (pp.18, 35); otherwise M, or L when mounted.
+  A manoeuvre must start in and stay in open terrain.
 - Each figure moves along one straight ruler. The optional M+M bend of an L move is not offered.
 - The unit's own figures are checked at their final positions only. A final formation that passes
   both cohesion checks always has a legal move order (its reference figure first, then outward
@@ -22,9 +23,10 @@ from app.geometry import (
     wholly_inside,
     within,
 )
-from app.protocol_generated import SagaUnit
+from app.protocol_generated import SagaTerrainPiece, SagaUnit
 from app.rules.packs.models import Pack
 from app.rules.saga.deployment import BANDS, TABLE_DEPTH, TABLE_WIDTH, formation_problem
+from app.rules.saga.terrain import difficult, path_touches, touches
 
 
 @dataclass(frozen=True)
@@ -84,8 +86,14 @@ def gap_problem(figures: list[Circle], obstacles: list[Obstacle]) -> str | None:
     return None
 
 
-def manoeuvre_problem(figures: list[Circle], obstacles: list[Obstacle]) -> str | None:
-    """A manoeuvre starts with every figure further than L from every enemy figure."""
+def manoeuvre_problem(
+    figures: list[Circle],
+    obstacles: list[Obstacle],
+    terrain: tuple[SagaTerrainPiece, ...] = (),
+) -> str | None:
+    """A manoeuvre starts in open terrain, every figure further than L from every enemy figure."""
+    if any(difficult(p) and touches(f, p) for f in figures for p in terrain):
+        return "A unit can only manoeuvre from open terrain."
     for unit in obstacles:
         if unit.enemy and any(
             within(own, enemy, BANDS["L"]) for own in figures for enemy in unit.figures
@@ -100,14 +108,23 @@ def movement_problem(
     mounted: bool,
     obstacles: list[Obstacle],
     *,
+    terrain: tuple[SagaTerrainPiece, ...] = (),
     manoeuvre: bool = False,
 ) -> str | None:
     """Why moving a unit's figures from ``starts`` to ``ends`` is illegal, or None."""
-    allowance, label = move_allowance(mounted)
+    slowed = any(
+        difficult(piece) and path_touches(start, end, piece)
+        for start, end in zip(starts, ends, strict=True)
+        for piece in terrain
+    )
+    if slowed and manoeuvre:
+        return "A manoeuvre must stay in open terrain for the whole move."
+    allowance, label = (BANDS["S"], "S") if slowed else move_allowance(mounted)
+    reason = " because the unit moves in uneven or dangerous terrain" if slowed else ""
     for index, (start, end) in enumerate(zip(starts, ends, strict=True)):
         number = index + 1
         if (end.x - start.x) ** 2 + (end.y - start.y) ** 2 > allowance * allowance:
-            return f"Figure {number} would move further than {label}."
+            return f"Figure {number} would move further than {label}{reason}."
         if not wholly_inside(end, 0, 0, TABLE_WIDTH, TABLE_DEPTH):
             return f"Figure {number} would leave the battlefield."
         path = ((start.x, start.y), (end.x, end.y))

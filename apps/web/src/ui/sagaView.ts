@@ -1,6 +1,6 @@
 // Pure derivation of the enforced SAGA table view from the event log (no React).
 import type {
-  EventEnvelope, FigureCount, FigureMove, SagaDie, SagaGame, SagaUnit, SeatState, TableStatus,
+  EventEnvelope, FigureCount, FigureMove, SagaDie, SagaGame, SagaTerrainPiece, SagaUnit, SeatState, TableStatus,
 } from "../protocol.generated";
 
 export type SagaView = {
@@ -96,8 +96,29 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
           active_seat_id: p.first_seat_id as string,
           first_player_rolls: p.rolls as number[],
           first_player_coin: p.coin as number | null,
-          stage: "declaration",
+          stage: "terrain",
         };
+        break;
+      case "TERRAIN_PLACED":
+        if (view.game) {
+          const seat = p.seat_id as string;
+          view.game.terrain = [...view.game.terrain, structuredClone(p.piece as SagaTerrainPiece)];
+          view.game.deployment = {
+            ...view.game.deployment,
+            active_seat_id: view.seats.find((s) => s.seat_id !== seat)?.seat_id ?? null,
+          };
+        }
+        break;
+      case "TERRAIN_MOVED":
+        if (view.game) {
+          const seat = p.seat_id as string;
+          view.game.terrain = view.game.terrain.map((t) => t.id === p.piece_id
+            ? { ...t, x_q: p.x_q as number, y_q: p.y_q as number } : t);
+          view.game.deployment = {
+            ...view.game.deployment, terrain_final_offer: true,
+            active_seat_id: view.seats.find((s) => s.seat_id !== seat)?.seat_id ?? null,
+          };
+        }
         break;
       case "UNIT_COUNT_DECLARED":
         if (view.game) view.game.deployment = {

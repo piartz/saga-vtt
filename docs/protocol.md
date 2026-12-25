@@ -287,6 +287,7 @@ Protocol v3 uses distinct `x_q`/`y_q`/`radius_q` fields for SAGA figures: 1 q = 
 All deployment commands require an active table, seated actor, dedupe ID, and expected version:
 
 - `ROLL_FIRST_PLAYER {}`: either seat, after recruitment and before first player is determined. Produces `RANDOM_DRAWN {purpose:"clash.first_player", sides:6, values:[a,b]}`. A tie adds one `clash.first_player_tie` draw with two sides, prebound 1 = seat-1, 2 = seat-2. Then `FIRST_PLAYER_DETERMINED {first_seat_id, rolls, coin}` (`coin` null without a tie).
+- Terrain setup (stage `terrain`, MVP M4) follows the first-player roll; see SAGA terrain below.
 - `DECLARE_UNIT_COUNT {units}`: first player declares a feasible final N including Warlord (integer 1..25); produces `UNIT_COUNT_DECLARED {seat_id, units}`. Sizes/loadouts of future units remain undecided.
 - `DEPLOY_UNIT {loadout_id, figures:[{x_q,y_q}]}`: place a provisional unit in the current batch, producing `UNIT_PLACED {unit}`. The server validates profile/loadout, legal size, available owned figures, and assigns IDs/radii. The unit contains `id`, `seat_id`, `profile_id`, `loadout_id`, `original_count`, `fatigue`, `activations_this_turn`, `move_charge_shoot_this_turn` (all 0 at deployment), and `figures:[{id,x_q,y_q,radius_q}]`. It consumes pool figures and adds its ID to `game.deployment.editable_unit_ids`. Placement never advances the deployment stage.
 - `REPOSITION_DEPLOYMENT_UNIT {unit_id, figures:[{x_q,y_q}]}`: replace every position of an editable unit, preserving its figure IDs, count, profile, loadout, ownership and radii. Produces `UNIT_REPOSITIONED {unit}`. The web client captures the version at pointer-down so another connection cannot silently overwrite a gesture's starting state.
@@ -297,9 +298,21 @@ Only the active deploying seat can place/edit/return/finish. Only IDs in the cur
 
 Clash sequence remains first player ceil(N/2) including Warlord → opponent's entire pool → first player's remainder. There is no automatic handoff on placing the last unit. Completing deployment starts the pregame dice (see SAGA turns).
 
-`game.deployment` reports `method: "A"`, `stage` (`first_player`/`declaration`/`first_batch`/`opponent`/`remainder`/`complete`), nullable `first_seat_id`/`active_seat_id`/`declared_units`, `first_player_rolls`, nullable `first_player_coin`, `editable_unit_ids`, and `zones:[{seat_id,x_min_q,y_min_q,x_max_q,y_max_q}]`. M2 fixes whole bases between S and L from the owner's long edge and fixed round bases (generic foot 25 mm, mounted 40 mm). Terrain and Methods B/C are deferred as recorded in `rules-roadmap/mvp-plan.md`.
+`game.deployment` reports `method: "A"`, `stage` (`first_player`/`terrain`/`declaration`/`first_batch`/`opponent`/`remainder`/`complete`), `terrain_final_offer`, nullable `first_seat_id`/`active_seat_id`/`declared_units`, `first_player_rolls`, nullable `first_player_coin`, `editable_unit_ids`, and `zones:[{seat_id,x_min_q,y_min_q,x_max_q,y_max_q}]`. M2 fixes whole bases between S and L from the owner's long edge and fixed round bases (generic foot 25 mm, mounted 40 mm). Terrain and Methods B/C are deferred as recorded in `rules-roadmap/mvp-plan.md`.
 
 `unusable_remainder` names the figures left and how many units they can and must still form. Deployment errors: `wrong_phase`, `first_player_set`, `not_deploying`, `count_required`, `count_declared`, `invalid_unit_count`, `invalid_unit`, `unit_locked`, `incomplete_deployment`, `invalid_placement`, `unusable_remainder`, `warlord_required`. Schema errors, including fractional/bool/out-of-bounds coordinates and empty/oversized lists, use `invalid_payload`. Recruitment refuses a pool that cannot be legally grouped. Every rejection leaves state/cursors unchanged; normal dedupe, stale-version, pause/resume, and `RESYNC` apply to draft edits and finish alike.
+
+### SAGA terrain (MVP M4)
+
+After the first-player roll the deployment stage is `terrain` (p.48). `game.terrain_catalog` lists the Clash presets (`id`, `name`, `height` low/high, `difficulty` open/uneven/dangerous, `cover` none/light/solid, `max_count`, `sizes`), `game.terrain_diameters` the allowed footprint per size (small 4-8 inches, large 6-12 inches; every MVP piece is a circle), and `game.terrain` the pieces `{id, type_id, size, x_q, y_q, radius_q}`. `deployment.active_seat_id` is the seat to act.
+
+- `PLACE_TERRAIN {type_id, size, diameter_q, x_q, y_q}`: place a piece wholly on the table, at least S from every other piece (edge to edge), within the type's count and size options and at most one large piece per type. The first player places first, then seats alternate. Emits `TERRAIN_PLACED {seat_id, piece}`.
+- `MOVE_TERRAIN {piece_id, x_q, y_q}`: once three pieces are down, instead of placing, move one piece up to M (centre to centre), still on the table and at least S from the others. Emits `TERRAIN_MOVED {seat_id, piece_id, x_q, y_q}` and sets `deployment.terrain_final_offer`; the other seat acts next.
+- During the final offer, that seat may `PLACE_TERRAIN` one last piece, or `DECLINE_TERRAIN {}` (`TERRAIN_DECLINED {seat_id}`). Either way `DEPLOYMENT_STAGE_CHANGED {stage:"declaration"}` follows and terrain is locked.
+
+Terrain errors: `invalid_terrain` (with the reason), `too_little_terrain`, `final_offer`, `no_final_offer`, `unknown_terrain`, `terrain_setup` (deployment commands before terrain is done), `terrain_locked`.
+
+Terrain in play: a figure is in a piece when any part of its base is inside it. A unit with any figure in uneven or dangerous terrain at any point of its move (start, path, or end) moves at most S, mounted units included. Ending a move with any figure in dangerous terrain adds `FATIGUE_CHANGED {reason:"dangerous_terrain"}`; a mounted unit ending in uneven or dangerous terrain adds `reason:"horse_terrain"` too. A manoeuvre must start and stay in open terrain. Height and cover are recorded for combat (M5).
 
 ### SAGA turns (MVP M3)
 
@@ -347,7 +360,7 @@ Every `ERROR.payload` has a human-readable `message` and a stable `code`, plus `
 Rules runtimes add their own codes for their rejections.
 
 ## Versioning
-The protocol version lives in `schemas/protocol.json` (`protocol_version`, currently `5`). Both generators emit it as `PROTOCOL_VERSION`, and `HELLO` and `POST /games` report it.
+The protocol version lives in `schemas/protocol.json` (`protocol_version`, currently `6`). Both generators emit it as `PROTOCOL_VERSION`, and `HELLO` and `POST /games` report it.
 - Clients connect to `/games/{game_id}/ws?protocol_version=N`; the web client does.
 - A different `N` gets a private `ERROR` (`protocol_version_mismatch`) and the socket closes with code 4400 before the client joins a room.
 - Omitting the parameter is still accepted, for tools and tests.
@@ -356,3 +369,4 @@ The protocol version lives in `schemas/protocol.json` (`protocol_version`, curre
 
 - Version 4 adds editable deployment batches, `UNIT_PLACED` (replacing v3 `UNIT_DEPLOYED`), reposition/return commands and events, and explicit `FINISH_DEPLOYMENT`. Rebuild/reload both clients and server together and start a fresh development room. Rooms and credentials remain in memory; no durable snapshot migration exists yet.
 - Version 5 replaces the `ready` phase with `pregame`/`battle`, adds `game.turn`, `game.dice`, `game.battle_board`, unit fatigue and activation counters, the turn commands and events, and the deployment gap check. Start a fresh development room.
+- Version 6 adds the `terrain` deployment stage, `game.terrain`, `terrain_catalog`, `terrain_diameters`, `deployment.terrain_final_offer`, the terrain commands and events, and the terrain fatigue reasons. Start a fresh development room.

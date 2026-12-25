@@ -56,11 +56,35 @@ def setup(
     return engine, rng
 
 
+# Three small pieces along the right-hand table edge, clear of every test unit and path.
+EDGE_TERRAIN = [("rocky_ground", 11430, 1524), ("ruins", 11430, 4572), ("fields", 11430, 7620)]
+
+
+def place_terrain(engine: Engine, pieces: list[tuple[str, int, int]] | None = None) -> None:
+    """Clash terrain setup: alternate placements of small 6-inch pieces from the first player,
+    then the next seat moves a piece in place and the other declines a final piece."""
+    first = engine.state.rules.first_seat_id
+    assert first is not None and engine.state.rules.deployment_stage == "terrain"
+    other = "seat-2" if first == "seat-1" else "seat-1"
+    seats = [first, other]
+    pieces = pieces or EDGE_TERRAIN
+    for index, (type_id, x, y) in enumerate(pieces):
+        piece = {"type_id": type_id, "size": "small", "diameter_q": 6 * INCH, "x_q": x, "y_q": y}
+        assert isinstance(play(engine, "PLACE_TERRAIN", piece, seats[index % 2]), Accepted)
+    mover = seats[len(pieces) % 2]
+    piece = engine.state.rules.terrain[0]
+    stay = {"piece_id": piece["id"], "x_q": piece["x_q"], "y_q": piece["y_q"]}
+    assert isinstance(play(engine, "MOVE_TERRAIN", stay, mover), Accepted)
+    assert isinstance(play(engine, "DECLINE_TERRAIN", {}, seats[(len(pieces) + 1) % 2]), Accepted)
+    assert engine.state.rules.deployment_stage == "declaration"
+
+
 def declared_engine(
     count: int = 5, draws: list[int] | None = None, store: InMemoryEventStore | None = None
 ) -> Engine:
     engine, _ = setup(draws, store)
     assert isinstance(play(engine, "ROLL_FIRST_PLAYER"), Accepted)
+    place_terrain(engine)
     first = engine.state.rules.first_seat_id
     assert first is not None
     assert isinstance(play(engine, "DECLARE_UNIT_COUNT", {"units": count}, first), Accepted)
@@ -357,6 +381,10 @@ def test_invalid_counts_and_explicit_handoff_preserve_state() -> None:
         "not_deploying",
     )
     play(engine, "ROLL_FIRST_PLAYER")
+    refused(engine, "DECLARE_UNIT_COUNT", {"units": 5}, "terrain_setup")
+    place_terrain(engine)
+    refused(engine, "PLACE_TERRAIN", {"type_id": "woods", "size": "small", "diameter_q": 1524,
+                                      "x_q": 6000, "y_q": 4572}, "terrain_locked")
     refused(engine, "DECLARE_UNIT_COUNT", {"units": 5}, "not_deploying", "seat-2")
     refused(engine, "DECLARE_UNIT_COUNT", {"units": 3}, "invalid_unit_count")
     refused(engine, "FINISH_DEPLOYMENT", {}, "count_required")

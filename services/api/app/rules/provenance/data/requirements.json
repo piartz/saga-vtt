@@ -72,7 +72,7 @@
     "id": "R05",
     "title": "Terrain definitions",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P03", "P04"],
     "sources": [
       {
@@ -80,7 +80,9 @@
         "pages": [18, 22, 25, 29, 34, 35, 39, 48]
       }
     ],
-    "decisions": ["D14", "Q01"]
+    "decisions": ["D14", "Q01"],
+    "implementation_paths": ["services/api/app/rules/saga/terrain.py", "services/api/app/rules/saga/movement.py", "apps/web/src/ui/TerrainLayer.tsx", "apps/web/src/ui/terrainDraft.ts"],
+    "test_paths": ["services/api/tests/test_terrain.py", "apps/web/tests/battle.test.mjs"]
   },
   {
     "id": "R06",
@@ -95,8 +97,8 @@
       }
     ],
     "decisions": ["D04", "Q10"],
-    "implementation_paths": ["services/api/app/rules/saga/__init__.py"],
-    "test_paths": ["services/api/tests/test_deployment.py"]
+    "implementation_paths": ["services/api/app/rules/saga/__init__.py", "services/api/app/rules/saga/terrain.py", "apps/web/src/ui/SagaTerrainSetup.tsx"],
+    "test_paths": ["services/api/tests/test_deployment.py", "services/api/tests/test_terrain.py", "apps/web/tests/sagaView.test.mjs"]
   },
   {
     "id": "R07",
@@ -205,8 +207,8 @@
       }
     ],
     "decisions": [],
-    "implementation_paths": ["services/api/app/rules/saga/turns.py"],
-    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs"]
+    "implementation_paths": ["services/api/app/rules/saga/turns.py", "services/api/app/rules/saga/terrain.py"],
+    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_terrain.py"]
   },
   {
     "id": "R14",
@@ -221,8 +223,8 @@
       }
     ],
     "decisions": [],
-    "implementation_paths": ["services/api/app/rules/saga/movement.py", "services/api/app/geometry/__init__.py", "services/api/app/rules/saga/turns.py", "apps/web/src/ui/movementDraft.ts", "apps/web/src/ui/SagaBattle.tsx"],
-    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs"]
+    "implementation_paths": ["services/api/app/rules/saga/movement.py", "services/api/app/geometry/__init__.py", "services/api/app/rules/saga/turns.py", "apps/web/src/ui/movementDraft.ts", "apps/web/src/ui/SagaBattle.tsx", "services/api/app/rules/saga/terrain.py", "apps/web/src/ui/terrainDraft.ts"],
+    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_terrain.py"]
   },
   {
     "id": "R15",

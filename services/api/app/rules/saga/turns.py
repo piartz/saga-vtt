@@ -23,6 +23,7 @@ from app.protocol_generated import SagaDie, SagaUnit
 from app.rules.packs import saga_dice
 from app.rules.packs.models import BoardAbility, Pack
 from app.rules.saga.movement import circles, manoeuvre_problem, movement_problem, obstacles
+from app.rules.saga.terrain import end_fatigue
 
 if TYPE_CHECKING:
     from app.rules.saga import SagaState
@@ -272,7 +273,9 @@ def _activate(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision
             f"A unit can only {action} as its first activation of the turn.",
         )
     if action == "manoeuvre":
-        problem = manoeuvre_problem(circles(unit), obstacles(pack, state.units, unit))
+        problem = manoeuvre_problem(
+            circles(unit), obstacles(pack, state.units, unit), state.terrain
+        )
         if problem:
             return Rejection("manoeuvre_blocked", problem)
     events = [
@@ -311,20 +314,27 @@ def _move_unit(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decisio
         for f in unit["figures"]
     ]
     loadout = next(item for item in pack.loadouts if item.id == unit["loadout_id"])
+    mounted = "horse" in loadout.equipment_ids
     problem = movement_problem(
         starts,
         ends,
-        "horse" in loadout.equipment_ids,
+        mounted,
         obstacles(pack, state.units, unit),
+        terrain=state.terrain,
         manoeuvre=action == "manoeuvre",
     )
     if problem:
         return Rejection("invalid_move", problem)
     figures = [{"id": f["id"], "x_q": e.x, "y_q": e.y} for f, e in zip(unit["figures"], ends)]
     events = [DomainEvent("UNIT_MOVED", {"unit_id": unit_id, "figures": figures}, seat)]
-    # Fatigue follows every move/charge/shoot activation after the unit's first one this turn.
-    if unit["move_charge_shoot_this_turn"] > 0 and unit["fatigue"] < EXHAUSTION:
-        events.append(_fatigue(unit, unit["fatigue"] + 1, "repeated_activation"))
+    # Fatigue follows every move/charge/shoot activation after the unit's first one this turn,
+    # then each terrain cause at the end of the move. An exhausted unit ignores further fatigue.
+    causes = ["repeated_activation"] if unit["move_charge_shoot_this_turn"] > 0 else []
+    fatigue = unit["fatigue"]
+    for cause in [*causes, *end_fatigue(ends, mounted, state.terrain)]:
+        if fatigue < EXHAUSTION:
+            fatigue += 1
+            events.append(_fatigue(unit, fatigue, cause))
     events.append(DomainEvent("ACTIVATION_RESOLVED", {"unit_id": unit_id, "action": action}))
     return Plan(tuple(events))
 

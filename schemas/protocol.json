@@ -3,7 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
-  "protocol_version": 5,
+  "protocol_version": 6,
 
   "definitions": {
     "ActivationType": {
@@ -413,7 +413,8 @@
         "first_player_rolls",
         "first_player_coin",
         "editable_unit_ids",
-        "zones"
+        "zones",
+        "terrain_final_offer"
       ],
       "properties": {
         "method": {
@@ -426,6 +427,7 @@
           "type": "string",
           "enum": [
             "first_player",
+            "terrain",
             "declaration",
             "first_batch",
             "opponent",
@@ -472,7 +474,8 @@
           "items": {
             "$ref": "#/definitions/DeploymentZone"
           }
-        }
+        },
+        "terrain_final_offer": {"type": "boolean"}
       },
       "additionalProperties": false
     },
@@ -568,9 +571,54 @@
       "additionalProperties": false
     },
 
+    "SagaTerrainSize": {
+      "type": "string",
+      "enum": ["small", "large"]
+    },
+
+    "SagaTerrainType": {
+      "type": "object",
+      "required": ["id", "name", "height", "difficulty", "cover", "max_count", "sizes"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "height": {"type": "string", "enum": ["low", "high"]},
+        "difficulty": {"type": "string", "enum": ["open", "uneven", "dangerous"]},
+        "cover": {"type": "string", "enum": ["none", "light", "solid"]},
+        "max_count": {"type": "integer", "minimum": 1},
+        "sizes": {"type": "array", "items": {"$ref": "#/definitions/SagaTerrainSize"}}
+      },
+      "additionalProperties": false
+    },
+
+    "SagaTerrainDiameter": {
+      "type": "object",
+      "required": ["size", "min_q", "max_q"],
+      "properties": {
+        "size": {"$ref": "#/definitions/SagaTerrainSize"},
+        "min_q": {"type": "integer", "minimum": 1},
+        "max_q": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": false
+    },
+
+    "SagaTerrainPiece": {
+      "type": "object",
+      "required": ["id", "type_id", "size", "x_q", "y_q", "radius_q"],
+      "properties": {
+        "id": {"type": "string"},
+        "type_id": {"type": "string"},
+        "size": {"$ref": "#/definitions/SagaTerrainSize"},
+        "x_q": {"type": "integer", "minimum": 0},
+        "y_q": {"type": "integer", "minimum": 0},
+        "radius_q": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": false
+    },
+
     "SagaGame": {
       "type": "object",
-      "required": ["pack_id", "pack_version", "points", "phase", "pools", "board", "deployment", "turn", "battle_board", "dice", "units"],
+      "required": ["pack_id", "pack_version", "points", "phase", "pools", "board", "deployment", "turn", "battle_board", "dice", "units", "terrain", "terrain_catalog", "terrain_diameters"],
       "properties": {
         "pack_id": {"type": "string"},
         "pack_version": {"type": "string"},
@@ -581,6 +629,9 @@
         "turn": {"oneOf": [{"$ref": "#/definitions/SagaTurn"}, {"type": "null"}]},
         "battle_board": {"$ref": "#/definitions/SagaBattleBoard"},
         "dice": {"type": "array", "items": {"$ref": "#/definitions/SagaDie"}},
+        "terrain": {"type": "array", "items": {"$ref": "#/definitions/SagaTerrainPiece"}},
+        "terrain_catalog": {"type": "array", "items": {"$ref": "#/definitions/SagaTerrainType"}},
+        "terrain_diameters": {"type": "array", "items": {"$ref": "#/definitions/SagaTerrainDiameter"}},
         "units": {"type": "array", "items": {"$ref": "#/definitions/SagaUnit"}},
         "pools": {
           "type": "array",
@@ -847,6 +898,38 @@
         },
         "additionalProperties": false
       }
+    },
+
+    "PLACE_TERRAIN": {
+      "payload": {
+        "type": "object",
+        "required": ["type_id", "size", "diameter_q", "x_q", "y_q"],
+        "properties": {
+          "type_id": {"type": "string"},
+          "size": {"$ref": "#/definitions/SagaTerrainSize"},
+          "diameter_q": {"type": "integer", "minimum": 1, "maximum": 9144},
+          "x_q": {"type": "integer", "minimum": 0, "maximum": 12192},
+          "y_q": {"type": "integer", "minimum": 0, "maximum": 9144}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "MOVE_TERRAIN": {
+      "payload": {
+        "type": "object",
+        "required": ["piece_id", "x_q", "y_q"],
+        "properties": {
+          "piece_id": {"type": "string"},
+          "x_q": {"type": "integer", "minimum": 0, "maximum": 12192},
+          "y_q": {"type": "integer", "minimum": 0, "maximum": 9144}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "DECLINE_TERRAIN": {
+      "payload": {"type": "object", "required": [], "properties": {}, "additionalProperties": false}
     },
 
     "ROLL_SAGA_DICE": {
@@ -1471,6 +1554,7 @@
             "type": "string",
             "enum": [
               "first_player",
+              "terrain",
               "declaration",
               "first_batch",
               "opponent",
@@ -1489,6 +1573,43 @@
         "required": ["phase"],
         "properties": {
           "phase": {"$ref": "#/definitions/SagaPhase"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "TERRAIN_PLACED": {
+      "payload": {
+        "type": "object",
+        "required": ["seat_id", "piece"],
+        "properties": {
+          "seat_id": {"type": "string"},
+          "piece": {"$ref": "#/definitions/SagaTerrainPiece"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "TERRAIN_MOVED": {
+      "payload": {
+        "type": "object",
+        "required": ["seat_id", "piece_id", "x_q", "y_q"],
+        "properties": {
+          "seat_id": {"type": "string"},
+          "piece_id": {"type": "string"},
+          "x_q": {"type": "integer", "minimum": 0},
+          "y_q": {"type": "integer", "minimum": 0}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "TERRAIN_DECLINED": {
+      "payload": {
+        "type": "object",
+        "required": ["seat_id"],
+        "properties": {
+          "seat_id": {"type": "string"}
         },
         "additionalProperties": false
       }
@@ -1626,7 +1747,7 @@
         "properties": {
           "unit_id": {"type": "string"},
           "fatigue": {"type": "integer", "minimum": 0, "maximum": 3},
-          "reason": {"type": "string", "enum": ["rest", "repeated_activation"]}
+          "reason": {"type": "string", "enum": ["rest", "repeated_activation", "dangerous_terrain", "horse_terrain"]}
         },
         "additionalProperties": false
       }

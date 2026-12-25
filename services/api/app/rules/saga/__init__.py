@@ -1,8 +1,8 @@
 """The SAGA rules runtime for enforced rooms (decide/reduce, ADR 0002).
 
-The engine's table layer handles seats and pause. This runtime covers recruitment, Clash
-deployment, pregame dice, and the Orders/Activation turn loop (MVP M1-M3); combat follows on the
-same state.
+The engine's table layer handles seats and pause. This runtime covers recruitment, Clash terrain
+setup and deployment, pregame dice, and the Orders/Activation turn loop (MVP M1-M4); combat
+follows on the same state.
 """
 
 from __future__ import annotations
@@ -31,12 +31,14 @@ from app.protocol_generated import (
     SagaDeployment,
     SagaDie,
     SagaGame,
+    SagaTerrainPiece,
     SagaTurn,
     SagaUnit,
 )
 from app.rules.packs import load_pack
 from app.rules.packs.models import Pack
 from app.rules.saga.deployment import (
+    BANDS,
     TABLE_DEPTH,
     TABLE_WIDTH,
     base_radius,
@@ -55,6 +57,13 @@ from app.rules.saga.recruitment import (
     recruit,
     recruitment_payload,
 )
+from app.rules.saga.terrain import (
+    CLASH_TERRAIN,
+    DIAMETERS,
+    MIN_PIECES_BEFORE_MOVE,
+    position_problem,
+)
+from app.rules.saga.terrain import placement_problem as terrain_problem
 from app.rules.saga.turns import (
     TURN_COMMANDS,
     TURN_EVENTS,
@@ -69,8 +78,9 @@ from app.rules.saga.turns import (
 SetupPhase = Literal["recruitment", "deployment", "pregame", "battle"]
 TurnStep = Literal["roll", "orders", "activation"]
 DeploymentStage = Literal[
-    "first_player", "declaration", "first_batch", "opponent", "remainder", "complete"
+    "first_player", "terrain", "declaration", "first_batch", "opponent", "remainder", "complete"
 ]
+TERRAIN_COMMANDS = ("PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN")
 
 SUBMIT_RECRUITMENT = "SUBMIT_RECRUITMENT"
 RECRUITMENT_SUBMITTED = "RECRUITMENT_SUBMITTED"
@@ -110,6 +120,12 @@ class SagaState:
     pending_activation: tuple[str, str] | None = None  # (unit id, move | manoeuvre)
     dice: tuple[SagaDie, ...] = ()
     pending_draw: tuple[str, tuple[int, ...]] | None = None  # recorded SAGA dice to bind
+    # Terrain setup (MVP M4): players alternate from the first player; after a piece is moved, the
+    # other seat may place one final piece.
+    terrain: tuple[SagaTerrainPiece, ...] = ()
+    terrain_seat_id: str | None = None
+    terrain_final_offer: bool = False
+    terrain_serial: int = 0
 
     def recruited(self, seat_id: str) -> bool:
         return seat_id in self.pools
@@ -122,6 +138,8 @@ class SagaState:
             return None
         if self.deployment_stage == "opponent":
             return next(s for s in self.seat_ids if s != self.first_seat_id)
+        if self.deployment_stage == "terrain":
+            return self.terrain_seat_id
         return self.first_seat_id
 
 
@@ -148,6 +166,7 @@ class SagaRules:
             "REPOSITION_DEPLOYMENT_UNIT",
             "RETURN_DEPLOYMENT_UNIT",
             "FINISH_DEPLOYMENT",
+            *TERRAIN_COMMANDS,
         ):
             if state.phase != "deployment":
                 return Rejection("wrong_phase", "This command is only available during deployment.")
@@ -157,6 +176,12 @@ class SagaRules:
                 return Plan(draws=(DrawRequest("clash.first_player", 6, 2),))
             if command.actor_player_id != state.deployment_actor():
                 return Rejection("not_deploying", "It is the other seat's deployment step.")
+            if command.type in TERRAIN_COMMANDS:
+                if state.deployment_stage != "terrain":
+                    return Rejection("terrain_locked", "Terrain setup is over.")
+                return self._terrain(state, command)
+            if state.deployment_stage == "terrain":
+                return Rejection("terrain_setup", "Finish placing terrain first.")
             if command.type == "DECLARE_UNIT_COUNT":
                 return self._declare_unit_count(state, command)
             if state.deployment_stage == "declaration":
@@ -189,9 +214,31 @@ class SagaRules:
             if event.payload["purpose"] == "clash.first_player_tie":
                 return replace(state, first_player_coin=event.payload["values"][0])
         if event.type == "FIRST_PLAYER_DETERMINED":
+            first = event.payload["first_seat_id"]
             return replace(
-                state, first_seat_id=event.payload["first_seat_id"], deployment_stage="declaration"
+                state, first_seat_id=first, deployment_stage="terrain", terrain_seat_id=first
             )
+        if event.type == "TERRAIN_PLACED":
+            return replace(
+                state,
+                terrain=(*state.terrain, event.payload["piece"]),
+                terrain_serial=state.terrain_serial + 1,
+                terrain_seat_id=self._other(state, event.payload["seat_id"]),
+            )
+        if event.type == "TERRAIN_MOVED":
+            p = event.payload
+            terrain = tuple(
+                {**piece, "x_q": p["x_q"], "y_q": p["y_q"]} if piece["id"] == p["piece_id"] else piece
+                for piece in state.terrain
+            )
+            return replace(
+                state,
+                terrain=terrain,  # type: ignore[arg-type]
+                terrain_final_offer=True,
+                terrain_seat_id=self._other(state, p["seat_id"]),
+            )
+        if event.type == "TERRAIN_DECLINED":
+            return state
         if event.type == "UNIT_COUNT_DECLARED":
             return replace(
                 state, declared_units=event.payload["units"], deployment_stage="first_batch"
@@ -267,6 +314,58 @@ class SagaRules:
                 )
             )
         return Plan()
+
+    @staticmethod
+    def _other(state: SagaState, seat: str) -> str:
+        return next(s for s in state.seat_ids if s != seat)
+
+    def _terrain(self, state: SagaState, command: Command) -> Decision:
+        """Clash terrain setup (p.48): alternate placements; after three pieces a player may move
+        one up to M instead, and the opponent may then place one final piece."""
+        seat = command.actor_player_id
+        assert seat is not None
+        p = command.payload
+        done = DomainEvent("DEPLOYMENT_STAGE_CHANGED", {"stage": "declaration"})
+        if command.type == "DECLINE_TERRAIN":
+            if not state.terrain_final_offer:
+                return Rejection(
+                    "no_final_offer", "Place a piece, or move one once three are on the table."
+                )
+            return Plan((DomainEvent("TERRAIN_DECLINED", {"seat_id": seat}, seat), done))
+        if command.type == "PLACE_TERRAIN":
+            problem = terrain_problem(
+                p["type_id"], p["size"], p["diameter_q"], (p["x_q"], p["y_q"]), state.terrain
+            )
+            if problem:
+                return Rejection("invalid_terrain", problem)
+            piece: SagaTerrainPiece = {
+                "id": f"terrain/{state.terrain_serial + 1}",
+                "type_id": p["type_id"],
+                "size": p["size"],
+                "x_q": p["x_q"],
+                "y_q": p["y_q"],
+                "radius_q": p["diameter_q"] // 2,
+            }
+            placed = DomainEvent("TERRAIN_PLACED", {"seat_id": seat, "piece": piece}, seat)
+            return Plan((placed, done) if state.terrain_final_offer else (placed,))
+        if state.terrain_final_offer:
+            return Rejection("final_offer", "Place one final piece, or decline.")
+        if len(state.terrain) < MIN_PIECES_BEFORE_MOVE:
+            return Rejection(
+                "too_little_terrain", "A piece can be moved once three are on the table."
+            )
+        moving = next((t for t in state.terrain if t["id"] == p["piece_id"]), None)
+        if moving is None:
+            return Rejection("unknown_terrain", "That terrain piece is not on the table.")
+        reach = BANDS["M"]
+        if (p["x_q"] - moving["x_q"]) ** 2 + (p["y_q"] - moving["y_q"]) ** 2 > reach * reach:
+            return Rejection("invalid_terrain", "A terrain piece can move at most M.")
+        circle = Circle(p["x_q"], p["y_q"], moving["radius_q"])
+        problem = position_problem(circle, state.terrain, moving["id"])
+        if problem:
+            return Rejection("invalid_terrain", problem)
+        payload = {"seat_id": seat, "piece_id": moving["id"], "x_q": p["x_q"], "y_q": p["y_q"]}
+        return Plan((DomainEvent("TERRAIN_MOVED", payload, seat),))
 
     def _declare_unit_count(self, state: SagaState, command: Command) -> Decision:
         if state.deployment_stage != "declaration":
@@ -479,6 +578,7 @@ def project(state: SagaState) -> SagaGame:
         "first_player_coin": state.first_player_coin,
         "editable_unit_ids": list(state.editable_unit_ids),
         "zones": [],
+        "terrain_final_offer": state.terrain_final_offer,
     }
     for index, seat in enumerate(state.seat_ids):
         x0, y0, x1, y1 = deployment_zone(index)
@@ -514,6 +614,22 @@ def project(state: SagaState) -> SagaGame:
             ],
         },
         "dice": deepcopy(list(state.dice)),
+        "terrain": deepcopy(list(state.terrain)),
+        "terrain_catalog": [
+            {
+                "id": t.id,
+                "name": t.name,
+                "height": t.height,
+                "difficulty": t.difficulty,
+                "cover": t.cover,
+                "max_count": t.max_count,
+                "sizes": list(t.sizes),
+            }
+            for t in CLASH_TERRAIN
+        ],
+        "terrain_diameters": [
+            {"size": size, "min_q": low, "max_q": high} for size, (low, high) in DIAMETERS.items()
+        ],
         "units": deepcopy(list(state.units)),
         "pools": [
             {
