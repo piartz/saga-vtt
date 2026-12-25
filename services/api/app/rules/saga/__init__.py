@@ -28,6 +28,8 @@ from app.engine.table import SEAT_IDS
 from app.geometry import INCH, Circle
 from app.protocol_generated import (
     PendingActivation,
+    SagaCombat,
+    SagaCombatResult,
     SagaDeployment,
     SagaDie,
     SagaGame,
@@ -56,6 +58,13 @@ from app.rules.saga.recruitment import (
     organize_unit,
     recruit,
     recruitment_payload,
+)
+from app.rules.saga.shooting import (
+    COMBAT_COMMANDS,
+    COMBAT_EVENTS,
+    decide_combat,
+    reduce_combat,
+    resume_combat,
 )
 from app.rules.saga.terrain import (
     CLASH_TERRAIN,
@@ -126,6 +135,9 @@ class SagaState:
     terrain_seat_id: str | None = None
     terrain_final_offer: bool = False
     terrain_serial: int = 0
+    # Combat (MVP M5a): the shooting attack being resolved, then the last result for display.
+    combat: SagaCombat | None = None
+    last_combat: SagaCombatResult | None = None
 
     def recruited(self, seat_id: str) -> bool:
         return seat_id in self.pools
@@ -195,6 +207,10 @@ class SagaRules:
             return self._edit_deployment_unit(state, command)
         if command.type in TURN_COMMANDS:
             return decide_turn(self.pack, state, command)
+        if command.type in COMBAT_COMMANDS:
+            if state.phase != "battle":
+                return Rejection("wrong_phase", "There is no combat outside the battle.")
+            return decide_combat(self.pack, state, command)
         return Rejection("unknown_command", f"Unknown command {command.type}")
 
     def reduce(self, state: SagaState, event: DomainEvent) -> SagaState:
@@ -206,7 +222,7 @@ class SagaRules:
         if event.type == PHASE_CHANGED:
             return replace(state, phase=event.payload["phase"])
         if event.type == "RANDOM_DRAWN":
-            if event.payload["purpose"].startswith("saga."):
+            if event.payload["purpose"].startswith(("saga.", "combat.")):
                 values = tuple(event.payload["values"])
                 return replace(state, pending_draw=(event.payload["purpose"], values))
             if event.payload["purpose"] == "clash.first_player":
@@ -285,12 +301,17 @@ class SagaRules:
             return replace(state, deployment_stage=event.payload["stage"])
         if event.type in TURN_EVENTS:
             return reduce_turn(state, event)
+        if event.type in COMBAT_EVENTS:
+            return reduce_combat(state, event)
         raise ValueError(f"SAGA rules cannot apply {event.type}.")
 
     def resume(self, state: SagaState) -> Decision:
         turn = resume_turn(state)
         if turn is not None:
             return turn
+        combat = resume_combat(self.pack, state)
+        if combat is not None:
+            return combat
         if state.first_player_rolls and state.first_seat_id is None:
             a, b = state.first_player_rolls
             if a == b and state.first_player_coin is None:
@@ -627,6 +648,8 @@ def project(state: SagaState) -> SagaGame:
             }
             for t in CLASH_TERRAIN
         ],
+        "combat": deepcopy(state.combat),
+        "last_combat": deepcopy(state.last_combat),
         "terrain_diameters": [
             {"size": size, "min_q": low, "max_q": high} for size, (low, high) in DIAMETERS.items()
         ],

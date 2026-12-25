@@ -92,6 +92,56 @@ def segment_distance2(a1: Point, a2: Point, b1: Point, b2: Point) -> Fraction:
     )
 
 
+def segment_overlaps(a: Point, b: Point, circle: Circle) -> bool:
+    """The segment passes through the inside of the circle (grazing its edge does not count)."""
+    return point_segment_distance2((circle.x, circle.y), a, b) < circle.r * circle.r
+
+
+def strictly_inside(p: Point, circle: Circle) -> bool:
+    return (p[0] - circle.x) ** 2 + (p[1] - circle.y) ** 2 < circle.r * circle.r
+
+
+def crosses_twice(a: Point, b: Point, circle: Circle) -> bool:
+    """The segment enters and leaves the circle: both ends outside, passing through it."""
+    return (
+        not strictly_inside(a, circle)
+        and not strictly_inside(b, circle)
+        and segment_overlaps(a, b, circle)
+    )
+
+
+def convex_hull(points: list[Point]) -> list[Point]:
+    """Hull vertices in order (monotone chain); fewer than three points come back as given."""
+    unique = sorted(set(points))
+    if len(unique) < 3:
+        return unique
+
+    def cross(o: Point, a: Point, b: Point) -> int:
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower: list[Point] = []
+    for p in unique:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper: list[Point] = []
+    for p in reversed(unique):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def segment_crosses_polygon(a: Point, b: Point, polygon: list[Point]) -> bool:
+    """The segment touches the polygon's edges (a two-point polygon is a single segment)."""
+    if len(polygon) < 2:
+        return False
+    edges = list(zip(polygon, polygon[1:] + polygon[:1], strict=True))
+    if len(polygon) == 2:
+        edges = edges[:1]
+    return any(segments_intersect(a, b, p, q) for p, q in edges)
+
+
 def connected(circles: list[Circle], distance: int) -> bool:
     """Every base is linked to every other through chains of bases within ``distance``."""
     if not circles:

@@ -379,6 +379,8 @@
             ]
           }
         ],
+        "combat": null,
+        "last_combat": null,
         "terrain_diameters": [
           {
             "size": "small",
@@ -1758,6 +1760,8 @@
             ]
           }
         ],
+        "combat": null,
+        "last_combat": null,
         "terrain_diameters": [
           {
             "size": "small",

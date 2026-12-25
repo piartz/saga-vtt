@@ -23,6 +23,7 @@ from app.protocol_generated import SagaDie, SagaUnit
 from app.rules.packs import saga_dice
 from app.rules.packs.models import BoardAbility, Pack
 from app.rules.saga.movement import circles, manoeuvre_problem, movement_problem, obstacles
+from app.rules.saga.shooting import start_shooting
 from app.rules.saga.terrain import end_fatigue
 
 if TYPE_CHECKING:
@@ -136,6 +137,8 @@ def decide_turn(pack: Pack, state: SagaState, command: Any) -> Decision:
     step = STEP_OF_COMMAND[command.type]
     if state.turn_step != step:
         return Rejection("wrong_step", f"That is only possible during {STEP_NAMES[step]}.")
+    if state.combat is not None:
+        return Rejection("combat_pending", "Finish the combat first.")
     if command.type == "MOVE_UNIT":
         return _move_unit(pack, state, seat, command.payload)
     if state.pending_activation is not None:
@@ -272,6 +275,11 @@ def _activate(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision
             "already_activated",
             f"A unit can only {action} as its first activation of the turn.",
         )
+    started = None
+    if action == "shoot":
+        started = start_shooting(pack, state, unit, payload.get("target_unit_id"))
+        if isinstance(started, Rejection):
+            return started
     if action == "manoeuvre":
         problem = manoeuvre_problem(
             circles(unit), obstacles(pack, state.units, unit), state.terrain
@@ -291,6 +299,8 @@ def _activate(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision
             seat,
         )
     ]
+    if isinstance(started, DomainEvent):
+        events.append(started)
     if action == "rest":
         if unit["fatigue"] > 0:
             events.append(_fatigue(unit, unit["fatigue"] - 1, "rest"))
@@ -352,7 +362,7 @@ def _fatigue(unit: SagaUnit, fatigue: int, reason: str) -> DomainEvent:
 
 def resume_turn(state: SagaState) -> Decision | None:
     """Bind recorded SAGA dice values to the lowest-numbered available dice of the active seat."""
-    if state.pending_draw is None:
+    if state.pending_draw is None or not state.pending_draw[0].startswith("saga."):
         return None
     purpose, values = state.pending_draw
     seat = state.turn_seat_id
@@ -426,7 +436,7 @@ def reduce_turn(state: SagaState, event: DomainEvent) -> SagaState:
             if d["id"] in spent
         }
         state = replace(state, dice=_update_dice(state, changes))
-        if event.type == "UNIT_ACTIVATED" and p["action"] != "rest":
+        if event.type == "UNIT_ACTIVATED" and p["action"] in ("move", "manoeuvre"):
             state = replace(state, pending_activation=(p["unit_id"], p["action"]))
         return state
     if event.type == "UNIT_MOVED":
@@ -441,7 +451,7 @@ def reduce_turn(state: SagaState, event: DomainEvent) -> SagaState:
         return replace(state, units=_update_unit(state, p["unit_id"], fatigue=p["fatigue"]))
     if event.type == "ACTIVATION_RESOLVED":
         unit = next(u for u in state.units if u["id"] == p["unit_id"])
-        counted = 1 if p["action"] in ("move", "manoeuvre") else 0
+        counted = 1 if p["action"] in ("move", "manoeuvre", "shoot") else 0
         units = _update_unit(
             state,
             p["unit_id"],

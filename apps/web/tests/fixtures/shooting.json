@@ -1,0 +1,3380 @@
+{
+  "initial": {
+    "kind": "EVENT",
+    "type": "TABLE_SNAPSHOT",
+    "seq": 43,
+    "payload": {
+      "game": {
+        "pack_id": "generic",
+        "pack_version": "1",
+        "points": 4,
+        "phase": "battle",
+        "board": {
+          "coordinate_system": "q",
+          "width_q": 12192,
+          "height_q": 9144,
+          "q_per_inch": 254,
+          "foot_radius_q": 125,
+          "mounted_radius_q": 200
+        },
+        "deployment": {
+          "method": "A",
+          "stage": "complete",
+          "first_seat_id": "seat-1",
+          "active_seat_id": null,
+          "declared_units": 5,
+          "first_player_rolls": [
+            6,
+            2
+          ],
+          "first_player_coin": null,
+          "editable_unit_ids": [],
+          "zones": [
+            {
+              "seat_id": "seat-1",
+              "x_min_q": 0,
+              "y_min_q": 1016,
+              "x_max_q": 12192,
+              "y_max_q": 3048
+            },
+            {
+              "seat_id": "seat-2",
+              "x_min_q": 0,
+              "y_min_q": 6096,
+              "x_max_q": 12192,
+              "y_max_q": 8128
+            }
+          ],
+          "terrain_final_offer": true
+        },
+        "turn": {
+          "number": 1,
+          "active_seat_id": "seat-1",
+          "step": "roll",
+          "dice_to_roll": 5,
+          "pending_activation": null
+        },
+        "battle_board": {
+          "faces": [
+            "normal",
+            "normal",
+            "normal",
+            "uncommon",
+            "uncommon",
+            "rare"
+          ],
+          "abilities": [
+            {
+              "id": "activate_hero_or_hearthguards",
+              "name": "Activate Hero or Hearthguards",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "hero",
+                "hearthguards"
+              ]
+            },
+            {
+              "id": "activate_warriors",
+              "name": "Activate Warriors",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "warriors"
+              ]
+            },
+            {
+              "id": "activate_levies",
+              "name": "Activate Levies",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "levies"
+              ]
+            },
+            {
+              "id": "combat_bonus",
+              "name": "Combat Bonus",
+              "timings": [
+                "melee",
+                "shooting",
+                "shooting_reaction"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": []
+            },
+            {
+              "id": "activation_pool",
+              "name": "Activation Pool",
+              "timings": [
+                "orders"
+              ],
+              "costs": [
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": []
+            }
+          ]
+        },
+        "dice": [
+          {
+            "id": "seat-1/die/1",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/2",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/3",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/4",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/5",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/6",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/7",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/8",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/1",
+            "seat_id": "seat-2",
+            "state": "placed",
+            "value": 1,
+            "ability_id": "activate_warriors"
+          },
+          {
+            "id": "seat-2/die/2",
+            "seat_id": "seat-2",
+            "state": "placed",
+            "value": 4,
+            "ability_id": "activate_levies"
+          },
+          {
+            "id": "seat-2/die/3",
+            "seat_id": "seat-2",
+            "state": "placed",
+            "value": 6,
+            "ability_id": "combat_bonus"
+          },
+          {
+            "id": "seat-2/die/4",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/5",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/6",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/7",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/8",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          }
+        ],
+        "terrain": [
+          {
+            "id": "terrain/1",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "rocky_ground",
+            "x_q": 11430,
+            "y_q": 1524
+          },
+          {
+            "id": "terrain/2",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "ruins",
+            "x_q": 11430,
+            "y_q": 4572
+          },
+          {
+            "id": "terrain/3",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "fields",
+            "x_q": 11430,
+            "y_q": 7620
+          }
+        ],
+        "terrain_catalog": [
+          {
+            "id": "fields",
+            "name": "Fields or scrubland",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 2,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          },
+          {
+            "id": "hill",
+            "name": "Hill",
+            "height": "high",
+            "difficulty": "open",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "marsh",
+            "name": "Marsh or fen",
+            "height": "low",
+            "difficulty": "dangerous",
+            "cover": "none",
+            "max_count": 2,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "rocky_ground",
+            "name": "Rocky ground",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "ruins",
+            "name": "Ruins",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "steep_hill",
+            "name": "Steep hill",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "woods",
+            "name": "Woods",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 3,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          }
+        ],
+        "combat": null,
+        "last_combat": null,
+        "terrain_diameters": [
+          {
+            "size": "small",
+            "min_q": 1016,
+            "max_q": 2032
+          },
+          {
+            "size": "large",
+            "min_q": 1524,
+            "max_q": 3048
+          }
+        ],
+        "units": [
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-1/warlord/1",
+                "radius_q": 125,
+                "x_q": 800,
+                "y_q": 1500
+              }
+            ],
+            "id": "seat-1/unit/1",
+            "loadout_id": "warlord-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 1,
+            "profile_id": "warlord",
+            "seat_id": "seat-1"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-1/levies/1",
+                "radius_q": 125,
+                "x_q": 4000,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/2",
+                "radius_q": 125,
+                "x_q": 4270,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/3",
+                "radius_q": 125,
+                "x_q": 4540,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/4",
+                "radius_q": 125,
+                "x_q": 4810,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/5",
+                "radius_q": 125,
+                "x_q": 5080,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/6",
+                "radius_q": 125,
+                "x_q": 5350,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/7",
+                "radius_q": 125,
+                "x_q": 4000,
+                "y_q": 2653
+              },
+              {
+                "id": "seat-1/levies/8",
+                "radius_q": 125,
+                "x_q": 4270,
+                "y_q": 2653
+              },
+              {
+                "id": "seat-1/levies/9",
+                "radius_q": 125,
+                "x_q": 4540,
+                "y_q": 2653
+              },
+              {
+                "id": "seat-1/levies/10",
+                "radius_q": 125,
+                "x_q": 4810,
+                "y_q": 2653
+              },
+              {
+                "id": "seat-1/levies/11",
+                "radius_q": 125,
+                "x_q": 5080,
+                "y_q": 2653
+              },
+              {
+                "id": "seat-1/levies/12",
+                "radius_q": 125,
+                "x_q": 5350,
+                "y_q": 2653
+              }
+            ],
+            "id": "seat-1/unit/2",
+            "loadout_id": "levies-bow",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 12,
+            "profile_id": "levies",
+            "seat_id": "seat-1"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-1/warriors/1",
+                "radius_q": 125,
+                "x_q": 8000,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/2",
+                "radius_q": 125,
+                "x_q": 8270,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/3",
+                "radius_q": 125,
+                "x_q": 8540,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/4",
+                "radius_q": 125,
+                "x_q": 8810,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/5",
+                "radius_q": 125,
+                "x_q": 8000,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/6",
+                "radius_q": 125,
+                "x_q": 8270,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/7",
+                "radius_q": 125,
+                "x_q": 8540,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/8",
+                "radius_q": 125,
+                "x_q": 8810,
+                "y_q": 1770
+              }
+            ],
+            "id": "seat-1/unit/3",
+            "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 8,
+            "profile_id": "warriors",
+            "seat_id": "seat-1"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-2/warriors/1",
+                "radius_q": 125,
+                "x_q": 4000,
+                "y_q": 6221
+              },
+              {
+                "id": "seat-2/warriors/2",
+                "radius_q": 125,
+                "x_q": 4270,
+                "y_q": 6221
+              },
+              {
+                "id": "seat-2/warriors/3",
+                "radius_q": 125,
+                "x_q": 4540,
+                "y_q": 6221
+              },
+              {
+                "id": "seat-2/warriors/4",
+                "radius_q": 125,
+                "x_q": 4810,
+                "y_q": 6221
+              },
+              {
+                "id": "seat-2/warriors/5",
+                "radius_q": 125,
+                "x_q": 4000,
+                "y_q": 6491
+              },
+              {
+                "id": "seat-2/warriors/6",
+                "radius_q": 125,
+                "x_q": 4270,
+                "y_q": 6491
+              },
+              {
+                "id": "seat-2/warriors/7",
+                "radius_q": 125,
+                "x_q": 4540,
+                "y_q": 6491
+              },
+              {
+                "id": "seat-2/warriors/8",
+                "radius_q": 125,
+                "x_q": 4810,
+                "y_q": 6491
+              }
+            ],
+            "id": "seat-2/unit/1",
+            "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 8,
+            "profile_id": "warriors",
+            "seat_id": "seat-2"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-2/warlord/1",
+                "radius_q": 125,
+                "x_q": 5350,
+                "y_q": 6221
+              }
+            ],
+            "id": "seat-2/unit/2",
+            "loadout_id": "warlord-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 1,
+            "profile_id": "warlord",
+            "seat_id": "seat-2"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-2/warriors/9",
+                "radius_q": 125,
+                "x_q": 800,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/10",
+                "radius_q": 125,
+                "x_q": 1070,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/11",
+                "radius_q": 125,
+                "x_q": 1340,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/12",
+                "radius_q": 125,
+                "x_q": 1610,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/13",
+                "radius_q": 125,
+                "x_q": 800,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/warriors/14",
+                "radius_q": 125,
+                "x_q": 1070,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/warriors/15",
+                "radius_q": 125,
+                "x_q": 1340,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/warriors/16",
+                "radius_q": 125,
+                "x_q": 1610,
+                "y_q": 6970
+              }
+            ],
+            "id": "seat-2/unit/3",
+            "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 8,
+            "profile_id": "warriors",
+            "seat_id": "seat-2"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-2/levies/1",
+                "radius_q": 125,
+                "x_q": 7000,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/2",
+                "radius_q": 125,
+                "x_q": 7270,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/3",
+                "radius_q": 125,
+                "x_q": 7540,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/4",
+                "radius_q": 125,
+                "x_q": 7810,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/5",
+                "radius_q": 125,
+                "x_q": 7000,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/6",
+                "radius_q": 125,
+                "x_q": 7270,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/7",
+                "radius_q": 125,
+                "x_q": 7540,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/8",
+                "radius_q": 125,
+                "x_q": 7810,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/9",
+                "radius_q": 125,
+                "x_q": 7000,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/10",
+                "radius_q": 125,
+                "x_q": 7270,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/11",
+                "radius_q": 125,
+                "x_q": 7540,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/12",
+                "radius_q": 125,
+                "x_q": 7810,
+                "y_q": 7240
+              }
+            ],
+            "id": "seat-2/unit/4",
+            "loadout_id": "levies-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 12,
+            "profile_id": "levies",
+            "seat_id": "seat-2"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-2/levies/13",
+                "radius_q": 125,
+                "x_q": 9000,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/14",
+                "radius_q": 125,
+                "x_q": 9270,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/15",
+                "radius_q": 125,
+                "x_q": 9540,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/16",
+                "radius_q": 125,
+                "x_q": 9810,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/17",
+                "radius_q": 125,
+                "x_q": 9000,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/18",
+                "radius_q": 125,
+                "x_q": 9270,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/19",
+                "radius_q": 125,
+                "x_q": 9540,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/20",
+                "radius_q": 125,
+                "x_q": 9810,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/21",
+                "radius_q": 125,
+                "x_q": 9000,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/22",
+                "radius_q": 125,
+                "x_q": 9270,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/23",
+                "radius_q": 125,
+                "x_q": 9540,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/24",
+                "radius_q": 125,
+                "x_q": 9810,
+                "y_q": 7240
+              }
+            ],
+            "id": "seat-2/unit/5",
+            "loadout_id": "levies-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 12,
+            "profile_id": "levies",
+            "seat_id": "seat-2"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-1/levies/13",
+                "radius_q": 125,
+                "x_q": 9500,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/levies/14",
+                "radius_q": 125,
+                "x_q": 9770,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/levies/15",
+                "radius_q": 125,
+                "x_q": 10040,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/levies/16",
+                "radius_q": 125,
+                "x_q": 10310,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/levies/17",
+                "radius_q": 125,
+                "x_q": 9500,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/levies/18",
+                "radius_q": 125,
+                "x_q": 9770,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/levies/19",
+                "radius_q": 125,
+                "x_q": 10040,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/levies/20",
+                "radius_q": 125,
+                "x_q": 10310,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/levies/21",
+                "radius_q": 125,
+                "x_q": 9500,
+                "y_q": 2040
+              },
+              {
+                "id": "seat-1/levies/22",
+                "radius_q": 125,
+                "x_q": 9770,
+                "y_q": 2040
+              },
+              {
+                "id": "seat-1/levies/23",
+                "radius_q": 125,
+                "x_q": 10040,
+                "y_q": 2040
+              },
+              {
+                "id": "seat-1/levies/24",
+                "radius_q": 125,
+                "x_q": 10310,
+                "y_q": 2040
+              }
+            ],
+            "id": "seat-1/unit/4",
+            "loadout_id": "levies-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 12,
+            "profile_id": "levies",
+            "seat_id": "seat-1"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-1/warriors/9",
+                "radius_q": 125,
+                "x_q": 6300,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/10",
+                "radius_q": 125,
+                "x_q": 6570,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/11",
+                "radius_q": 125,
+                "x_q": 6840,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/12",
+                "radius_q": 125,
+                "x_q": 7110,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/13",
+                "radius_q": 125,
+                "x_q": 6300,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/14",
+                "radius_q": 125,
+                "x_q": 6570,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/15",
+                "radius_q": 125,
+                "x_q": 6840,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/16",
+                "radius_q": 125,
+                "x_q": 7110,
+                "y_q": 1770
+              }
+            ],
+            "id": "seat-1/unit/5",
+            "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 8,
+            "profile_id": "warriors",
+            "seat_id": "seat-1"
+          }
+        ],
+        "pools": [
+          {
+            "seat_id": "seat-1",
+            "figures": []
+          },
+          {
+            "seat_id": "seat-2",
+            "figures": []
+          }
+        ]
+      },
+      "position": 41,
+      "state_version": 29,
+      "status": "active",
+      "seats": [
+        {
+          "seat_id": "seat-1",
+          "claimed": true,
+          "connected": true
+        },
+        {
+          "seat_id": "seat-2",
+          "claimed": true,
+          "connected": true
+        }
+      ],
+      "self_seat_id": "seat-2"
+    }
+  },
+  "events": [
+    {
+      "kind": "EVENT",
+      "type": "RANDOM_DRAWN",
+      "seq": 44,
+      "position": 42,
+      "state_version": 30,
+      "payload": {
+        "purpose": "saga.orders",
+        "sides": 6,
+        "values": [
+          4,
+          5,
+          6,
+          6,
+          1
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "SAGA_DICE_ROLLED",
+      "seq": 45,
+      "position": 43,
+      "state_version": 30,
+      "payload": {
+        "dice": [
+          {
+            "id": "seat-1/die/1",
+            "value": 4
+          },
+          {
+            "id": "seat-1/die/2",
+            "value": 5
+          },
+          {
+            "id": "seat-1/die/3",
+            "value": 6
+          },
+          {
+            "id": "seat-1/die/4",
+            "value": 6
+          },
+          {
+            "id": "seat-1/die/5",
+            "value": 1
+          }
+        ],
+        "seat_id": "seat-1",
+        "source": "orders"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "TURN_STEP_CHANGED",
+      "seq": 46,
+      "position": 44,
+      "state_version": 30,
+      "payload": {
+        "step": "orders"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "SAGA_DIE_PLACED",
+      "seq": 47,
+      "position": 45,
+      "state_version": 31,
+      "payload": {
+        "ability_id": "activate_levies",
+        "die_id": "seat-1/die/1",
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "SAGA_DIE_PLACED",
+      "seq": 48,
+      "position": 46,
+      "state_version": 32,
+      "payload": {
+        "ability_id": "activate_levies",
+        "die_id": "seat-1/die/2",
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "SAGA_DIE_PLACED",
+      "seq": 49,
+      "position": 47,
+      "state_version": 33,
+      "payload": {
+        "ability_id": "activate_levies",
+        "die_id": "seat-1/die/3",
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "SAGA_DIE_PLACED",
+      "seq": 50,
+      "position": 48,
+      "state_version": 34,
+      "payload": {
+        "ability_id": "combat_bonus",
+        "die_id": "seat-1/die/4",
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "SAGA_DIE_PLACED",
+      "seq": 51,
+      "position": 49,
+      "state_version": 35,
+      "payload": {
+        "ability_id": "combat_bonus",
+        "die_id": "seat-1/die/5",
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "ORDERS_ENDED",
+      "seq": 52,
+      "position": 50,
+      "state_version": 36,
+      "payload": {
+        "returned_die_ids": [],
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "TURN_STEP_CHANGED",
+      "seq": 53,
+      "position": 51,
+      "state_version": 36,
+      "payload": {
+        "step": "activation"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_ACTIVATED",
+      "seq": 54,
+      "position": 52,
+      "state_version": 37,
+      "payload": {
+        "ability_id": "activate_levies",
+        "action": "shoot",
+        "die_id": "seat-1/die/1",
+        "seat_id": "seat-1",
+        "unit_id": "seat-1/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "SHOOTING_STARTED",
+      "seq": 55,
+      "position": 53,
+      "state_version": 37,
+      "payload": {
+        "combat": {
+          "armour": 4,
+          "attack_dice": 2,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-1",
+          "passes": 0,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/1",
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_ABILITY_TRIGGERED",
+      "seq": 56,
+      "position": 54,
+      "state_version": 38,
+      "payload": {
+        "ability_id": "combat_bonus",
+        "combat": {
+          "armour": 4,
+          "attack_dice": 4,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-2",
+          "passes": 0,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/1",
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "dice": 2,
+        "die_id": "seat-1/die/4",
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_ABILITY_TRIGGERED",
+      "seq": 57,
+      "position": 55,
+      "state_version": 39,
+      "payload": {
+        "ability_id": "combat_bonus",
+        "combat": {
+          "armour": 4,
+          "attack_dice": 4,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 2,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-1",
+          "passes": 0,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/1",
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "dice": 2,
+        "die_id": "seat-2/die/3",
+        "seat_id": "seat-2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_ABILITY_TRIGGERED",
+      "seq": 58,
+      "position": 56,
+      "state_version": 40,
+      "payload": {
+        "ability_id": "combat_bonus",
+        "combat": {
+          "armour": 4,
+          "attack_dice": 4,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 2,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-2",
+          "passes": 0,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/1",
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "dice": 1,
+        "die_id": "seat-1/die/5",
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_PASSED",
+      "seq": 59,
+      "position": 57,
+      "state_version": 41,
+      "payload": {
+        "combat": {
+          "armour": 4,
+          "attack_dice": 4,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 2,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-1",
+          "passes": 1,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/1",
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "seat_id": "seat-2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_PASSED",
+      "seq": 60,
+      "position": 58,
+      "state_version": 42,
+      "payload": {
+        "combat": {
+          "armour": 4,
+          "attack_dice": 4,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 2,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-2",
+          "passes": 2,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/1",
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "RANDOM_DRAWN",
+      "seq": 61,
+      "position": 59,
+      "state_version": 42,
+      "payload": {
+        "purpose": "combat.attack",
+        "sides": 6,
+        "values": [
+          6,
+          5,
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "ATTACK_ROLLED",
+      "seq": 62,
+      "position": 60,
+      "state_version": 42,
+      "payload": {
+        "combat": {
+          "armour": 4,
+          "attack_dice": 4,
+          "attack_rolls": [
+            6,
+            5,
+            4,
+            1
+          ],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 2,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": 3,
+          "kind": "shooting",
+          "next_seat_id": "seat-2",
+          "passes": 2,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/1",
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "hits": 3,
+        "values": [
+          6,
+          5,
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "RANDOM_DRAWN",
+      "seq": 63,
+      "position": 61,
+      "state_version": 42,
+      "payload": {
+        "purpose": "combat.defence",
+        "sides": 6,
+        "values": [
+          4,
+          4,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "DEFENCE_ROLLED",
+      "seq": 64,
+      "position": 62,
+      "state_version": 42,
+      "payload": {
+        "cancelled": 2,
+        "combat": {
+          "armour": 4,
+          "attack_dice": 4,
+          "attack_rolls": [
+            6,
+            5,
+            4,
+            1
+          ],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": 2,
+          "casualties": 1,
+          "cover": "none",
+          "defence_bonus": 2,
+          "defence_rolls": [
+            4,
+            4,
+            2,
+            1,
+            1
+          ],
+          "defender_seat_id": "seat-2",
+          "hits": 3,
+          "kind": "shooting",
+          "next_seat_id": "seat-2",
+          "passes": 2,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/1",
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "casualties",
+          "suggested_casualty_ids": [
+            "seat-2/warriors/5"
+          ],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "values": [
+          4,
+          4,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "CASUALTIES_REMOVED",
+      "seq": 65,
+      "position": 63,
+      "state_version": 43,
+      "payload": {
+        "cause": "shooting",
+        "figure_ids": [
+          "seat-2/warriors/1"
+        ],
+        "unit_id": "seat-2/unit/1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_ENDED",
+      "seq": 66,
+      "position": 64,
+      "state_version": 43,
+      "payload": {
+        "result": {
+          "armour": 4,
+          "attack_rolls": [
+            6,
+            5,
+            4,
+            1
+          ],
+          "attacker_unit_id": "seat-1/unit/2",
+          "cancelled": 2,
+          "casualty_ids": [
+            "seat-2/warriors/1"
+          ],
+          "defence_rolls": [
+            4,
+            4,
+            2,
+            1,
+            1
+          ],
+          "destroyed": false,
+          "hits": 3,
+          "kind": "shooting",
+          "save_on": 4,
+          "target_unit_id": "seat-2/unit/1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "ACTIVATION_RESOLVED",
+      "seq": 67,
+      "position": 65,
+      "state_version": 43,
+      "payload": {
+        "action": "shoot",
+        "unit_id": "seat-1/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_ACTIVATED",
+      "seq": 68,
+      "position": 66,
+      "state_version": 44,
+      "payload": {
+        "ability_id": "activate_levies",
+        "action": "shoot",
+        "die_id": "seat-1/die/2",
+        "seat_id": "seat-1",
+        "unit_id": "seat-1/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "SHOOTING_STARTED",
+      "seq": 69,
+      "position": 67,
+      "state_version": 44,
+      "payload": {
+        "combat": {
+          "armour": 5,
+          "attack_dice": 1,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 5,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-1",
+          "passes": 0,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/6"
+          ],
+          "starting_pool": 1,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/2"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_PASSED",
+      "seq": 70,
+      "position": 68,
+      "state_version": 45,
+      "payload": {
+        "combat": {
+          "armour": 5,
+          "attack_dice": 1,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 5,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-2",
+          "passes": 1,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/6"
+          ],
+          "starting_pool": 1,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/2"
+        },
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_PASSED",
+      "seq": 71,
+      "position": 69,
+      "state_version": 46,
+      "payload": {
+        "combat": {
+          "armour": 5,
+          "attack_dice": 1,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 5,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-1",
+          "passes": 2,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/6"
+          ],
+          "starting_pool": 1,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/2"
+        },
+        "seat_id": "seat-2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "RANDOM_DRAWN",
+      "seq": 72,
+      "position": 70,
+      "state_version": 46,
+      "payload": {
+        "purpose": "combat.attack",
+        "sides": 6,
+        "values": [
+          6
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "ATTACK_ROLLED",
+      "seq": 73,
+      "position": 71,
+      "state_version": 46,
+      "payload": {
+        "combat": {
+          "armour": 5,
+          "attack_dice": 1,
+          "attack_rolls": [
+            6
+          ],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 5,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": 1,
+          "kind": "shooting",
+          "next_seat_id": "seat-1",
+          "passes": 2,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/6"
+          ],
+          "starting_pool": 1,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/2"
+        },
+        "hits": 1,
+        "values": [
+          6
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "RANDOM_DRAWN",
+      "seq": 74,
+      "position": 72,
+      "state_version": 46,
+      "payload": {
+        "purpose": "combat.defence",
+        "sides": 6,
+        "values": [
+          2
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "DEFENCE_ROLLED",
+      "seq": 75,
+      "position": 73,
+      "state_version": 46,
+      "payload": {
+        "cancelled": 0,
+        "combat": {
+          "armour": 5,
+          "attack_dice": 1,
+          "attack_rolls": [
+            6
+          ],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 5,
+          "cancelled": 0,
+          "casualties": 1,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [
+            2
+          ],
+          "defender_seat_id": "seat-2",
+          "hits": 1,
+          "kind": "shooting",
+          "next_seat_id": null,
+          "passes": 2,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/6"
+          ],
+          "starting_pool": 1,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/2"
+        },
+        "values": [
+          2
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "CASUALTIES_REMOVED",
+      "seq": 76,
+      "position": 74,
+      "state_version": 46,
+      "payload": {
+        "cause": "shooting",
+        "figure_ids": [
+          "seat-2/warlord/1"
+        ],
+        "unit_id": "seat-2/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_DESTROYED",
+      "seq": 77,
+      "position": 75,
+      "state_version": 46,
+      "payload": {
+        "seat_id": "seat-2",
+        "unit_id": "seat-2/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "FATIGUE_CHANGED",
+      "seq": 78,
+      "position": 76,
+      "state_version": 46,
+      "payload": {
+        "fatigue": 1,
+        "reason": "unit_destroyed",
+        "unit_id": "seat-2/unit/1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_ENDED",
+      "seq": 79,
+      "position": 77,
+      "state_version": 46,
+      "payload": {
+        "result": {
+          "armour": 5,
+          "attack_rolls": [
+            6
+          ],
+          "attacker_unit_id": "seat-1/unit/2",
+          "cancelled": 0,
+          "casualty_ids": [
+            "seat-2/warlord/1"
+          ],
+          "defence_rolls": [
+            2
+          ],
+          "destroyed": true,
+          "hits": 1,
+          "kind": "shooting",
+          "save_on": 4,
+          "target_unit_id": "seat-2/unit/2"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "FATIGUE_CHANGED",
+      "seq": 80,
+      "position": 78,
+      "state_version": 46,
+      "payload": {
+        "fatigue": 1,
+        "reason": "repeated_activation",
+        "unit_id": "seat-1/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "ACTIVATION_RESOLVED",
+      "seq": 81,
+      "position": 79,
+      "state_version": 46,
+      "payload": {
+        "action": "shoot",
+        "unit_id": "seat-1/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_ACTIVATED",
+      "seq": 82,
+      "position": 80,
+      "state_version": 47,
+      "payload": {
+        "ability_id": "activate_levies",
+        "action": "shoot",
+        "die_id": "seat-1/die/3",
+        "seat_id": "seat-1",
+        "unit_id": "seat-1/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "SHOOTING_STARTED",
+      "seq": 83,
+      "position": 81,
+      "state_version": 47,
+      "payload": {
+        "combat": {
+          "armour": 4,
+          "attack_dice": 2,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-1",
+          "passes": 0,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_PASSED",
+      "seq": 84,
+      "position": 82,
+      "state_version": 48,
+      "payload": {
+        "combat": {
+          "armour": 4,
+          "attack_dice": 2,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-2",
+          "passes": 1,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_FATIGUE_USED",
+      "seq": 85,
+      "position": 83,
+      "state_version": 49,
+      "payload": {
+        "combat": {
+          "armour": 5,
+          "attack_dice": 2,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-1",
+          "passes": 0,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "seat_id": "seat-2",
+        "unit_id": "seat-1/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "FATIGUE_CHANGED",
+      "seq": 86,
+      "position": 84,
+      "state_version": 49,
+      "payload": {
+        "fatigue": 0,
+        "reason": "used_by_enemy",
+        "unit_id": "seat-1/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_PASSED",
+      "seq": 87,
+      "position": 85,
+      "state_version": 50,
+      "payload": {
+        "combat": {
+          "armour": 5,
+          "attack_dice": 2,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-2",
+          "passes": 1,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_PASSED",
+      "seq": 88,
+      "position": 86,
+      "state_version": 51,
+      "payload": {
+        "combat": {
+          "armour": 5,
+          "attack_dice": 2,
+          "attack_rolls": [],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": null,
+          "kind": "shooting",
+          "next_seat_id": "seat-1",
+          "passes": 2,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "seat_id": "seat-2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "RANDOM_DRAWN",
+      "seq": 89,
+      "position": 87,
+      "state_version": 51,
+      "payload": {
+        "purpose": "combat.attack",
+        "sides": 6,
+        "values": [
+          5,
+          4
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "ATTACK_ROLLED",
+      "seq": 90,
+      "position": 88,
+      "state_version": 51,
+      "payload": {
+        "combat": {
+          "armour": 5,
+          "attack_dice": 2,
+          "attack_rolls": [
+            5,
+            4
+          ],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": null,
+          "casualties": null,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [],
+          "defender_seat_id": "seat-2",
+          "hits": 1,
+          "kind": "shooting",
+          "next_seat_id": "seat-1",
+          "passes": 2,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "hits": 1,
+        "values": [
+          5,
+          4
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "RANDOM_DRAWN",
+      "seq": 91,
+      "position": 89,
+      "state_version": 51,
+      "payload": {
+        "purpose": "combat.defence",
+        "sides": 6,
+        "values": [
+          6
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "DEFENCE_ROLLED",
+      "seq": 92,
+      "position": 90,
+      "state_version": 51,
+      "payload": {
+        "cancelled": 1,
+        "combat": {
+          "armour": 5,
+          "attack_dice": 2,
+          "attack_rolls": [
+            5,
+            4
+          ],
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "base_armour": 4,
+          "cancelled": 1,
+          "casualties": 0,
+          "cover": "none",
+          "defence_bonus": 0,
+          "defence_rolls": [
+            6
+          ],
+          "defender_seat_id": "seat-2",
+          "hits": 1,
+          "kind": "shooting",
+          "next_seat_id": null,
+          "passes": 2,
+          "save_on": 4,
+          "shooter_ids": [
+            "seat-1/levies/2",
+            "seat-1/levies/3",
+            "seat-1/levies/4"
+          ],
+          "starting_pool": 2,
+          "step": "abilities",
+          "suggested_casualty_ids": [],
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "values": [
+          6
+        ]
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "COMBAT_ENDED",
+      "seq": 93,
+      "position": 91,
+      "state_version": 51,
+      "payload": {
+        "result": {
+          "armour": 5,
+          "attack_rolls": [
+            5,
+            4
+          ],
+          "attacker_unit_id": "seat-1/unit/2",
+          "cancelled": 1,
+          "casualty_ids": [],
+          "defence_rolls": [
+            6
+          ],
+          "destroyed": false,
+          "hits": 1,
+          "kind": "shooting",
+          "save_on": 4,
+          "target_unit_id": "seat-2/unit/1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "FATIGUE_CHANGED",
+      "seq": 94,
+      "position": 92,
+      "state_version": 51,
+      "payload": {
+        "fatigue": 1,
+        "reason": "repeated_activation",
+        "unit_id": "seat-1/unit/2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "ACTIVATION_RESOLVED",
+      "seq": 95,
+      "position": 93,
+      "state_version": 51,
+      "payload": {
+        "action": "shoot",
+        "unit_id": "seat-1/unit/2"
+      }
+    }
+  ],
+  "final": {
+    "kind": "EVENT",
+    "type": "TABLE_SNAPSHOT",
+    "seq": 95,
+    "payload": {
+      "game": {
+        "pack_id": "generic",
+        "pack_version": "1",
+        "points": 4,
+        "phase": "battle",
+        "board": {
+          "coordinate_system": "q",
+          "width_q": 12192,
+          "height_q": 9144,
+          "q_per_inch": 254,
+          "foot_radius_q": 125,
+          "mounted_radius_q": 200
+        },
+        "deployment": {
+          "method": "A",
+          "stage": "complete",
+          "first_seat_id": "seat-1",
+          "active_seat_id": null,
+          "declared_units": 5,
+          "first_player_rolls": [
+            6,
+            2
+          ],
+          "first_player_coin": null,
+          "editable_unit_ids": [],
+          "zones": [
+            {
+              "seat_id": "seat-1",
+              "x_min_q": 0,
+              "y_min_q": 1016,
+              "x_max_q": 12192,
+              "y_max_q": 3048
+            },
+            {
+              "seat_id": "seat-2",
+              "x_min_q": 0,
+              "y_min_q": 6096,
+              "x_max_q": 12192,
+              "y_max_q": 8128
+            }
+          ],
+          "terrain_final_offer": true
+        },
+        "turn": {
+          "number": 1,
+          "active_seat_id": "seat-1",
+          "step": "activation",
+          "dice_to_roll": 5,
+          "pending_activation": null
+        },
+        "battle_board": {
+          "faces": [
+            "normal",
+            "normal",
+            "normal",
+            "uncommon",
+            "uncommon",
+            "rare"
+          ],
+          "abilities": [
+            {
+              "id": "activate_hero_or_hearthguards",
+              "name": "Activate Hero or Hearthguards",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "hero",
+                "hearthguards"
+              ]
+            },
+            {
+              "id": "activate_warriors",
+              "name": "Activate Warriors",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "warriors"
+              ]
+            },
+            {
+              "id": "activate_levies",
+              "name": "Activate Levies",
+              "timings": [
+                "activation"
+              ],
+              "costs": [
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": [
+                "levies"
+              ]
+            },
+            {
+              "id": "combat_bonus",
+              "name": "Combat Bonus",
+              "timings": [
+                "melee",
+                "shooting",
+                "shooting_reaction"
+              ],
+              "costs": [
+                [
+                  "normal"
+                ],
+                [
+                  "uncommon"
+                ],
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": []
+            },
+            {
+              "id": "activation_pool",
+              "name": "Activation Pool",
+              "timings": [
+                "orders"
+              ],
+              "costs": [
+                [
+                  "rare"
+                ]
+              ],
+              "troop_classes": []
+            }
+          ]
+        },
+        "dice": [
+          {
+            "id": "seat-1/die/1",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/2",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/3",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/4",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/5",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/6",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/7",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-1/die/8",
+            "seat_id": "seat-1",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/1",
+            "seat_id": "seat-2",
+            "state": "placed",
+            "value": 1,
+            "ability_id": "activate_warriors"
+          },
+          {
+            "id": "seat-2/die/2",
+            "seat_id": "seat-2",
+            "state": "placed",
+            "value": 4,
+            "ability_id": "activate_levies"
+          },
+          {
+            "id": "seat-2/die/3",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/4",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/5",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/6",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/7",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          },
+          {
+            "id": "seat-2/die/8",
+            "seat_id": "seat-2",
+            "state": "available",
+            "value": null,
+            "ability_id": null
+          }
+        ],
+        "terrain": [
+          {
+            "id": "terrain/1",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "rocky_ground",
+            "x_q": 11430,
+            "y_q": 1524
+          },
+          {
+            "id": "terrain/2",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "ruins",
+            "x_q": 11430,
+            "y_q": 4572
+          },
+          {
+            "id": "terrain/3",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "fields",
+            "x_q": 11430,
+            "y_q": 7620
+          }
+        ],
+        "terrain_catalog": [
+          {
+            "id": "fields",
+            "name": "Fields or scrubland",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 2,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          },
+          {
+            "id": "hill",
+            "name": "Hill",
+            "height": "high",
+            "difficulty": "open",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "marsh",
+            "name": "Marsh or fen",
+            "height": "low",
+            "difficulty": "dangerous",
+            "cover": "none",
+            "max_count": 2,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "rocky_ground",
+            "name": "Rocky ground",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "ruins",
+            "name": "Ruins",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "steep_hill",
+            "name": "Steep hill",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "woods",
+            "name": "Woods",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 3,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          }
+        ],
+        "combat": null,
+        "last_combat": {
+          "armour": 5,
+          "attack_rolls": [
+            5,
+            4
+          ],
+          "attacker_unit_id": "seat-1/unit/2",
+          "cancelled": 1,
+          "casualty_ids": [],
+          "defence_rolls": [
+            6
+          ],
+          "destroyed": false,
+          "hits": 1,
+          "kind": "shooting",
+          "save_on": 4,
+          "target_unit_id": "seat-2/unit/1"
+        },
+        "terrain_diameters": [
+          {
+            "size": "small",
+            "min_q": 1016,
+            "max_q": 2032
+          },
+          {
+            "size": "large",
+            "min_q": 1524,
+            "max_q": 3048
+          }
+        ],
+        "units": [
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-1/warlord/1",
+                "radius_q": 125,
+                "x_q": 800,
+                "y_q": 1500
+              }
+            ],
+            "id": "seat-1/unit/1",
+            "loadout_id": "warlord-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 1,
+            "profile_id": "warlord",
+            "seat_id": "seat-1"
+          },
+          {
+            "activations_this_turn": 3,
+            "fatigue": 1,
+            "figures": [
+              {
+                "id": "seat-1/levies/1",
+                "radius_q": 125,
+                "x_q": 4000,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/2",
+                "radius_q": 125,
+                "x_q": 4270,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/3",
+                "radius_q": 125,
+                "x_q": 4540,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/4",
+                "radius_q": 125,
+                "x_q": 4810,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/5",
+                "radius_q": 125,
+                "x_q": 5080,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/6",
+                "radius_q": 125,
+                "x_q": 5350,
+                "y_q": 2923
+              },
+              {
+                "id": "seat-1/levies/7",
+                "radius_q": 125,
+                "x_q": 4000,
+                "y_q": 2653
+              },
+              {
+                "id": "seat-1/levies/8",
+                "radius_q": 125,
+                "x_q": 4270,
+                "y_q": 2653
+              },
+              {
+                "id": "seat-1/levies/9",
+                "radius_q": 125,
+                "x_q": 4540,
+                "y_q": 2653
+              },
+              {
+                "id": "seat-1/levies/10",
+                "radius_q": 125,
+                "x_q": 4810,
+                "y_q": 2653
+              },
+              {
+                "id": "seat-1/levies/11",
+                "radius_q": 125,
+                "x_q": 5080,
+                "y_q": 2653
+              },
+              {
+                "id": "seat-1/levies/12",
+                "radius_q": 125,
+                "x_q": 5350,
+                "y_q": 2653
+              }
+            ],
+            "id": "seat-1/unit/2",
+            "loadout_id": "levies-bow",
+            "move_charge_shoot_this_turn": 3,
+            "original_count": 12,
+            "profile_id": "levies",
+            "seat_id": "seat-1"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-1/warriors/1",
+                "radius_q": 125,
+                "x_q": 8000,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/2",
+                "radius_q": 125,
+                "x_q": 8270,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/3",
+                "radius_q": 125,
+                "x_q": 8540,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/4",
+                "radius_q": 125,
+                "x_q": 8810,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/5",
+                "radius_q": 125,
+                "x_q": 8000,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/6",
+                "radius_q": 125,
+                "x_q": 8270,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/7",
+                "radius_q": 125,
+                "x_q": 8540,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/8",
+                "radius_q": 125,
+                "x_q": 8810,
+                "y_q": 1770
+              }
+            ],
+            "id": "seat-1/unit/3",
+            "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 8,
+            "profile_id": "warriors",
+            "seat_id": "seat-1"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 1,
+            "figures": [
+              {
+                "id": "seat-2/warriors/2",
+                "radius_q": 125,
+                "x_q": 4270,
+                "y_q": 6221
+              },
+              {
+                "id": "seat-2/warriors/3",
+                "radius_q": 125,
+                "x_q": 4540,
+                "y_q": 6221
+              },
+              {
+                "id": "seat-2/warriors/4",
+                "radius_q": 125,
+                "x_q": 4810,
+                "y_q": 6221
+              },
+              {
+                "id": "seat-2/warriors/5",
+                "radius_q": 125,
+                "x_q": 4000,
+                "y_q": 6491
+              },
+              {
+                "id": "seat-2/warriors/6",
+                "radius_q": 125,
+                "x_q": 4270,
+                "y_q": 6491
+              },
+              {
+                "id": "seat-2/warriors/7",
+                "radius_q": 125,
+                "x_q": 4540,
+                "y_q": 6491
+              },
+              {
+                "id": "seat-2/warriors/8",
+                "radius_q": 125,
+                "x_q": 4810,
+                "y_q": 6491
+              }
+            ],
+            "id": "seat-2/unit/1",
+            "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 8,
+            "profile_id": "warriors",
+            "seat_id": "seat-2"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-2/warriors/9",
+                "radius_q": 125,
+                "x_q": 800,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/10",
+                "radius_q": 125,
+                "x_q": 1070,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/11",
+                "radius_q": 125,
+                "x_q": 1340,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/12",
+                "radius_q": 125,
+                "x_q": 1610,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/warriors/13",
+                "radius_q": 125,
+                "x_q": 800,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/warriors/14",
+                "radius_q": 125,
+                "x_q": 1070,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/warriors/15",
+                "radius_q": 125,
+                "x_q": 1340,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/warriors/16",
+                "radius_q": 125,
+                "x_q": 1610,
+                "y_q": 6970
+              }
+            ],
+            "id": "seat-2/unit/3",
+            "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 8,
+            "profile_id": "warriors",
+            "seat_id": "seat-2"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-2/levies/1",
+                "radius_q": 125,
+                "x_q": 7000,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/2",
+                "radius_q": 125,
+                "x_q": 7270,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/3",
+                "radius_q": 125,
+                "x_q": 7540,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/4",
+                "radius_q": 125,
+                "x_q": 7810,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/5",
+                "radius_q": 125,
+                "x_q": 7000,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/6",
+                "radius_q": 125,
+                "x_q": 7270,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/7",
+                "radius_q": 125,
+                "x_q": 7540,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/8",
+                "radius_q": 125,
+                "x_q": 7810,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/9",
+                "radius_q": 125,
+                "x_q": 7000,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/10",
+                "radius_q": 125,
+                "x_q": 7270,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/11",
+                "radius_q": 125,
+                "x_q": 7540,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/12",
+                "radius_q": 125,
+                "x_q": 7810,
+                "y_q": 7240
+              }
+            ],
+            "id": "seat-2/unit/4",
+            "loadout_id": "levies-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 12,
+            "profile_id": "levies",
+            "seat_id": "seat-2"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-2/levies/13",
+                "radius_q": 125,
+                "x_q": 9000,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/14",
+                "radius_q": 125,
+                "x_q": 9270,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/15",
+                "radius_q": 125,
+                "x_q": 9540,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/16",
+                "radius_q": 125,
+                "x_q": 9810,
+                "y_q": 6700
+              },
+              {
+                "id": "seat-2/levies/17",
+                "radius_q": 125,
+                "x_q": 9000,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/18",
+                "radius_q": 125,
+                "x_q": 9270,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/19",
+                "radius_q": 125,
+                "x_q": 9540,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/20",
+                "radius_q": 125,
+                "x_q": 9810,
+                "y_q": 6970
+              },
+              {
+                "id": "seat-2/levies/21",
+                "radius_q": 125,
+                "x_q": 9000,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/22",
+                "radius_q": 125,
+                "x_q": 9270,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/23",
+                "radius_q": 125,
+                "x_q": 9540,
+                "y_q": 7240
+              },
+              {
+                "id": "seat-2/levies/24",
+                "radius_q": 125,
+                "x_q": 9810,
+                "y_q": 7240
+              }
+            ],
+            "id": "seat-2/unit/5",
+            "loadout_id": "levies-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 12,
+            "profile_id": "levies",
+            "seat_id": "seat-2"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-1/levies/13",
+                "radius_q": 125,
+                "x_q": 9500,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/levies/14",
+                "radius_q": 125,
+                "x_q": 9770,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/levies/15",
+                "radius_q": 125,
+                "x_q": 10040,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/levies/16",
+                "radius_q": 125,
+                "x_q": 10310,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/levies/17",
+                "radius_q": 125,
+                "x_q": 9500,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/levies/18",
+                "radius_q": 125,
+                "x_q": 9770,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/levies/19",
+                "radius_q": 125,
+                "x_q": 10040,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/levies/20",
+                "radius_q": 125,
+                "x_q": 10310,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/levies/21",
+                "radius_q": 125,
+                "x_q": 9500,
+                "y_q": 2040
+              },
+              {
+                "id": "seat-1/levies/22",
+                "radius_q": 125,
+                "x_q": 9770,
+                "y_q": 2040
+              },
+              {
+                "id": "seat-1/levies/23",
+                "radius_q": 125,
+                "x_q": 10040,
+                "y_q": 2040
+              },
+              {
+                "id": "seat-1/levies/24",
+                "radius_q": 125,
+                "x_q": 10310,
+                "y_q": 2040
+              }
+            ],
+            "id": "seat-1/unit/4",
+            "loadout_id": "levies-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 12,
+            "profile_id": "levies",
+            "seat_id": "seat-1"
+          },
+          {
+            "activations_this_turn": 0,
+            "fatigue": 0,
+            "figures": [
+              {
+                "id": "seat-1/warriors/9",
+                "radius_q": 125,
+                "x_q": 6300,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/10",
+                "radius_q": 125,
+                "x_q": 6570,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/11",
+                "radius_q": 125,
+                "x_q": 6840,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/12",
+                "radius_q": 125,
+                "x_q": 7110,
+                "y_q": 1500
+              },
+              {
+                "id": "seat-1/warriors/13",
+                "radius_q": 125,
+                "x_q": 6300,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/14",
+                "radius_q": 125,
+                "x_q": 6570,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/15",
+                "radius_q": 125,
+                "x_q": 6840,
+                "y_q": 1770
+              },
+              {
+                "id": "seat-1/warriors/16",
+                "radius_q": 125,
+                "x_q": 7110,
+                "y_q": 1770
+              }
+            ],
+            "id": "seat-1/unit/5",
+            "loadout_id": "warriors-foot",
+            "move_charge_shoot_this_turn": 0,
+            "original_count": 8,
+            "profile_id": "warriors",
+            "seat_id": "seat-1"
+          }
+        ],
+        "pools": [
+          {
+            "seat_id": "seat-1",
+            "figures": []
+          },
+          {
+            "seat_id": "seat-2",
+            "figures": []
+          }
+        ]
+      },
+      "position": 93,
+      "state_version": 51,
+      "status": "active",
+      "seats": [
+        {
+          "seat_id": "seat-1",
+          "claimed": true,
+          "connected": true
+        },
+        {
+          "seat_id": "seat-2",
+          "claimed": true,
+          "connected": true
+        }
+      ],
+      "self_seat_id": "seat-2"
+    }
+  }
+}

@@ -161,8 +161,8 @@
       }
     ],
     "decisions": [],
-    "implementation_paths": ["services/api/app/rules/saga/turns.py", "apps/web/src/ui/SagaBattle.tsx", "apps/web/src/ui/movementDraft.ts"],
-    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs"]
+    "implementation_paths": ["services/api/app/rules/saga/turns.py", "apps/web/src/ui/SagaBattle.tsx", "apps/web/src/ui/movementDraft.ts", "services/api/app/rules/saga/shooting.py"],
+    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_shooting.py"]
   },
   {
     "id": "R11",
@@ -207,8 +207,8 @@
       }
     ],
     "decisions": [],
-    "implementation_paths": ["services/api/app/rules/saga/turns.py", "services/api/app/rules/saga/terrain.py"],
-    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_terrain.py"]
+    "implementation_paths": ["services/api/app/rules/saga/turns.py", "services/api/app/rules/saga/terrain.py", "services/api/app/rules/saga/shooting.py"],
+    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_terrain.py", "services/api/tests/test_shooting.py"]
   },
   {
     "id": "R14",
@@ -244,7 +244,7 @@
     "id": "R16",
     "title": "Shooting eligibility and sight",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P03", "P04", "P09"],
     "sources": [
       {
@@ -252,13 +252,15 @@
         "pages": [22, 23, 24, 25, 34, 37, 38, 39]
       }
     ],
-    "decisions": []
+    "decisions": [],
+    "implementation_paths": ["services/api/app/rules/saga/shooting.py", "services/api/app/geometry/__init__.py", "apps/web/src/ui/SagaBattle.tsx"],
+    "test_paths": ["services/api/tests/test_shooting.py", "apps/web/tests/shooting.test.mjs"]
   },
   {
     "id": "R17",
     "title": "Shooting pipeline",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P09"],
     "sources": [
       {
@@ -266,7 +268,9 @@
         "pages": [23, 24, 25, 32]
       }
     ],
-    "decisions": []
+    "decisions": [],
+    "implementation_paths": ["services/api/app/rules/saga/shooting.py", "apps/web/src/ui/SagaBattle.tsx", "apps/web/src/ui/sagaView.ts"],
+    "test_paths": ["services/api/tests/test_shooting.py", "apps/web/tests/shooting.test.mjs"]
   },
   {
     "id": "R18",
@@ -300,7 +304,7 @@
     "id": "R20",
     "title": "Casualty and destruction ledger",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P02", "P09", "P10", "P11", "P13"],
     "sources": [
       {
@@ -308,7 +312,9 @@
         "pages": [8, 25, 28, 29, 30, 36, 37, 49]
       }
     ],
-    "decisions": []
+    "decisions": [],
+    "implementation_paths": ["services/api/app/rules/saga/shooting.py", "apps/web/src/ui/sagaView.ts"],
+    "test_paths": ["services/api/tests/test_shooting.py", "apps/web/tests/shooting.test.mjs"]
   },
   {
     "id": "R21",

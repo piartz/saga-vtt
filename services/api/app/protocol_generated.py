@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 6
+PROTOCOL_VERSION = 7
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -157,7 +157,45 @@ class SagaDie(TypedDict):
     value: int | None
     ability_id: str | None
 
-SagaActivationAction = Literal["move", "rest", "manoeuvre"]
+SagaActivationAction = Literal["move", "rest", "manoeuvre", "shoot"]
+SagaCover = Literal["none", "light", "solid"]
+class SagaCombat(TypedDict):
+    kind: Literal["shooting"]
+    attacker_unit_id: str
+    target_unit_id: str
+    attacker_seat_id: str
+    defender_seat_id: str
+    shooter_ids: List[str]
+    step: Literal["abilities", "casualties"]
+    next_seat_id: str | None
+    passes: int
+    starting_pool: int
+    attack_dice: int
+    defence_bonus: int
+    base_armour: int
+    armour: int
+    cover: SagaCover
+    save_on: int
+    attack_rolls: List[int]
+    hits: int | None
+    defence_rolls: List[int]
+    cancelled: int | None
+    casualties: int | None
+    suggested_casualty_ids: List[str]
+
+class SagaCombatResult(TypedDict):
+    kind: Literal["shooting"]
+    attacker_unit_id: str
+    target_unit_id: str
+    attack_rolls: List[int]
+    armour: int
+    hits: int
+    defence_rolls: List[int]
+    save_on: int
+    cancelled: int
+    casualty_ids: List[str]
+    destroyed: bool
+
 class PendingActivation(TypedDict):
     unit_id: str
     action: Literal["move", "manoeuvre"]
@@ -210,6 +248,8 @@ class SagaGame(TypedDict):
     terrain: List[SagaTerrainPiece]
     terrain_catalog: List[SagaTerrainType]
     terrain_diameters: List[SagaTerrainDiameter]
+    combat: SagaCombat | None
+    last_combat: SagaCombatResult | None
     units: List[SagaUnit]
     pools: List[SeatPool]
 
@@ -315,6 +355,19 @@ class ACTIVATE_UNITPayload(TypedDict):
     unit_id: str
     action: SagaActivationAction
     die_id: str | None
+    target_unit_id: NotRequired[str | None]
+
+class TRIGGER_COMBAT_ABILITYPayload(TypedDict):
+    die_id: str
+
+class USE_ENEMY_FATIGUEPayload(TypedDict):
+    pass
+
+class PASS_COMBATPayload(TypedDict):
+    pass
+
+class REMOVE_CASUALTIESPayload(TypedDict):
+    figure_ids: List[str]
 
 class MOVE_UNITPayload(TypedDict):
     figures: List[FigureMove]
@@ -322,7 +375,7 @@ class MOVE_UNITPayload(TypedDict):
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "MOVE_UNIT", "RESYNC"]
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
 
 
 # Event Payloads
@@ -492,6 +545,47 @@ class TERRAIN_MOVEDPayload(TypedDict):
 class TERRAIN_DECLINEDPayload(TypedDict):
     seat_id: str
 
+class SHOOTING_STARTEDPayload(TypedDict):
+    combat: SagaCombat
+
+class COMBAT_ABILITY_TRIGGEREDPayload(TypedDict):
+    seat_id: str
+    die_id: str
+    ability_id: str
+    dice: int
+    combat: SagaCombat
+
+class COMBAT_FATIGUE_USEDPayload(TypedDict):
+    seat_id: str
+    unit_id: str
+    combat: SagaCombat
+
+class COMBAT_PASSEDPayload(TypedDict):
+    seat_id: str
+    combat: SagaCombat
+
+class ATTACK_ROLLEDPayload(TypedDict):
+    values: List[int]
+    hits: int
+    combat: SagaCombat
+
+class DEFENCE_ROLLEDPayload(TypedDict):
+    values: List[int]
+    cancelled: int
+    combat: SagaCombat
+
+class CASUALTIES_REMOVEDPayload(TypedDict):
+    unit_id: str
+    figure_ids: List[str]
+    cause: Literal["shooting"]
+
+class UNIT_DESTROYEDPayload(TypedDict):
+    unit_id: str
+    seat_id: str
+
+class COMBAT_ENDEDPayload(TypedDict):
+    result: SagaCombatResult
+
 class TURN_STARTEDPayload(TypedDict):
     turn: int
     seat_id: str
@@ -537,13 +631,13 @@ class UNIT_MOVEDPayload(TypedDict):
 class FATIGUE_CHANGEDPayload(TypedDict):
     unit_id: str
     fatigue: int
-    reason: Literal["rest", "repeated_activation", "dangerous_terrain", "horse_terrain"]
+    reason: Literal["rest", "repeated_activation", "dangerous_terrain", "horse_terrain", "used_by_enemy", "unit_destroyed"]
 
 class ACTIVATION_RESOLVEDPayload(TypedDict):
     unit_id: str
     action: SagaActivationAction
 
-EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
+EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "SHOOTING_STARTED", "COMBAT_ABILITY_TRIGGERED", "COMBAT_FATIGUE_USED", "COMBAT_PASSED", "ATTACK_ROLLED", "DEFENCE_ROLLED", "CASUALTIES_REMOVED", "UNIT_DESTROYED", "COMBAT_ENDED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
 
 
 # The protocol schema itself, for runtime validation.
@@ -552,7 +646,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 6,
+    "protocol_version": 7,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -1371,8 +1465,251 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
             "enum": [
                 "move",
                 "rest",
-                "manoeuvre"
+                "manoeuvre",
+                "shoot"
             ]
+        },
+        "SagaCover": {
+            "type": "string",
+            "enum": [
+                "none",
+                "light",
+                "solid"
+            ]
+        },
+        "SagaCombat": {
+            "type": "object",
+            "required": [
+                "kind",
+                "attacker_unit_id",
+                "target_unit_id",
+                "attacker_seat_id",
+                "defender_seat_id",
+                "shooter_ids",
+                "step",
+                "next_seat_id",
+                "passes",
+                "starting_pool",
+                "attack_dice",
+                "defence_bonus",
+                "base_armour",
+                "armour",
+                "cover",
+                "save_on",
+                "attack_rolls",
+                "hits",
+                "defence_rolls",
+                "cancelled",
+                "casualties",
+                "suggested_casualty_ids"
+            ],
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "shooting"
+                    ]
+                },
+                "attacker_unit_id": {
+                    "type": "string"
+                },
+                "target_unit_id": {
+                    "type": "string"
+                },
+                "attacker_seat_id": {
+                    "type": "string"
+                },
+                "defender_seat_id": {
+                    "type": "string"
+                },
+                "shooter_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "step": {
+                    "type": "string",
+                    "enum": [
+                        "abilities",
+                        "casualties"
+                    ]
+                },
+                "next_seat_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "passes": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "starting_pool": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                },
+                "attack_dice": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "defence_bonus": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "base_armour": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "armour": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 6
+                },
+                "cover": {
+                    "$ref": "#/definitions/SagaCover"
+                },
+                "save_on": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 6
+                },
+                "attack_rolls": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                    }
+                },
+                "hits": {
+                    "oneOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "defence_rolls": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                    }
+                },
+                "cancelled": {
+                    "oneOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "casualties": {
+                    "oneOf": [
+                        {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "suggested_casualty_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
+        "SagaCombatResult": {
+            "type": "object",
+            "required": [
+                "kind",
+                "attacker_unit_id",
+                "target_unit_id",
+                "attack_rolls",
+                "armour",
+                "hits",
+                "defence_rolls",
+                "save_on",
+                "cancelled",
+                "casualty_ids",
+                "destroyed"
+            ],
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "shooting"
+                    ]
+                },
+                "attacker_unit_id": {
+                    "type": "string"
+                },
+                "target_unit_id": {
+                    "type": "string"
+                },
+                "attack_rolls": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                    }
+                },
+                "armour": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 6
+                },
+                "hits": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "defence_rolls": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                    }
+                },
+                "save_on": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 6
+                },
+                "cancelled": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "casualty_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "destroyed": {
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": False
         },
         "PendingActivation": {
             "type": "object",
@@ -1595,7 +1932,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "units",
                 "terrain",
                 "terrain_catalog",
-                "terrain_diameters"
+                "terrain_diameters",
+                "combat",
+                "last_combat"
             ],
             "properties": {
                 "pack_id": {
@@ -1654,6 +1993,26 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "items": {
                         "$ref": "#/definitions/SagaTerrainDiameter"
                     }
+                },
+                "combat": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/SagaCombat"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "last_combat": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/SagaCombatResult"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
                 },
                 "units": {
                     "type": "array",
@@ -2119,6 +2478,64 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                                 "type": "null"
                             }
                         ]
+                    },
+                    "target_unit_id": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "TRIGGER_COMBAT_ABILITY": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "die_id"
+                ],
+                "properties": {
+                    "die_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "USE_ENEMY_FATIGUE": {
+            "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": False
+            }
+        },
+        "PASS_COMBAT": {
+            "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": False
+            }
+        },
+        "REMOVE_CASUALTIES": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "figure_ids"
+                ],
+                "properties": {
+                    "figure_ids": {
+                        "type": "array",
+                        "maxItems": 12,
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 },
                 "additionalProperties": False
@@ -2993,6 +3410,207 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "additionalProperties": False
             }
         },
+        "SHOOTING_STARTED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "combat"
+                ],
+                "properties": {
+                    "combat": {
+                        "$ref": "#/definitions/SagaCombat"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "COMBAT_ABILITY_TRIGGERED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "die_id",
+                    "ability_id",
+                    "dice",
+                    "combat"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "die_id": {
+                        "type": "string"
+                    },
+                    "ability_id": {
+                        "type": "string"
+                    },
+                    "dice": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "combat": {
+                        "$ref": "#/definitions/SagaCombat"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "COMBAT_FATIGUE_USED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "unit_id",
+                    "combat"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "combat": {
+                        "$ref": "#/definitions/SagaCombat"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "COMBAT_PASSED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "combat"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "combat": {
+                        "$ref": "#/definitions/SagaCombat"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ATTACK_ROLLED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "values",
+                    "hits",
+                    "combat"
+                ],
+                "properties": {
+                    "values": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6
+                        }
+                    },
+                    "hits": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "combat": {
+                        "$ref": "#/definitions/SagaCombat"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "DEFENCE_ROLLED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "values",
+                    "cancelled",
+                    "combat"
+                ],
+                "properties": {
+                    "values": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 6
+                        }
+                    },
+                    "cancelled": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "combat": {
+                        "$ref": "#/definitions/SagaCombat"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "CASUALTIES_REMOVED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "figure_ids",
+                    "cause"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "figure_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "cause": {
+                        "type": "string",
+                        "enum": [
+                            "shooting"
+                        ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "UNIT_DESTROYED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "seat_id"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "seat_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "COMBAT_ENDED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "result"
+                ],
+                "properties": {
+                    "result": {
+                        "$ref": "#/definitions/SagaCombatResult"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
         "TURN_STARTED": {
             "payload": {
                 "type": "object",
@@ -3256,7 +3874,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                             "rest",
                             "repeated_activation",
                             "dangerous_terrain",
-                            "horse_terrain"
+                            "horse_terrain",
+                            "used_by_enemy",
+                            "unit_destroyed"
                         ]
                     }
                 },
