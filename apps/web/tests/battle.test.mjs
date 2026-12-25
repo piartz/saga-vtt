@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import ts from "typescript";
+
+// Transpile a source module to a data: URL, rewriting relative imports to already-built modules.
+async function moduleUrl(name, imports = {}) {
+  let source = await readFile(new URL(`../src/ui/${name}.ts`, import.meta.url), "utf8");
+  for (const [from, to] of Object.entries(imports)) source = source.replaceAll(`"${from}"`, `"${to}"`);
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+  return `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`;
+}
+
+const { deriveSagaView } = await import(await moduleUrl("sagaView"));
+const draft = await moduleUrl("deploymentDraft");
+const { activatableUnits, moveHint, payableAbilities } = await import(await moduleUrl("movementDraft", { "./deploymentDraft": draft }));
+const fixture = JSON.parse(await readFile(new URL("./fixtures/battle.json", import.meta.url), "utf8"));
+const index = (type, from = 0) => fixture.events.findIndex((e, i) => i >= from && e.type === type);
+const viewAfter = (i) => deriveSagaView([fixture.initial, ...fixture.events.slice(0, i + 1)]);
+
+test("turn events produce the same public game as the server snapshot", () => {
+  const events = [fixture.initial, ...fixture.events];
+  const before = structuredClone(events);
+  const view = deriveSagaView(events);
+  assert.deepEqual(view.game, fixture.final.payload.game);
+  assert.equal(view.stateVersion, fixture.final.payload.state_version);
+  assert.deepEqual(events, before, "derivation must not mutate server events");
+  assert.equal(view.game.phase, "battle");
+  assert.equal(view.game.turn.number, 2);
+});
+
+test("pregame placement hands turn one to the first player", () => {
+  assert.equal(fixture.initial.payload.game.phase, "pregame");
+  assert.equal(fixture.initial.payload.game.turn.dice_to_roll, 3);
+  const start = viewAfter(index("TURN_STARTED"));
+  assert.equal(start.game.phase, "battle");
+  assert.deepEqual([start.game.turn.number, start.game.turn.step], [1, "roll"]);
+  const second = start.game.turn.active_seat_id === "seat-1" ? "seat-2" : "seat-1";
+  assert.equal(start.game.dice.filter((d) => d.seat_id === second && d.state === "placed").length, 3);
+});
+
+test("activating spends the die and leaves a pending move until it resolves", () => {
+  const activated = index("UNIT_ACTIVATED");
+  const pending = viewAfter(activated);
+  const { die_id: dieId, unit_id: unitId } = fixture.events[activated].payload;
+  assert.equal(pending.game.dice.find((d) => d.id === dieId).state, "available");
+  assert.deepEqual(pending.game.turn.pending_activation, { unit_id: unitId, action: "move" });
+  const resolved = viewAfter(index("ACTIVATION_RESOLVED", activated));
+  assert.equal(resolved.game.turn.pending_activation, null);
+  const unit = resolved.game.units.find((u) => u.id === unitId);
+  assert.deepEqual([unit.activations_this_turn, unit.move_charge_shoot_this_turn], [1, 1]);
+  const ended = viewAfter(index("TURN_STARTED", activated));
+  assert.ok(ended.game.units.every((u) => u.activations_this_turn === 0));
+});
+
+test("resync replay after a snapshot cannot apply turn events twice", () => {
+  const view = deriveSagaView([fixture.final, ...fixture.events]);
+  assert.deepEqual(view.game, fixture.final.payload.game);
+});
+
+test("dice previews follow the board's faces and troop classes", () => {
+  const game = fixture.final.payload.game;
+  const die = (value) => ({ id: "seat-1/die/1", seat_id: "seat-1", state: "inactive", value, ability_id: null });
+  assert.deepEqual(payableAbilities(game, die(1)), ["activate_hero_or_hearthguards", "activate_warriors", "combat_bonus"]);
+  assert.deepEqual(payableAbilities(game, die(5)), ["activate_hero_or_hearthguards", "activate_levies", "combat_bonus"]);
+  assert.equal(payableAbilities(game, die(6)).length, 5);
+  const classes = { warlord: "hero", hearthguards: "hearthguards", warriors: "warriors", levies: "levies" };
+  const placed = { ...die(1), state: "placed", ability_id: "activate_hero_or_hearthguards" };
+  const units = activatableUnits(game, placed, "seat-1", classes);
+  assert.ok(units.length > 0 && units.every((u) => ["warlord", "hearthguards"].includes(u.profile_id)));
+  assert.deepEqual(activatableUnits(game, { ...placed, ability_id: "combat_bonus" }, "seat-1", classes), []);
+});
+
+test("move hints flag allowance, overlap, contact, and cohesion", () => {
+  const game = fixture.final.payload.game;
+  const unit = game.units.find((u) => u.seat_id === "seat-1" && u.profile_id === "hearthguards");
+  const shift = (dx, dy) => unit.figures.map((f) => ({ x_q: f.x_q + dx, y_q: f.y_q + dy }));
+  assert.equal(moveHint(game, unit, shift(0, 6 * 254)), null);
+  assert.match(moveHint(game, unit, shift(0, 6 * 254 + 1)), /at most M/);
+  const stacked = shift(0, 100);
+  stacked[1] = { ...stacked[0] };
+  assert.match(moveHint(game, unit, stacked), /overlapping/);
+  const scattered = shift(0, 100);
+  scattered[7] = { x_q: scattered[7].x_q, y_q: scattered[7].y_q + 1300 };
+  assert.match(moveHint(game, unit, scattered), /connected|reference/);
+  const enemy = game.units.find((u) => u.seat_id === "seat-2").figures[0];
+  const lone = game.units.find((u) => u.seat_id === "seat-1" && u.profile_id === "warlord");
+  const onEnemy = { x_q: enemy.x_q, y_q: enemy.y_q - enemy.radius_q - lone.figures[0].radius_q };
+  const far = moveHint(game, lone, [onEnemy]);
+  assert.ok(/at most M|enemy/.test(far));
+});

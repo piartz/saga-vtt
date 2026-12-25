@@ -7,7 +7,16 @@ MVP simplifications, recorded in ``rules-roadmap/mvp-plan.md``:
 
 from __future__ import annotations
 
-from app.geometry import INCH, Q_PER_MM, Circle, connected, overlaps, wholly_inside, within
+from app.geometry import (
+    INCH,
+    Q_PER_MM,
+    Circle,
+    connected,
+    fits_within,
+    overlaps,
+    wholly_inside,
+    within,
+)
 from app.rules.packs.models import Pack, Profile
 
 Zone = tuple[int, int, int, int]  # x0, y0, x1, y1 in q
@@ -31,8 +40,11 @@ def base_radius(pack: Pack, mounted: bool) -> int:
 
 
 def formation_problem(figures: list[Circle], mounted: bool, *, ordered: bool = True) -> str | None:
-    """Deployment formation: each figure after the first within VS of one already placed, and
-    some figure within S (M when mounted) of every other."""
+    """Unit formation (p.8): a chain with no gap over VS, base edge to base edge, and every base
+    wholly inside a circle of radius S (M when mounted) centred on a reference figure (I03).
+
+    ``ordered`` adds the deployment rule that each figure after the first is within VS of a figure
+    already placed."""
     if ordered:
         for index in range(1, len(figures)):
             if not any(within(figures[index], figures[j], BANDS["VS"]) for j in range(index)):
@@ -42,8 +54,10 @@ def formation_problem(figures: list[Circle], mounted: bool, *, ordered: bool = T
         # traversal in which every subsequent figure neighbors one already placed.
         return "The unit must form one connected group within VS."
     reach, label = (BANDS["M"], "M") if mounted else (BANDS["S"], "S")
-    if not any(all(within(ref, other, reach) for other in figures) for ref in figures):
-        return f"No figure of the unit is within {label} of all the others."
+    if not any(all(fits_within(ref, other, reach) for other in figures) for ref in figures):
+        return (
+            f"The unit must fit inside a circle of radius {label} centred on one of its figures."
+        )
     return None
 
 
@@ -67,16 +81,25 @@ def unit_count_range(profile: Profile, figures: int) -> tuple[int, int] | None:
     return (low, high) if low <= high else None
 
 
-def can_form(pack: Pack, pool: dict[str, int], units: int | None) -> bool:
-    """The pool can be split into legal units; into exactly ``units`` of them when given."""
+def pool_unit_range(pack: Pack, pool: dict[str, int]) -> tuple[int, int] | None:
+    """The fewest and most legal units the pool can form, or None if it cannot be split at all.
+
+    Every count in between is possible too: each profile's range is contiguous.
+    """
     profiles = {p.id: p for p in pack.profiles}
     low = high = 0
     for profile_id, count in pool.items():
         span = unit_count_range(profiles[profile_id], count)
         if span is None:
-            return False
+            return None
         low, high = low + span[0], high + span[1]
-    return units is None or low <= units <= high
+    return low, high
+
+
+def can_form(pack: Pack, pool: dict[str, int], units: int | None) -> bool:
+    """The pool can be split into legal units; into exactly ``units`` of them when given."""
+    span = pool_unit_range(pack, pool)
+    return span is not None and (units is None or span[0] <= units <= span[1])
 
 
 def batch_sizes(declared_units: int) -> tuple[int, int]:

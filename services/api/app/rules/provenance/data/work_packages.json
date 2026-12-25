@@ -170,17 +170,17 @@
       {
         "id": "P06.1",
         "title": "Turn state and dice inventory",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P06.2",
         "title": "Allocations and Orders reactions",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P06.3",
         "title": "Orders cleanup and dice tray UI",
-        "status": "planned"
+        "status": "in_progress"
       }
     ]
   },
@@ -211,7 +211,7 @@
       {
         "id": "P07.4",
         "title": "Pregame dice and start barrier",
-        "status": "planned"
+        "status": "in_progress"
       }
     ]
   },
@@ -229,17 +229,17 @@
       {
         "id": "P08.1",
         "title": "Activation grants and cancellation",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P08.2",
         "title": "Movement proposals and commit",
-        "status": "planned"
+        "status": "in_progress"
       },
       {
         "id": "P08.3",
         "title": "Rest, exhaustion, and fatigue status",
-        "status": "planned"
+        "status": "in_progress"
       }
     ]
   },

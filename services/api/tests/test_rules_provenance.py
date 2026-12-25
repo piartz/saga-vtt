@@ -391,7 +391,7 @@ INVALID_MUTATIONS: dict[str, Callable[[dict[str, Any]], None]] = {
     "page beyond source": lambda d: _requirement(d, "R25")["sources"][0]["pages"].append(53),
     "unsorted pages": lambda d: _requirement(d, "R01")["sources"][0]["pages"].reverse(),
     "core rule without source": lambda d: _requirement(d, "R09").update(sources=[]),
-    "verified without evidence": lambda d: _requirement(d, "R09").update(status="verified"),
+    "verified without evidence": lambda d: _requirement(d, "R11").update(status="verified"),
     "pinned source without hash": lambda d: d["sources"][0].pop("sha256"),
     "missing source with hash": lambda d: _record(d, "sources", "FACTION-A").update(
         sha256="0" * 64

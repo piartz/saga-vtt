@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { CommandEnvelope, CommandType, EventEnvelope } from "../protocol.generated";
 import { deriveSagaView, payloadOf } from "./sagaView";
+import { SagaBattle } from "./SagaBattle";
 import { SagaDeployment } from "./SagaDeployment";
 
-// The enforced SAGA game panel: seats, resume, recruitment, and deployment. State is derived
+// The enforced SAGA game panel: seats, resume, recruitment, deployment, and turns. State is derived
 // from the event log: the latest TABLE_SNAPSHOT, then the domain events that follow it.
 
 type Theme = {
@@ -255,7 +256,7 @@ export function SagaTable({ gameId, events, send, theme, apiBaseUrl, connected }
         </section>
       )}
 
-      {game && game.pools.length > 0 && (
+      {game && game.pools.length > 0 && (game.phase === "recruitment" || game.phase === "deployment") && (
         <section style={box}>
           <h3 style={{ margin: 0 }}>Undeployed figures</h3>
           {game.pools.map((pool) => (
@@ -266,7 +267,11 @@ export function SagaTable({ gameId, events, send, theme, apiBaseUrl, connected }
           ))}
         </section>
       )}
-      {game && game.phase !== "recruitment" && <SagaDeployment
+      {game && (game.phase === "pregame" || game.phase === "battle") && <SagaBattle
+        game={game} seatId={view.selfSeatId} canAct={canAct} apiBaseUrl={apiBaseUrl}
+        theme={theme} command={command} lastError={view.lastError}
+      />}
+      {game && game.phase === "deployment" && <SagaDeployment
         key={`${gameId}:${view.selfSeatId}:${game.deployment.stage}`}
         game={game} seatId={view.selfSeatId} canAct={canAct} apiBaseUrl={apiBaseUrl}
         theme={theme} command={command} lastError={view.lastError} stateVersion={view.stateVersion}

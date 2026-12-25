@@ -129,5 +129,14 @@
     "requirements": ["R21"],
     "decisions": ["Q04"],
     "slices": ["P11.1"]
+  },
+  {
+    "id": "RC17",
+    "area": "Formation radius",
+    "status": "verified",
+    "requirements": ["R04"],
+    "interpretations": ["I03"],
+    "slices": ["P03.2"],
+    "test_paths": ["services/api/tests/test_deployment.py", "services/api/tests/test_turns.py"]
   }
 ]

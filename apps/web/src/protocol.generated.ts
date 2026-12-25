@@ -5,7 +5,7 @@
  * Run 'pnpm generate-types' to regenerate
  */
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 export type ActivationType = "move" | "charge" | "shoot" | "rest";
 
@@ -133,6 +133,9 @@ export interface SagaUnit {
   profile_id: string;
   loadout_id: string;
   original_count: number;
+  fatigue: number;
+  activations_this_turn: number;
+  move_charge_shoot_this_turn: number;
   figures: SagaFigure[];
 }
 
@@ -156,13 +159,62 @@ export interface SagaDeployment {
   zones: DeploymentZone[];
 }
 
+export type SagaPhase = "recruitment" | "deployment" | "pregame" | "battle";
+
+export type SagaFace = "normal" | "uncommon" | "rare";
+
+export interface SagaBoardAbility {
+  id: string;
+  name: string;
+  timings: ("orders" | "activation" | "melee" | "shooting" | "shooting_reaction")[];
+  costs: SagaFace[][];
+  troop_classes: string[];
+}
+
+export interface SagaBattleBoard {
+  faces: SagaFace[];
+  abilities: SagaBoardAbility[];
+}
+
+export interface SagaDie {
+  id: string;
+  seat_id: string;
+  state: "available" | "inactive" | "placed";
+  value: number | null;
+  ability_id: string | null;
+}
+
+export type SagaActivationAction = "move" | "rest" | "manoeuvre";
+
+export interface PendingActivation {
+  unit_id: string;
+  action: "move" | "manoeuvre";
+}
+
+export interface SagaTurn {
+  number: number;
+  active_seat_id: string;
+  step: "roll" | "orders" | "activation";
+  dice_to_roll: number;
+  pending_activation: PendingActivation | null;
+}
+
+export interface FigureMove {
+  id: string;
+  x_q: number;
+  y_q: number;
+}
+
 export interface SagaGame {
   pack_id: string;
   pack_version: string;
   points: number;
-  phase: "recruitment" | "deployment" | "ready";
+  phase: SagaPhase;
   board: SagaBoard;
   deployment: SagaDeployment;
+  turn: SagaTurn | null;
+  battle_board: SagaBattleBoard;
+  dice: SagaDie[];
   units: SagaUnit[];
   pools: SeatPool[];
 }
@@ -245,11 +297,36 @@ export type SUBMIT_RECRUITMENTPayload = {
   exchange: BundleExchange | null;
 };
 
+export type ROLL_SAGA_DICEPayload = {
+  reclaim_die_ids: string[];
+};
+
+export type PLACE_SAGA_DIEPayload = {
+  die_id: string;
+  ability_id: string;
+};
+
+export type TRIGGER_ORDERS_ABILITYPayload = {
+  die_id: string;
+};
+
+export type END_ORDERSPayload = Record<string, never>;
+
+export type ACTIVATE_UNITPayload = {
+  unit_id: string;
+  action: SagaActivationAction;
+  die_id: string | null;
+};
+
+export type MOVE_UNITPayload = {
+  figures: FigureMove[];
+};
+
 export type RESYNCPayload = {
   after_position?: number;
 };
 
-export type CommandType = "PING" | "MOVE_TOKEN" | "ACTIVATE_TOKEN" | "START_GAME" | "CHOOSE_TURN_ORDER" | "END_TURN" | "REQUEST_UNDO" | "RESPOND_UNDO_REQUEST" | "ROLL_DICE" | "CLAIM_SEAT" | "RESUME_SEAT" | "ROLL_FIRST_PLAYER" | "DECLARE_UNIT_COUNT" | "REPOSITION_DEPLOYMENT_UNIT" | "RETURN_DEPLOYMENT_UNIT" | "FINISH_DEPLOYMENT" | "DEPLOY_UNIT" | "SUBMIT_RECRUITMENT" | "RESYNC";
+export type CommandType = "PING" | "MOVE_TOKEN" | "ACTIVATE_TOKEN" | "START_GAME" | "CHOOSE_TURN_ORDER" | "END_TURN" | "REQUEST_UNDO" | "RESPOND_UNDO_REQUEST" | "ROLL_DICE" | "CLAIM_SEAT" | "RESUME_SEAT" | "ROLL_FIRST_PLAYER" | "DECLARE_UNIT_COUNT" | "REPOSITION_DEPLOYMENT_UNIT" | "RETURN_DEPLOYMENT_UNIT" | "FINISH_DEPLOYMENT" | "DEPLOY_UNIT" | "SUBMIT_RECRUITMENT" | "ROLL_SAGA_DICE" | "PLACE_SAGA_DIE" | "TRIGGER_ORDERS_ABILITY" | "END_ORDERS" | "ACTIVATE_UNIT" | "MOVE_UNIT" | "RESYNC";
 
 export interface CommandEnvelope {
   kind: "COMMAND";
@@ -443,10 +520,75 @@ export type DEPLOYMENT_STAGE_CHANGEDPayload = {
 };
 
 export type PHASE_CHANGEDPayload = {
-  phase: "recruitment" | "deployment" | "ready";
+  phase: SagaPhase;
 };
 
-export type EventType = "PONG" | "HELLO" | "PLAYER_JOINED" | "PLAYER_LEFT" | "INITIATIVE_ROLLED" | "TURN_ORDER_CHOSEN" | "GAME_STARTED" | "INITIATIVE_RESET" | "TURN_CHANGED" | "TOKEN_MOVED" | "TOKEN_ACTIVATED" | "UNDO_REQUESTED" | "UNDO_APPLIED" | "UNDO_REJECTED" | "UNDO_CANCELLED" | "DICE_ROLLED" | "ERROR" | "TABLE_SNAPSHOT" | "SEAT_CLAIMED" | "SEAT_CREDENTIAL" | "SEAT_RESUMED" | "SEAT_PRESENCE" | "GAME_PAUSED" | "GAME_RESUMED" | "COMMAND_RECEIPT" | "RECRUITMENT_SUBMITTED" | "RANDOM_DRAWN" | "FIRST_PLAYER_DETERMINED" | "UNIT_COUNT_DECLARED" | "UNIT_REPOSITIONED" | "UNIT_RETURNED" | "DEPLOYMENT_FINISHED" | "UNIT_PLACED" | "DEPLOYMENT_STAGE_CHANGED" | "PHASE_CHANGED";
+export type TURN_STARTEDPayload = {
+  turn: number;
+  seat_id: string;
+  dice_to_roll: number;
+};
+
+export type TURN_STEP_CHANGEDPayload = {
+  step: "roll" | "orders" | "activation";
+};
+
+export type SAGA_DICE_RECLAIMEDPayload = {
+  seat_id: string;
+  die_ids: string[];
+};
+
+export type SAGA_DICE_ROLLEDPayload = {
+  seat_id: string;
+  source: "pregame" | "orders" | "activation_pool";
+  dice: {
+  id: string;
+  value: number;
+}[];
+};
+
+export type SAGA_DIE_PLACEDPayload = {
+  seat_id: string;
+  die_id: string;
+  ability_id: string;
+};
+
+export type ORDERS_ABILITY_TRIGGEREDPayload = {
+  seat_id: string;
+  die_id: string;
+  ability_id: string;
+};
+
+export type ORDERS_ENDEDPayload = {
+  seat_id: string;
+  returned_die_ids: string[];
+};
+
+export type UNIT_ACTIVATEDPayload = {
+  seat_id: string;
+  unit_id: string;
+  action: SagaActivationAction;
+  die_id: string | null;
+  ability_id: string | null;
+};
+
+export type UNIT_MOVEDPayload = {
+  unit_id: string;
+  figures: FigureMove[];
+};
+
+export type FATIGUE_CHANGEDPayload = {
+  unit_id: string;
+  fatigue: number;
+  reason: "rest" | "repeated_activation";
+};
+
+export type ACTIVATION_RESOLVEDPayload = {
+  unit_id: string;
+  action: SagaActivationAction;
+};
+
+export type EventType = "PONG" | "HELLO" | "PLAYER_JOINED" | "PLAYER_LEFT" | "INITIATIVE_ROLLED" | "TURN_ORDER_CHOSEN" | "GAME_STARTED" | "INITIATIVE_RESET" | "TURN_CHANGED" | "TOKEN_MOVED" | "TOKEN_ACTIVATED" | "UNDO_REQUESTED" | "UNDO_APPLIED" | "UNDO_REJECTED" | "UNDO_CANCELLED" | "DICE_ROLLED" | "ERROR" | "TABLE_SNAPSHOT" | "SEAT_CLAIMED" | "SEAT_CREDENTIAL" | "SEAT_RESUMED" | "SEAT_PRESENCE" | "GAME_PAUSED" | "GAME_RESUMED" | "COMMAND_RECEIPT" | "RECRUITMENT_SUBMITTED" | "RANDOM_DRAWN" | "FIRST_PLAYER_DETERMINED" | "UNIT_COUNT_DECLARED" | "UNIT_REPOSITIONED" | "UNIT_RETURNED" | "DEPLOYMENT_FINISHED" | "UNIT_PLACED" | "DEPLOYMENT_STAGE_CHANGED" | "PHASE_CHANGED" | "TURN_STARTED" | "TURN_STEP_CHANGED" | "SAGA_DICE_RECLAIMED" | "SAGA_DICE_ROLLED" | "SAGA_DIE_PLACED" | "ORDERS_ABILITY_TRIGGERED" | "ORDERS_ENDED" | "UNIT_ACTIVATED" | "UNIT_MOVED" | "FATIGUE_CHANGED" | "ACTIVATION_RESOLVED";
 
 export interface EventEnvelope {
   kind: "EVENT";
