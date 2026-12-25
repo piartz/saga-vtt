@@ -90,8 +90,14 @@ export function CombatPanel({ game, seatId, canAct, theme, command, casualtyIds,
   </div>;
   return <div style={card}>
     <strong>Melee: {unitName(combat.attacker_unit_id)} charged {unitName(combat.target_unit_id)}
-      {combat.defender_cover === "solid" ? " (defender in solid cover)" : ""}</strong>
+      {combat.defender_cover === "solid" ? " (defender in solid cover)" : ""}{combat.closed_ranks ? " (defender closed ranks)" : ""}</strong>
     <div style={{ ...row, alignItems: "flex-start" }}>{side("Attacker", combat.attacker)}{side("Defender", combat.defender)}</div>
+    {combat.step === "close_ranks" && (mine ? <div style={row}>
+      <span>Close ranks? Your unit discards half its attack dice (rounded up) but counts as in solid cover:
+        hits are cancelled on 4+, and the attacker withdraws unless it outnumbers you.</span>
+      <button style={button(true)} onClick={() => command("CLOSE_RANKS", { close: true })}>Close ranks</button>
+      <button style={button()} onClick={() => command("CLOSE_RANKS", { close: false })}>Fight normally</button>
+    </div> : <span style={{ color: theme.muted }}>Waiting for {combat.defender_seat_id} to decide whether to close ranks.</span>)}
     {combat.step === "abilities" && (mine ? <div style={row}>
       <span>Your opportunity:</span>
       {bonusDice.map((d) => {

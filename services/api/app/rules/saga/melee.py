@@ -6,8 +6,10 @@ formation. The player may adjust it; ``CHARGE_UNIT`` validates the submitted ord
 follows at once: pools, an alternating Saga ability step, attack and defence rolls for both
 sides, casualties (defender first), the outcome, end-of-combat fatigue, and the withdrawal.
 
+A charged unit may close ranks first (p.26) unless its equipment forbids it (Q05): it discards
+half its attack dice, rounded up, before the cap of 16, and counts as in solid cover for the melee.
+
 MVP simplifications, recorded in ``rules-roadmap/mvp-plan.md``:
-- No close ranks.
 - Bases touch when their edges are 0 to CONTACT_TOLERANCE apart (an interim bound; ADR 0004
   leaves the final tolerance to P03.3).
 - ``CHARGE_UNIT`` checks paths, contact for the first figure, the chain to figures already moved,
@@ -55,7 +57,9 @@ if TYPE_CHECKING:
 CONTACT_TOLERANCE = 5  # q: 0.5 mm
 MAX_MELEE_POOL = 16
 EXHAUSTION = 3
-MELEE_EVENTS = frozenset({"MELEE_STARTED", "MELEE_ROLLED", "CASUALTIES_REQUIRED", "UNIT_WITHDREW"})
+MELEE_EVENTS = frozenset(
+    {"MELEE_STARTED", "RANKS_DECIDED", "MELEE_ROLLED", "CASUALTIES_REQUIRED", "UNIT_WITHDREW"}
+)
 
 
 def touching(a: Circle, b: Circle) -> bool:
@@ -300,20 +304,28 @@ def _side(pack: Pack, unit: SagaUnit, fatigue: int, save_on: int) -> SagaMeleeSi
     }
 
 
+def can_close_ranks(pack: Pack, unit: SagaUnit) -> bool:
+    equipment = {e.id: e for e in pack.equipment}
+    carried = derive_loadout(pack, unit["loadout_id"]).equipment_ids
+    return not any(equipment[e].forbids_close_ranks for e in carried)
+
+
 def start_melee(
     pack: Pack, attacker: SagaUnit, attacker_fatigue: int, defender: SagaUnit, terrain: Any
 ) -> SagaMelee:
     solid = cover(pack, defender, terrain) == "solid"
+    ranks = can_close_ranks(pack, defender)
     return {
         "kind": "melee",
         "attacker_unit_id": attacker["id"],
         "target_unit_id": defender["id"],
         "attacker_seat_id": attacker["seat_id"],
         "defender_seat_id": defender["seat_id"],
-        "step": "abilities",
-        "next_seat_id": attacker["seat_id"],
+        "step": "close_ranks" if ranks else "abilities",
+        "next_seat_id": defender["seat_id"] if ranks else attacker["seat_id"],
         "passes": 0,
         "defender_cover": "solid" if solid else "none",
+        "closed_ranks": False,
         "attacker": _side(pack, attacker, attacker_fatigue, 5),
         "defender": _side(pack, defender, defender["fatigue"], 4 if solid else 5),
     }
@@ -343,6 +355,8 @@ def decide_melee(pack: Pack, state: SagaState, command: Any) -> Decision:
     seat = command.actor_player_id
     if command.type == "REMOVE_CASUALTIES":
         return _remove(pack, state, combat, seat, command.payload)
+    if command.type == "CLOSE_RANKS" or combat["step"] == "close_ranks":
+        return _close_ranks(pack, state, combat, seat, command)
     if combat["step"] != "abilities":
         return Rejection("wrong_step", "The melee is past its Saga ability step.")
     if seat != combat["next_seat_id"]:
@@ -414,6 +428,37 @@ def decide_melee(pack: Pack, state: SagaState, command: Any) -> Decision:
         "combat": updated,
     }
     return Plan((DomainEvent("COMBAT_ABILITY_TRIGGERED", payload, seat),))
+
+
+def _close_ranks(
+    pack: Pack, state: SagaState, combat: SagaMelee, seat: str, command: Any
+) -> Decision:
+    if combat["step"] != "close_ranks" or command.type != "CLOSE_RANKS":
+        return Rejection("wrong_step", "The defender first decides whether to close ranks.")
+    if seat != combat["defender_seat_id"]:
+        return Rejection("defender_only", "Only the charged unit can close ranks.")
+    close = bool(command.payload["close"])
+    updated: SagaMelee = {
+        **combat,
+        "step": "abilities",
+        "next_seat_id": combat["attacker_seat_id"],
+        "closed_ranks": close,
+    }
+    if close:
+        # Discard half the attack dice, rounded up, before the cap of 16 (p.26; R18).
+        defender = _unit(state, combat["target_unit_id"])
+        derived = derive_loadout(pack, defender["loadout_id"])
+        natural = attack_dice(len(defender["figures"]), derived.melee_aggression)
+        pool = min(MAX_MELEE_POOL, natural - math.ceil(natural / 2))
+        side: SagaMeleeSide = {
+            **combat["defender"],
+            "starting_pool": pool,
+            "attack_dice": pool,
+            "save_on": 4,
+        }
+        updated = {**updated, "defender": side}
+    payload = {"seat_id": seat, "close": close, "combat": updated}
+    return Plan((DomainEvent("RANKS_DECIDED", payload, seat),))
 
 
 def _next_roll(combat: SagaMelee) -> tuple[DrawRequest, ...]:
@@ -660,9 +705,8 @@ def _end(pack: Pack, state: SagaState, lost: dict[str, list[Circle]]) -> list[Do
     withdrawn = None
     if not destroyed:
         loser = attacker if outcome in ("defender", "draw") else defender
-        if combat["defender_cover"] == "solid" and len(attacker["figures"]) <= len(
-            defender["figures"]
-        ):
+        protected = combat["defender_cover"] == "solid" or combat["closed_ranks"]
+        if protected and len(attacker["figures"]) <= len(defender["figures"]):
             loser = attacker
         winner = defender if loser is attacker else attacker
         moved = withdrawal(pack, state, loser, winner)

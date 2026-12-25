@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 9
+PROTOCOL_VERSION = 10
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -207,10 +207,11 @@ class SagaMelee(TypedDict):
     target_unit_id: str
     attacker_seat_id: str
     defender_seat_id: str
-    step: Literal["abilities", "casualties"]
+    step: Literal["close_ranks", "abilities", "casualties"]
     next_seat_id: str | None
     passes: int
     defender_cover: Literal["none", "solid"]
+    closed_ranks: bool
     attacker: SagaMeleeSide
     defender: SagaMeleeSide
 
@@ -441,6 +442,9 @@ class TRIGGER_COMBAT_ABILITYPayload(TypedDict):
 class USE_ENEMY_FATIGUEPayload(TypedDict):
     effect: NotRequired[Literal["raise_armour", "lower_armour"]]
 
+class CLOSE_RANKSPayload(TypedDict):
+    close: bool
+
 class CHARGE_UNITPayload(TypedDict):
     figures: List[FigureMove]
 
@@ -456,7 +460,7 @@ class MOVE_UNITPayload(TypedDict):
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "CONCEDE", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "CHARGE_UNIT", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "CONCEDE", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "CLOSE_RANKS", "CHARGE_UNIT", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
 
 
 # Event Payloads
@@ -681,6 +685,11 @@ class UNIT_CHARGEDPayload(TypedDict):
 class MELEE_STARTEDPayload(TypedDict):
     combat: SagaAnyCombat
 
+class RANKS_DECIDEDPayload(TypedDict):
+    seat_id: str
+    close: bool
+    combat: SagaAnyCombat
+
 class MELEE_ROLLEDPayload(TypedDict):
     side: Literal["attacker", "defender"]
     kind: Literal["attack", "defence"]
@@ -751,7 +760,7 @@ class ACTIVATION_RESOLVEDPayload(TypedDict):
     unit_id: str
     action: SagaActivationAction
 
-EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "SHOOTING_STARTED", "COMBAT_ABILITY_TRIGGERED", "COMBAT_FATIGUE_USED", "COMBAT_PASSED", "ATTACK_ROLLED", "DEFENCE_ROLLED", "CASUALTIES_REMOVED", "UNIT_DESTROYED", "COMBAT_ENDED", "CHARGE_DECLARED", "UNIT_CHARGED", "MELEE_STARTED", "MELEE_ROLLED", "CASUALTIES_REQUIRED", "UNIT_WITHDREW", "GAME_ENDED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
+EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "SHOOTING_STARTED", "COMBAT_ABILITY_TRIGGERED", "COMBAT_FATIGUE_USED", "COMBAT_PASSED", "ATTACK_ROLLED", "DEFENCE_ROLLED", "CASUALTIES_REMOVED", "UNIT_DESTROYED", "COMBAT_ENDED", "CHARGE_DECLARED", "UNIT_CHARGED", "MELEE_STARTED", "RANKS_DECIDED", "MELEE_ROLLED", "CASUALTIES_REQUIRED", "UNIT_WITHDREW", "GAME_ENDED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
 
 
 # The protocol schema itself, for runtime validation.
@@ -760,7 +769,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 9,
+    "protocol_version": 10,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -1886,6 +1895,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "next_seat_id",
                 "passes",
                 "defender_cover",
+                "closed_ranks",
                 "attacker",
                 "defender"
             ],
@@ -1911,6 +1921,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "step": {
                     "type": "string",
                     "enum": [
+                        "close_ranks",
                         "abilities",
                         "casualties"
                     ]
@@ -1935,6 +1946,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "none",
                         "solid"
                     ]
+                },
+                "closed_ranks": {
+                    "type": "boolean"
                 },
                 "attacker": {
                     "$ref": "#/definitions/SagaMeleeSide"
@@ -3103,6 +3117,20 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                             "raise_armour",
                             "lower_armour"
                         ]
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "CLOSE_RANKS": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "close"
+                ],
+                "properties": {
+                    "close": {
+                        "type": "boolean"
                     }
                 },
                 "additionalProperties": False
@@ -4293,6 +4321,28 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "combat"
                 ],
                 "properties": {
+                    "combat": {
+                        "$ref": "#/definitions/SagaAnyCombat"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "RANKS_DECIDED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "seat_id",
+                    "close",
+                    "combat"
+                ],
+                "properties": {
+                    "seat_id": {
+                        "type": "string"
+                    },
+                    "close": {
+                        "type": "boolean"
+                    },
                     "combat": {
                         "$ref": "#/definitions/SagaAnyCombat"
                     }

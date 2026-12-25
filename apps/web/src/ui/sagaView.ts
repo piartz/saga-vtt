@@ -273,6 +273,7 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
       case "ATTACK_ROLLED":
       case "DEFENCE_ROLLED":
       case "MELEE_STARTED":
+      case "RANKS_DECIDED":
       case "MELEE_ROLLED":
       case "CASUALTIES_REQUIRED":
         if (view.game) view.game.combat = structuredClone(p.combat as SagaAnyCombat);

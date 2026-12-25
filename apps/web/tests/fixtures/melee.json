@@ -1061,6 +1061,65 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
+          "defender": {
+            "armour": 4,
+            "attack_dice": 8,
+            "attack_rolls": [],
+            "base_armour": 4,
+            "cancelled": null,
+            "casualties": null,
+            "defence_bonus": 0,
+            "defence_rolls": [],
+            "exhausted": false,
+            "hits": null,
+            "removed_ids": [],
+            "save_on": 5,
+            "seat_id": "seat-2",
+            "starting_pool": 8,
+            "suggested_casualty_ids": [],
+            "unit_id": "seat-2/unit/1"
+          },
+          "defender_cover": "none",
+          "defender_seat_id": "seat-2",
+          "kind": "melee",
+          "next_seat_id": "seat-2",
+          "passes": 0,
+          "step": "close_ranks",
+          "target_unit_id": "seat-2/unit/1"
+        }
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "RANKS_DECIDED",
+      "seq": 59,
+      "position": 57,
+      "state_version": 38,
+      "payload": {
+        "close": false,
+        "combat": {
+          "attacker": {
+            "armour": 5,
+            "attack_dice": 16,
+            "attack_rolls": [],
+            "base_armour": 5,
+            "cancelled": null,
+            "casualties": null,
+            "defence_bonus": 0,
+            "defence_rolls": [],
+            "exhausted": false,
+            "hits": null,
+            "removed_ids": [],
+            "save_on": 5,
+            "seat_id": "seat-1",
+            "starting_pool": 16,
+            "suggested_casualty_ids": [],
+            "unit_id": "seat-1/unit/2"
+          },
+          "attacker_seat_id": "seat-1",
+          "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1086,15 +1145,16 @@
           "passes": 0,
           "step": "abilities",
           "target_unit_id": "seat-2/unit/1"
-        }
+        },
+        "seat_id": "seat-2"
       }
     },
     {
       "kind": "EVENT",
       "type": "COMBAT_PASSED",
-      "seq": 59,
-      "position": 57,
-      "state_version": 38,
+      "seq": 60,
+      "position": 58,
+      "state_version": 39,
       "payload": {
         "combat": {
           "attacker": {
@@ -1117,6 +1177,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1149,9 +1210,9 @@
     {
       "kind": "EVENT",
       "type": "COMBAT_FATIGUE_USED",
-      "seq": 60,
-      "position": 58,
-      "state_version": 39,
+      "seq": 61,
+      "position": 59,
+      "state_version": 40,
       "payload": {
         "combat": {
           "attacker": {
@@ -1174,6 +1235,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1207,9 +1269,9 @@
     {
       "kind": "EVENT",
       "type": "FATIGUE_CHANGED",
-      "seq": 61,
-      "position": 59,
-      "state_version": 39,
+      "seq": 62,
+      "position": 60,
+      "state_version": 40,
       "payload": {
         "fatigue": 0,
         "reason": "used_by_enemy",
@@ -1219,9 +1281,9 @@
     {
       "kind": "EVENT",
       "type": "COMBAT_PASSED",
-      "seq": 62,
-      "position": 60,
-      "state_version": 40,
+      "seq": 63,
+      "position": 61,
+      "state_version": 41,
       "payload": {
         "combat": {
           "attacker": {
@@ -1244,6 +1306,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1276,9 +1339,9 @@
     {
       "kind": "EVENT",
       "type": "COMBAT_ABILITY_TRIGGERED",
-      "seq": 63,
-      "position": 61,
-      "state_version": 41,
+      "seq": 64,
+      "position": 62,
+      "state_version": 42,
       "payload": {
         "ability_id": "combat_bonus",
         "combat": {
@@ -1302,6 +1365,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1336,9 +1400,9 @@
     {
       "kind": "EVENT",
       "type": "COMBAT_PASSED",
-      "seq": 64,
-      "position": 62,
-      "state_version": 42,
+      "seq": 65,
+      "position": 63,
+      "state_version": 43,
       "payload": {
         "combat": {
           "attacker": {
@@ -1361,6 +1425,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1393,9 +1458,9 @@
     {
       "kind": "EVENT",
       "type": "COMBAT_PASSED",
-      "seq": 65,
-      "position": 63,
-      "state_version": 43,
+      "seq": 66,
+      "position": 64,
+      "state_version": 44,
       "payload": {
         "combat": {
           "attacker": {
@@ -1418,6 +1483,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1450,9 +1516,9 @@
     {
       "kind": "EVENT",
       "type": "RANDOM_DRAWN",
-      "seq": 66,
-      "position": 64,
-      "state_version": 43,
+      "seq": 67,
+      "position": 65,
+      "state_version": 44,
       "payload": {
         "purpose": "melee.attack.attacker",
         "sides": 6,
@@ -1479,9 +1545,9 @@
     {
       "kind": "EVENT",
       "type": "MELEE_ROLLED",
-      "seq": 67,
-      "position": 65,
-      "state_version": 43,
+      "seq": 68,
+      "position": 66,
+      "state_version": 44,
       "payload": {
         "combat": {
           "attacker": {
@@ -1521,6 +1587,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1572,9 +1639,9 @@
     {
       "kind": "EVENT",
       "type": "RANDOM_DRAWN",
-      "seq": 68,
-      "position": 66,
-      "state_version": 43,
+      "seq": 69,
+      "position": 67,
+      "state_version": 44,
       "payload": {
         "purpose": "melee.attack.defender",
         "sides": 6,
@@ -1593,9 +1660,9 @@
     {
       "kind": "EVENT",
       "type": "MELEE_ROLLED",
-      "seq": 69,
-      "position": 67,
-      "state_version": 43,
+      "seq": 70,
+      "position": 68,
+      "state_version": 44,
       "payload": {
         "combat": {
           "attacker": {
@@ -1635,6 +1702,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1687,9 +1755,9 @@
     {
       "kind": "EVENT",
       "type": "RANDOM_DRAWN",
-      "seq": 70,
-      "position": 68,
-      "state_version": 43,
+      "seq": 71,
+      "position": 69,
+      "state_version": 44,
       "payload": {
         "purpose": "melee.defence.attacker",
         "sides": 6,
@@ -1702,9 +1770,9 @@
     {
       "kind": "EVENT",
       "type": "MELEE_ROLLED",
-      "seq": 71,
-      "position": 69,
-      "state_version": 43,
+      "seq": 72,
+      "position": 70,
+      "state_version": 44,
       "payload": {
         "combat": {
           "attacker": {
@@ -1747,6 +1815,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1793,9 +1862,9 @@
     {
       "kind": "EVENT",
       "type": "RANDOM_DRAWN",
-      "seq": 72,
-      "position": 70,
-      "state_version": 43,
+      "seq": 73,
+      "position": 71,
+      "state_version": 44,
       "payload": {
         "purpose": "melee.defence.defender",
         "sides": 6,
@@ -1816,9 +1885,9 @@
     {
       "kind": "EVENT",
       "type": "MELEE_ROLLED",
-      "seq": 73,
-      "position": 71,
-      "state_version": 43,
+      "seq": 74,
+      "position": 72,
+      "state_version": 44,
       "payload": {
         "combat": {
           "attacker": {
@@ -1861,6 +1930,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -1926,9 +1996,9 @@
     {
       "kind": "EVENT",
       "type": "CASUALTIES_REQUIRED",
-      "seq": 74,
-      "position": 72,
-      "state_version": 43,
+      "seq": 75,
+      "position": 73,
+      "state_version": 44,
       "payload": {
         "combat": {
           "attacker": {
@@ -1971,6 +2041,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -2031,9 +2102,9 @@
     {
       "kind": "EVENT",
       "type": "CASUALTIES_REMOVED",
-      "seq": 75,
-      "position": 73,
-      "state_version": 44,
+      "seq": 76,
+      "position": 74,
+      "state_version": 45,
       "payload": {
         "cause": "melee",
         "figure_ids": [
@@ -2049,9 +2120,9 @@
     {
       "kind": "EVENT",
       "type": "CASUALTIES_REQUIRED",
-      "seq": 76,
-      "position": 74,
-      "state_version": 44,
+      "seq": 77,
+      "position": 75,
+      "state_version": 45,
       "payload": {
         "combat": {
           "attacker": {
@@ -2096,6 +2167,7 @@
           },
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
+          "closed_ranks": false,
           "defender": {
             "armour": 4,
             "attack_dice": 8,
@@ -2162,9 +2234,9 @@
     {
       "kind": "EVENT",
       "type": "CASUALTIES_REMOVED",
-      "seq": 77,
-      "position": 75,
-      "state_version": 45,
+      "seq": 78,
+      "position": 76,
+      "state_version": 46,
       "payload": {
         "cause": "melee",
         "figure_ids": [
@@ -2176,9 +2248,9 @@
     {
       "kind": "EVENT",
       "type": "FATIGUE_CHANGED",
-      "seq": 78,
-      "position": 76,
-      "state_version": 45,
+      "seq": 79,
+      "position": 77,
+      "state_version": 46,
       "payload": {
         "fatigue": 1,
         "reason": "melee",
@@ -2188,9 +2260,9 @@
     {
       "kind": "EVENT",
       "type": "FATIGUE_CHANGED",
-      "seq": 79,
-      "position": 77,
-      "state_version": 45,
+      "seq": 80,
+      "position": 78,
+      "state_version": 46,
       "payload": {
         "fatigue": 1,
         "reason": "melee",
@@ -2200,9 +2272,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_WITHDREW",
-      "seq": 80,
-      "position": 78,
-      "state_version": 45,
+      "seq": 81,
+      "position": 79,
+      "state_version": 46,
       "payload": {
         "figures": [
           {
@@ -2227,9 +2299,9 @@
     {
       "kind": "EVENT",
       "type": "COMBAT_ENDED",
-      "seq": 81,
-      "position": 79,
-      "state_version": 45,
+      "seq": 82,
+      "position": 80,
+      "state_version": 46,
       "payload": {
         "result": {
           "attacker": {
@@ -2306,9 +2378,9 @@
     {
       "kind": "EVENT",
       "type": "ACTIVATION_RESOLVED",
-      "seq": 82,
-      "position": 80,
-      "state_version": 45,
+      "seq": 83,
+      "position": 81,
+      "state_version": 46,
       "payload": {
         "action": "charge",
         "unit_id": "seat-1/unit/2"
@@ -2318,7 +2390,7 @@
   "final": {
     "kind": "EVENT",
     "type": "TABLE_SNAPSHOT",
-    "seq": 82,
+    "seq": 83,
     "payload": {
       "game": {
         "pack_id": "generic",
@@ -3166,8 +3238,8 @@
           }
         ]
       },
-      "position": 80,
-      "state_version": 45,
+      "position": 81,
+      "state_version": 46,
       "status": "active",
       "seats": [
         {

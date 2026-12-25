@@ -129,7 +129,7 @@ Done (2026-12-26). With M6 the MVP is playable end to end with basic rules: recr
 - Protocol v9.
 
 Deliberate limits and open points:
-- The Warlord counts as a unit for the destroyed-unit bonus, so killing it scores 4 + 1 (literal p.49; confirm).
+- The Warlord counts as a unit for the destroyed-unit bonus, so killing it scores 4 + 1 (p.49; confirmed by the owner on 2026-12-26, interpretation I04).
 - No mercenary or Legendary scoring (the generic pack has neither), no battlefield chaos, no rematch.
 
 Validation: `services/api/tests/test_end_of_game.py` covers class-level rounding (five Warriors split across two units score three), own losses never scoring, the 7-0/8-7/8-6 thresholds, the twelve-turn end and refused play afterwards, zero generation (three Warriors on the table) versus a lost Warlord, and concession out of turn; `test_shooting.py` checks the ledger after a shooting turn. `apps/web/tests/end.test.mjs` mirrors a concession and the ledger and checks the live score. Browser runs (Chrome): twelve turns ending in a 0-0 draw on both screens, and a concession through the confirmation dialog.
@@ -137,3 +137,7 @@ Validation: `services/api/tests/test_end_of_game.py` covers class-level rounding
 ## After the MVP
 
 Iterate along the implementation plan's packages: close ranks and full combat depth (P09-P10), reactions and fatigue cancellation (P05, P08.1), Warlord and equipment special rules (P11), full geometry and shaped terrain (P03, P04), the remaining setup options (P07), and durable games (P14).
+
+### Post-MVP slices
+
+- Close ranks (P10.2, 2026-12-26): a charged unit may close ranks unless its equipment forbids it (bows and horses in the generic pack, via the equipment's `forbids_close_ranks` flag, Q05). Its attack dice are halved (rounded up, before the cap of 16), it saves on 4+, and it counts as solid cover for the withdrawal rule. Never against shooting. Regression case RC10 is verified (`test_melee.py`, `test_shooting.py`); RC13's wider equipment list waits for packs that carry it.
