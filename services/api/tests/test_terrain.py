@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from test_deployment import EDGE_TERRAIN, play, refused, setup
+from test_deployment import EDGE_TERRAIN, answer, play, refused, setup
 from test_turns import activation_turn, battle_engine, finish_pregame, moved, placed_on, unit
 
 from app.engine import Accepted
@@ -199,6 +199,7 @@ def test_ending_moves_in_terrain_adds_fatigue_in_play() -> None:
     # Leaving the marsh crosses it again but ends outside: only the repeated-move fatigue.
     die = placed_on(engine, "seat-1", "activate_hero_or_hearthguards")
     play(engine, "ACTIVATE_UNIT", {"unit_id": warlord["id"], "action": "move", "die_id": die})
+    answer(engine)
     current = unit(engine, "seat-1", "warlord")
     assert isinstance(
         play(engine, "MOVE_UNIT", {"figures": moved(current["figures"], dy=-BANDS["S"])}), Accepted

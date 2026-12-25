@@ -3,7 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
-  "protocol_version": 10,
+  "protocol_version": 11,
 
   "definitions": {
     "ActivationType": {
@@ -688,25 +688,40 @@
 
     "PendingActivation": {
       "type": "object",
-      "required": ["unit_id", "action", "target_unit_id", "suggested_figures"],
+      "required": ["unit_id", "action", "target_unit_id", "suggested_figures", "reduced"],
       "properties": {
         "unit_id": {"type": "string"},
         "action": {"type": "string", "enum": ["move", "manoeuvre", "charge"]},
         "target_unit_id": {"oneOf": [{"type": "string"}, {"type": "null"}]},
-        "suggested_figures": {"type": "array", "items": {"$ref": "#/definitions/FigureMove"}}
+        "suggested_figures": {"type": "array", "items": {"$ref": "#/definitions/FigureMove"}},
+        "reduced": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+
+    "PendingResponse": {
+      "type": "object",
+      "required": ["unit_id", "action", "target_unit_id", "can_cancel", "can_reduce"],
+      "properties": {
+        "unit_id": {"type": "string"},
+        "action": {"$ref": "#/definitions/SagaActivationAction"},
+        "target_unit_id": {"oneOf": [{"type": "string"}, {"type": "null"}]},
+        "can_cancel": {"type": "boolean"},
+        "can_reduce": {"type": "boolean"}
       },
       "additionalProperties": false
     },
 
     "SagaTurn": {
       "type": "object",
-      "required": ["number", "active_seat_id", "step", "dice_to_roll", "pending_activation"],
+      "required": ["number", "active_seat_id", "step", "dice_to_roll", "pending_activation", "pending_response"],
       "properties": {
         "number": {"type": "integer", "minimum": 0},
         "active_seat_id": {"type": "string"},
         "step": {"type": "string", "enum": ["roll", "orders", "activation"]},
         "dice_to_roll": {"type": "integer", "minimum": 0, "maximum": 8},
-        "pending_activation": {"oneOf": [{"$ref": "#/definitions/PendingActivation"}, {"type": "null"}]}
+        "pending_activation": {"oneOf": [{"$ref": "#/definitions/PendingActivation"}, {"type": "null"}]},
+        "pending_response": {"oneOf": [{"$ref": "#/definitions/PendingResponse"}, {"type": "null"}]}
       },
       "additionalProperties": false
     },
@@ -1197,6 +1212,15 @@
         "type": "object",
         "required": ["close"],
         "properties": {"close": {"type": "boolean"}},
+        "additionalProperties": false
+      }
+    },
+
+    "RESPOND_TO_ACTIVATION": {
+      "payload": {
+        "type": "object",
+        "required": ["response"],
+        "properties": {"response": {"type": "string", "enum": ["accept", "cancel", "reduce"]}},
         "additionalProperties": false
       }
     },
@@ -2030,6 +2054,42 @@
       "payload": {
         "type": "object", "required": ["result"],
         "properties": {"result": {"$ref": "#/definitions/SagaResult"}},
+        "additionalProperties": false
+      }
+    },
+
+    "ACTIVATION_RESPONSE_OFFERED": {
+      "payload": {
+        "type": "object", "required": ["response"],
+        "properties": {"response": {"$ref": "#/definitions/PendingResponse"}},
+        "additionalProperties": false
+      }
+    },
+
+    "ACTIVATION_ACCEPTED": {
+      "payload": {
+        "type": "object", "required": ["unit_id"],
+        "properties": {"unit_id": {"type": "string"}},
+        "additionalProperties": false
+      }
+    },
+
+    "ACTIVATION_REDUCED": {
+      "payload": {
+        "type": "object", "required": ["unit_id"],
+        "properties": {"unit_id": {"type": "string"}},
+        "additionalProperties": false
+      }
+    },
+
+    "ACTIVATION_CANCELLED": {
+      "payload": {
+        "type": "object", "required": ["unit_id", "action", "reason"],
+        "properties": {
+          "unit_id": {"type": "string"},
+          "action": {"$ref": "#/definitions/SagaActivationAction"},
+          "reason": {"type": "string", "enum": ["fatigue", "out_of_reach"]}
+        },
         "additionalProperties": false
       }
     },

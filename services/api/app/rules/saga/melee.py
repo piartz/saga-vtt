@@ -131,9 +131,11 @@ def charge_problem(
     target: list[Circle],
     others: list[Obstacle],
     terrain: tuple[SagaTerrainPiece, ...],
+    reduced: bool = False,
 ) -> str | None:
-    """Why a charge with figures moved in this order (starts[i] -> ends[i]) is illegal, or None."""
-    slowed = any(
+    """Why a charge with figures moved in this order (starts[i] -> ends[i]) is illegal, or None.
+    ``reduced``: the opponent spent a fatigue to limit the charge to S (p.32)."""
+    slowed = reduced or any(
         difficult(p) and path_touches(s, e, p)
         for s, e in zip(starts, ends, strict=True)
         for p in terrain
@@ -183,9 +185,10 @@ def suggest_charge(
     target: list[Circle],
     others: list[Obstacle],
     terrain: tuple[SagaTerrainPiece, ...],
+    reduced: bool = False,
 ) -> list[dict[str, int | str]] | None:
     """A legal charge placement in move order, or None if no sampled first contact exists."""
-    for slowed in (False, True):
+    for slowed in (True,) if reduced else (False, True):
         placement = _suggest(figures, is_mounted, target, others, terrain, slowed)
         if placement is not None:
             starts = [_circle(next(f for f in figures if f["id"] == p["id"])) for p in placement]
@@ -193,7 +196,7 @@ def suggest_charge(
                 Circle(int(p["x_q"]), int(p["y_q"]), s.r)
                 for p, s in zip(placement, starts, strict=True)
             ]
-            if charge_problem(starts, ends, is_mounted, target, others, terrain) is None:
+            if charge_problem(starts, ends, is_mounted, target, others, terrain, reduced) is None:
                 return placement
     return None
 

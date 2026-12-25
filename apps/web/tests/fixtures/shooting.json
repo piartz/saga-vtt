@@ -52,7 +52,8 @@
           "active_seat_id": "seat-1",
           "step": "roll",
           "dice_to_roll": 5,
-          "pending_activation": null
+          "pending_activation": null,
+          "pending_response": null
         },
         "battle_board": {
           "faces": [
@@ -2402,7 +2403,8 @@
           "active_seat_id": "seat-1",
           "step": "activation",
           "dice_to_roll": 5,
-          "pending_activation": null
+          "pending_activation": null,
+          "pending_response": null
         },
         "battle_board": {
           "faces": [

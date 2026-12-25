@@ -191,8 +191,8 @@
       }
     ],
     "decisions": ["Q07", "Q08"],
-    "implementation_paths": ["services/api/app/rules/saga/turns.py", "apps/web/src/ui/SagaBattle.tsx"],
-    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs"]
+    "implementation_paths": ["services/api/app/rules/saga/turns.py", "apps/web/src/ui/SagaBattle.tsx", "apps/web/src/ui/sagaView.ts"],
+    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_activation_response.py", "apps/web/tests/response.test.mjs"]
   },
   {
     "id": "R13",
@@ -208,7 +208,7 @@
     ],
     "decisions": [],
     "implementation_paths": ["services/api/app/rules/saga/turns.py", "services/api/app/rules/saga/terrain.py", "services/api/app/rules/saga/shooting.py", "services/api/app/rules/saga/melee.py"],
-    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_terrain.py", "services/api/tests/test_shooting.py", "services/api/tests/test_melee.py"]
+    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_terrain.py", "services/api/tests/test_shooting.py", "services/api/tests/test_melee.py", "services/api/tests/test_activation_response.py", "apps/web/tests/response.test.mjs"]
   },
   {
     "id": "R14",
