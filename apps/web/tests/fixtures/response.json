@@ -53,7 +53,8 @@
           "step": "activation",
           "dice_to_roll": 4,
           "pending_activation": null,
-          "pending_response": null
+          "pending_response": null,
+          "grants_used": []
         },
         "battle_board": {
           "faces": [
@@ -834,6 +835,7 @@
         "ability_id": "activate_hero_or_hearthguards",
         "action": "move",
         "die_id": "seat-1/die/1",
+        "grant": null,
         "seat_id": "seat-1",
         "unit_id": "seat-1/unit/1"
       }
@@ -876,6 +878,7 @@
         "ability_id": "activate_hero_or_hearthguards",
         "action": "move",
         "die_id": "seat-1/die/2",
+        "grant": null,
         "seat_id": "seat-1",
         "unit_id": "seat-1/unit/1"
       }
@@ -930,6 +933,7 @@
         "ability_id": "activate_hero_or_hearthguards",
         "action": "move",
         "die_id": "seat-1/die/3",
+        "grant": null,
         "seat_id": "seat-1",
         "unit_id": "seat-1/unit/1"
       }
@@ -1022,6 +1026,7 @@
         "ability_id": "activate_hero_or_hearthguards",
         "action": "move",
         "die_id": "seat-1/die/4",
+        "grant": null,
         "seat_id": "seat-1",
         "unit_id": "seat-1/unit/1"
       }
@@ -1333,6 +1338,7 @@
         "ability_id": "activate_hero_or_hearthguards",
         "action": "move",
         "die_id": "seat-1/die/1",
+        "grant": null,
         "seat_id": "seat-1",
         "unit_id": "seat-1/unit/1"
       }
@@ -1432,7 +1438,8 @@
           "step": "activation",
           "dice_to_roll": 4,
           "pending_activation": null,
-          "pending_response": null
+          "pending_response": null,
+          "grants_used": []
         },
         "battle_board": {
           "faces": [

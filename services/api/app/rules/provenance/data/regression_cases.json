@@ -148,5 +148,14 @@
     "interpretations": ["I04"],
     "slices": ["P13.1"],
     "test_paths": ["services/api/tests/test_end_of_game.py"]
+  },
+  {
+    "id": "RC19",
+    "area": "We Obey target",
+    "status": "verified",
+    "requirements": ["R21"],
+    "interpretations": ["I05"],
+    "slices": ["P11.1"],
+    "test_paths": ["services/api/tests/test_warlord_rules.py"]
   }
 ]

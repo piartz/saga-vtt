@@ -326,7 +326,7 @@
     "id": "R21",
     "title": "Core Hero rules",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P11"],
     "sources": [
       {
@@ -334,7 +334,9 @@
         "pages": [36, 37, 44]
       }
     ],
-    "decisions": ["Q02", "Q04"]
+    "decisions": ["Q02", "Q04"],
+    "implementation_paths": ["services/api/app/rules/saga/turns.py", "apps/web/src/ui/SagaBattle.tsx", "apps/web/src/ui/movementDraft.ts"],
+    "test_paths": ["services/api/tests/test_warlord_rules.py", "apps/web/tests/warlord.test.mjs"]
   },
   {
     "id": "R22",

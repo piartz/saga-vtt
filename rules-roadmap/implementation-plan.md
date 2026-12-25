@@ -232,6 +232,8 @@ This is a safe default execution order, not a request for concurrent work. Speci
 3. `P11.3`: Every R22/R23 equipment behavior; consecutive-shot history, horse penalties/overrides, javelin grant. Apply corrected Q05: charge-only timing and no close ranks for Improvised Projectiles, bows/slings, javelins, crossbows, horse mounts, heavy weapons, or Unarmed. Preserve composite bows and other sourced restrictions; eligibility combines definition-level prohibitions rather than a closed equipment list.
 4. `P11.4`: Core mercenary/Legendary restrictions and support flags, composition tests against terrain, fatigue, scoring, and abilities; source-less profiles remain test-only.
 
+**Post-MVP progress (2026-12-26):** P11.1 implements Determination and We Obey as free activations (`grant` on `ACTIVATE_UNIT`, once per source and turn, spent even when cancelled; We Obey from a non-exhausted source to another unit within S, I05), and Pride as a charge-target restriction while an enemy Hero can be charged. Presence has no consumer on the generic board yet, and count query policies wait for abilities that count figures, so P11.1 stays `in_progress`.
+
 **Touch:** rule primitives/definitions, roster validation, choice UI, cross-rule regression tests.
 
 **Exit/tests:** all listed rules work, not just manifests; prevention does not truncate incoming Hero casualties; Bodyguards cannot bounce; cancellation consumes free uses; mounted/weapon combinations validated; mercenary fatigue exception remains usable. No generic transport branch named after a special rule.

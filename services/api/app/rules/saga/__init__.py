@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from app.engine import (
     Command,
@@ -27,6 +27,7 @@ from app.engine import (
 from app.engine.table import SEAT_IDS
 from app.geometry import INCH, Circle
 from app.protocol_generated import (
+    FreeGrant,
     PendingActivation,
     SagaCombat,
     SagaDeployment,
@@ -148,6 +149,8 @@ class SagaState:
     # already limited the pending move or charge to S.
     pending_response: Any = None
     pending_reduced: bool = False
+    # Free activations from special rules used this player turn (P11.1): (source unit, rule).
+    grants_used: tuple[tuple[str, str], ...] = ()
     # End of game (MVP M6): losses per seat and profile, then the final result.
     ledger: tuple[SagaLoss, ...] = ()
     result: SagaResult | None = None
@@ -630,6 +633,10 @@ def project(state: SagaState) -> SagaGame:
             "dice_to_roll": state.dice_to_roll,
             "pending_activation": pending,
             "pending_response": deepcopy(state.pending_response),
+            "grants_used": [
+                cast(FreeGrant, {"rule_id": rule, "source_unit_id": source})
+                for source, rule in state.grants_used
+            ],
         }
     deployment: SagaDeployment = {
         "method": "A",

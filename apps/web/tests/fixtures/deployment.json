@@ -1380,7 +1380,8 @@
           "step": "roll",
           "dice_to_roll": 3,
           "pending_activation": null,
-          "pending_response": null
+          "pending_response": null,
+          "grants_used": []
         },
         "battle_board": {
           "faces": [
