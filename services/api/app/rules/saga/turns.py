@@ -45,6 +45,7 @@ TURN_COMMANDS = frozenset(
         "ACTIVATE_UNIT",
         "MOVE_UNIT",
         "CHARGE_UNIT",
+        "RESPOND_TO_ACTIVATION",
         "END_TURN",
     }
 )
@@ -63,6 +64,10 @@ TURN_EVENTS = frozenset(
         "ACTIVATION_RESOLVED",
         "CHARGE_DECLARED",
         "UNIT_CHARGED",
+        "ACTIVATION_RESPONSE_OFFERED",
+        "ACTIVATION_ACCEPTED",
+        "ACTIVATION_REDUCED",
+        "ACTIVATION_CANCELLED",
     }
 )
 STEP_OF_COMMAND = {
@@ -73,6 +78,7 @@ STEP_OF_COMMAND = {
     "ACTIVATE_UNIT": "activation",
     "MOVE_UNIT": "activation",
     "CHARGE_UNIT": "activation",
+    "RESPOND_TO_ACTIVATION": "activation",
     "END_TURN": "activation",
 }
 STEP_NAMES = {"roll": "the start of Orders", "orders": "Orders", "activation": "Activation"}
@@ -149,8 +155,14 @@ def decide_turn(pack: Pack, state: SagaState, command: Any) -> Decision:
     if state.phase not in ("pregame", "battle"):
         return Rejection("wrong_phase", "This command is only available once the battle starts.")
     seat = command.actor_player_id
+    if command.type == "RESPOND_TO_ACTIVATION":
+        return _respond(pack, state, seat, command.payload)
     if seat != state.turn_seat_id:
         return Rejection("not_your_turn", "It is the other seat's turn.")
+    if state.pending_response is not None:
+        return Rejection(
+            "awaiting_response", "Your opponent may first spend that unit's fatigue against it."
+        )
     step = STEP_OF_COMMAND[command.type]
     if state.turn_step != step:
         return Rejection("wrong_step", f"That is only possible during {STEP_NAMES[step]}.")
@@ -294,9 +306,10 @@ def _activate(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision
             "already_activated",
             f"A unit can only {action} as its first activation of the turn.",
         )
-    started = None
+    started: DomainEvent | Rejection | None = None
+    target_id = payload.get("target_unit_id")
     if action == "charge":
-        started = _declare_charge(pack, state, unit, payload.get("target_unit_id"))
+        started = _declare_charge(pack, state, unit, target_id)
         if isinstance(started, Rejection):
             return started
     if action == "shoot":
@@ -322,17 +335,89 @@ def _activate(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision
             seat,
         )
     ]
+    # The opponent may spend the unit's fatigue: two to cancel any activation, one to limit a move
+    # or charge to S (pp.31-32). The window only opens when one of those is affordable.
+    can_cancel = unit["fatigue"] >= 2
+    can_reduce = unit["fatigue"] >= 1 and action in ("move", "manoeuvre", "charge")
+    if can_cancel or can_reduce:
+        if action == "charge" and isinstance(started, DomainEvent):
+            events.append(started)  # the target and suggested placement are already declared
+        response = {
+            "unit_id": unit["id"],
+            "action": action,
+            "target_unit_id": target_id if action in ("charge", "shoot") else None,
+            "can_cancel": can_cancel,
+            "can_reduce": can_reduce,
+        }
+        events.append(DomainEvent("ACTIVATION_RESPONSE_OFFERED", {"response": response}, seat))
+        return Plan(tuple(events))
+    return Plan((*events, *_proceed(unit, action, started)))
+
+
+def _proceed(unit: SagaUnit, action: str, started: Any) -> list[DomainEvent]:
+    """What follows an activation that was not cancelled."""
+    events: list[DomainEvent] = []
     if isinstance(started, DomainEvent):
         events.append(started)
     if action == "rest":
         if unit["fatigue"] > 0:
             events.append(_fatigue(unit, unit["fatigue"] - 1, "rest"))
         events.append(DomainEvent("ACTIVATION_RESOLVED", {"unit_id": unit["id"], "action": "rest"}))
-    return Plan(tuple(events))
+    return events
+
+
+def _respond(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision:
+    pending = state.pending_response
+    if pending is None:
+        return Rejection("no_response_pending", "There is no activation to respond to.")
+    if seat == state.turn_seat_id:
+        return Rejection("opponent_only", "Only the opponent can spend this unit's fatigue.")
+    unit = next(u for u in state.units if u["id"] == pending["unit_id"])
+    action, choice = pending["action"], payload["response"]
+    if choice == "cancel":
+        if not pending["can_cancel"]:
+            return Rejection("not_enough_fatigue", "Cancelling needs two of the unit's fatigue.")
+        return Plan(
+            (
+                _fatigue(unit, unit["fatigue"] - 2, "used_by_enemy"),
+                DomainEvent(
+                    "ACTIVATION_CANCELLED",
+                    {"unit_id": unit["id"], "action": action, "reason": "fatigue"},
+                    seat,
+                ),
+            )
+        )
+    if choice == "reduce":
+        if not pending["can_reduce"]:
+            return Rejection("cannot_reduce", "Only a move or charge can be limited to S.")
+        events = [
+            _fatigue(unit, unit["fatigue"] - 1, "used_by_enemy"),
+            DomainEvent("ACTIVATION_REDUCED", {"unit_id": unit["id"]}, seat),
+        ]
+        if action == "charge":
+            redeclared = _declare_charge(pack, state, unit, pending["target_unit_id"], reduced=True)
+            if isinstance(redeclared, Rejection):
+                # A charge that can no longer reach its target is cancelled (p.21).
+                events.append(
+                    DomainEvent(
+                        "ACTIVATION_CANCELLED",
+                        {"unit_id": unit["id"], "action": action, "reason": "out_of_reach"},
+                    )
+                )
+            else:
+                events.append(redeclared)
+        return Plan(tuple(events))
+    started: DomainEvent | Rejection | None = None
+    if action == "shoot":
+        started = start_shooting(pack, state, unit, pending["target_unit_id"])
+        if isinstance(started, Rejection):  # nothing changed since the activation
+            raise RuntimeError(started.message)
+    accepted = DomainEvent("ACTIVATION_ACCEPTED", {"unit_id": unit["id"]}, seat)
+    return Plan((accepted, *_proceed(unit, action, started)))
 
 
 def _declare_charge(
-    pack: Pack, state: SagaState, unit: SagaUnit, target_id: Any
+    pack: Pack, state: SagaState, unit: SagaUnit, target_id: Any, reduced: bool = False
 ) -> DomainEvent | Rejection:
     target = next((u for u in state.units if u["id"] == target_id), None)
     if target is None or target["seat_id"] == unit["seat_id"]:
@@ -341,7 +426,9 @@ def _declare_charge(
     others = [
         o for o in obstacles(pack, state.units, unit) if set(o.figures) != set(circles(target))
     ]
-    suggestion = suggest_charge(unit["figures"], mounted, circles(target), others, state.terrain)
+    suggestion = suggest_charge(
+        unit["figures"], mounted, circles(target), others, state.terrain, reduced
+    )
     if suggestion is None:
         return Rejection("charge_impossible", "No figure of the unit can reach the target unit.")
     allowance = max(
@@ -391,7 +478,9 @@ def _charge_unit(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decis
     others = [
         o for o in obstacles(pack, state.units, unit) if set(o.figures) != set(circles(target))
     ]
-    problem = charge_problem(starts, ends, mounted, circles(target), others, state.terrain)
+    problem = charge_problem(
+        starts, ends, mounted, circles(target), others, state.terrain, state.pending_reduced
+    )
     if problem:
         return Rejection("invalid_charge", problem)
     figures = [{"id": f["id"], "x_q": f["x_q"], "y_q": f["y_q"]} for f in payload["figures"]]
@@ -444,6 +533,7 @@ def _move_unit(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decisio
         obstacles(pack, state.units, unit),
         terrain=state.terrain,
         manoeuvre=action == "manoeuvre",
+        reduced=state.pending_reduced,
     )
     if problem:
         return Rejection("invalid_move", problem)
@@ -514,6 +604,8 @@ def reduce_turn(state: SagaState, event: DomainEvent) -> SagaState:
             turn_step="roll",
             dice_to_roll=p["dice_to_roll"],
             pending_activation=None,
+            pending_response=None,
+            pending_reduced=False,
             units=reset,
         )
     if event.type == "TURN_STEP_CHANGED":
@@ -551,6 +643,21 @@ def reduce_turn(state: SagaState, event: DomainEvent) -> SagaState:
         if event.type == "UNIT_ACTIVATED" and p["action"] in ("move", "manoeuvre"):
             state = replace(state, pending_activation=(p["unit_id"], p["action"]))
         return state
+    if event.type == "ACTIVATION_RESPONSE_OFFERED":
+        return replace(state, pending_response=dict(p["response"]))
+    if event.type == "ACTIVATION_ACCEPTED":
+        return replace(state, pending_response=None)
+    if event.type == "ACTIVATION_REDUCED":
+        return replace(state, pending_response=None, pending_reduced=True)
+    if event.type == "ACTIVATION_CANCELLED":
+        # Not resolved: no activation is counted and no repeat fatigue follows (p.31).
+        return replace(
+            state,
+            pending_response=None,
+            pending_activation=None,
+            pending_charge=None,
+            pending_reduced=False,
+        )
     if event.type == "CHARGE_DECLARED":
         suggested = tuple(p["suggested_figures"])
         return replace(
@@ -566,7 +673,9 @@ def reduce_turn(state: SagaState, event: DomainEvent) -> SagaState:
             for f in unit["figures"]
         ]
         units = _update_unit(state, p["unit_id"], figures=figures)
-        return replace(state, units=units, pending_activation=None, pending_charge=None)
+        return replace(
+            state, units=units, pending_activation=None, pending_charge=None, pending_reduced=False
+        )
     if event.type == "UNIT_MOVED":
         targets = {f["id"]: f for f in p["figures"]}
         unit = next(u for u in state.units if u["id"] == p["unit_id"])
@@ -586,5 +695,5 @@ def reduce_turn(state: SagaState, event: DomainEvent) -> SagaState:
             activations_this_turn=unit["activations_this_turn"] + 1,
             move_charge_shoot_this_turn=unit["move_charge_shoot_this_turn"] + counted,
         )
-        return replace(state, units=units, pending_activation=None)
+        return replace(state, units=units, pending_activation=None, pending_reduced=False)
     raise ValueError(f"SAGA turn rules cannot apply {event.type}.")

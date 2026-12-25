@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_deployment import BUNDLES, PACK, Engine, deploy, place_terrain, play, refused
+from test_deployment import BUNDLES, PACK, Engine, answer, deploy, place_terrain, play, refused
 
 from app.commands.validation import PROTOCOL_SCHEMA, schema_error
 from app.engine import Accepted, Command, Duplicate, InMemoryEventStore, Plan
@@ -360,6 +360,7 @@ def test_repeated_moves_fatigue_until_exhausted_and_rest_comes_first() -> None:
             "ACTIVATE_UNIT",
             {"unit_id": warlord["id"], "action": "move", "die_id": hero_die},
         )
+        answer(engine)  # the opponent lets the fatigued Warlord move
         assert isinstance(
             play(engine, "MOVE_UNIT", {"figures": moved(warlord["figures"], dy=100)}), Accepted
         )
@@ -383,10 +384,12 @@ def test_repeated_moves_fatigue_until_exhausted_and_rest_comes_first() -> None:
     )
     rest = {"unit_id": warlord["id"], "action": "rest", "die_id": hero_die}
     assert isinstance(play(engine, "ACTIVATE_UNIT", rest), Accepted)
+    answer(engine)  # the opponent could cancel the rest with two fatigue, but lets it happen
     assert unit(engine, "seat-1", "warlord")["fatigue"] == 2
     # Rest, then the first move: no repeated-activation fatigue.
     hero_die = placed_on(engine, "seat-1", "activate_hero_or_hearthguards")
     play(engine, "ACTIVATE_UNIT", {"unit_id": warlord["id"], "action": "move", "die_id": hero_die})
+    answer(engine)
     assert isinstance(
         play(engine, "MOVE_UNIT", {"figures": moved(warlord["figures"], dy=100)}), Accepted
     )
@@ -679,3 +682,145 @@ def test_web_battle_fixture_matches_the_server_contract() -> None:
     if os.environ.get("UPDATE_DEPLOYMENT_FIXTURE") == "1":
         path.write_text(json.dumps(fixture, indent=2) + "\n")
     assert json.loads(path.read_text()) == fixture
+
+
+def answered(engine: Engine, response: str) -> list[str]:
+    """Seat-2 answers the open fatigue window; the event types it produced."""
+    before = engine.head.position
+    assert isinstance(
+        play(engine, "RESPOND_TO_ACTIVATION", {"response": response}, "seat-2"), Accepted
+    )
+    return [e.event.type for e in engine.store_events(before)]
+
+
+def test_two_fatigue_cancel_an_activation_that_then_does_not_count() -> None:
+    engine, rng = battle_engine()
+    finish_pregame(engine, rng)
+    activation_turn(engine, rng, (1, 1, 1, 1), ["activate_hero_or_hearthguards"] * 4)
+    refused(
+        engine, "RESPOND_TO_ACTIVATION", {"response": "accept"}, "no_response_pending", "seat-2"
+    )
+    for _ in range(3):
+        warlord = unit(engine, "seat-1", "warlord")
+        hero_die = placed_on(engine, "seat-1", "activate_hero_or_hearthguards")
+        play(
+            engine,
+            "ACTIVATE_UNIT",
+            {"unit_id": warlord["id"], "action": "move", "die_id": hero_die},
+        )
+        answer(engine)
+        play(engine, "MOVE_UNIT", {"figures": moved(warlord["figures"], dy=100)})
+    warlord = unit(engine, "seat-1", "warlord")
+    assert (warlord["fatigue"], warlord["activations_this_turn"]) == (2, 3)
+    hero_die = placed_on(engine, "seat-1", "activate_hero_or_hearthguards")
+    play(engine, "ACTIVATE_UNIT", {"unit_id": warlord["id"], "action": "move", "die_id": hero_die})
+    assert engine.state.rules.pending_response == {
+        "unit_id": warlord["id"],
+        "action": "move",
+        "target_unit_id": None,
+        "can_cancel": True,
+        "can_reduce": True,
+    }
+    assert project(engine.state.rules)["turn"]["pending_response"] is not None
+    # The active seat waits; only the opponent can answer.
+    refused(
+        engine, "MOVE_UNIT", {"figures": moved(warlord["figures"], dy=100)}, "awaiting_response"
+    )
+    refused(engine, "END_TURN", {}, "awaiting_response")
+    refused(engine, "RESPOND_TO_ACTIVATION", {"response": "accept"}, "opponent_only")
+    assert answered(engine, "cancel") == ["FATIGUE_CHANGED", "ACTIVATION_CANCELLED"]
+    after = unit(engine, "seat-1", "warlord")
+    # Two fatigue removed; the die is lost and the cancelled move is not counted (p.31).
+    assert (after["fatigue"], after["activations_this_turn"]) == (0, 3)
+    assert after["figures"] == warlord["figures"]
+    assert die(engine, "seat-1", 4)["state"] == "available"
+    assert engine.state.rules.pending_activation is None
+    assert engine.state.rules.pending_response is None
+    assert isinstance(play(engine, "END_TURN"), Accepted)
+
+
+def test_a_cancelled_rest_still_allows_a_rest_as_first_activation() -> None:
+    engine, rng = battle_engine()
+    finish_pregame(engine, rng)
+    activation_turn(engine, rng, (1, 1, 1, 1), ["activate_hero_or_hearthguards"] * 4)
+    for _ in range(4):
+        warlord = unit(engine, "seat-1", "warlord")
+        hero_die = placed_on(engine, "seat-1", "activate_hero_or_hearthguards")
+        play(
+            engine,
+            "ACTIVATE_UNIT",
+            {"unit_id": warlord["id"], "action": "move", "die_id": hero_die},
+        )
+        answer(engine)
+        play(engine, "MOVE_UNIT", {"figures": moved(warlord["figures"], dy=100)})
+    play(engine, "END_TURN")
+    activation_turn(engine, rng, (2, 2, 2, 2), [])
+    play(engine, "END_TURN", {}, "seat-2")
+    activation_turn(engine, rng, (1, 1, 1, 1), ["activate_hero_or_hearthguards"] * 4)
+    warlord = unit(engine, "seat-1", "warlord")
+    assert warlord["fatigue"] == 3
+    rest = {
+        "unit_id": warlord["id"],
+        "action": "rest",
+        "die_id": placed_on(engine, "seat-1", "activate_hero_or_hearthguards"),
+    }
+    play(engine, "ACTIVATE_UNIT", rest)
+    pending = engine.state.rules.pending_response
+    assert pending is not None and (pending["can_cancel"], pending["can_reduce"]) == (True, False)
+    refused(engine, "RESPOND_TO_ACTIVATION", {"response": "reduce"}, "cannot_reduce", "seat-2")
+    assert answered(engine, "cancel") == ["FATIGUE_CHANGED", "ACTIVATION_CANCELLED"]
+    assert unit(engine, "seat-1", "warlord")["fatigue"] == 1
+    # The cancelled rest was not an activation, so the Warlord may still rest; one fatigue
+    # cannot cancel anything, so no window opens.
+    rest["die_id"] = placed_on(engine, "seat-1", "activate_hero_or_hearthguards")
+    assert isinstance(play(engine, "ACTIVATE_UNIT", rest), Accepted)
+    assert engine.state.rules.pending_response is None
+    after = unit(engine, "seat-1", "warlord")
+    assert (after["fatigue"], after["activations_this_turn"]) == (0, 1)
+
+
+def test_one_fatigue_limits_a_move_to_s() -> None:
+    engine, rng = battle_engine()
+    finish_pregame(engine, rng)
+    activation_turn(engine, rng, (1, 1, 1, 1), ["activate_hero_or_hearthguards"] * 4)
+    for _ in range(2):
+        warlord = unit(engine, "seat-1", "warlord")
+        hero_die = placed_on(engine, "seat-1", "activate_hero_or_hearthguards")
+        play(
+            engine,
+            "ACTIVATE_UNIT",
+            {"unit_id": warlord["id"], "action": "move", "die_id": hero_die},
+        )
+        assert engine.state.rules.pending_response is None  # no fatigue yet at activation
+        play(engine, "MOVE_UNIT", {"figures": moved(warlord["figures"], dy=100)})
+    warlord = unit(engine, "seat-1", "warlord")
+    assert warlord["fatigue"] == 1
+    hero_die = placed_on(engine, "seat-1", "activate_hero_or_hearthguards")
+    play(engine, "ACTIVATE_UNIT", {"unit_id": warlord["id"], "action": "move", "die_id": hero_die})
+    pending = engine.state.rules.pending_response
+    assert pending is not None and (pending["can_cancel"], pending["can_reduce"]) == (False, True)
+    refused(engine, "RESPOND_TO_ACTIVATION", {"response": "cancel"}, "not_enough_fatigue", "seat-2")
+    assert answered(engine, "reduce") == ["FATIGUE_CHANGED", "ACTIVATION_REDUCED"]
+    assert engine.state.rules.pending_reduced
+    assert project(engine.state.rules)["turn"]["pending_activation"]["reduced"] is True
+    assert unit(engine, "seat-1", "warlord")["fatigue"] == 0
+    refused(
+        engine,
+        "MOVE_UNIT",
+        {"figures": moved(warlord["figures"], dy=BANDS["S"] + 1)},
+        "invalid_move",
+    )
+    assert isinstance(
+        play(engine, "MOVE_UNIT", {"figures": moved(warlord["figures"], dy=BANDS["S"])}), Accepted
+    )
+    # The third move still inflicts its repeat fatigue; the limit ends with the move.
+    after = unit(engine, "seat-1", "warlord")
+    assert (after["fatigue"], after["activations_this_turn"]) == (1, 3)
+    assert not engine.state.rules.pending_reduced
+    hero_die = placed_on(engine, "seat-1", "activate_hero_or_hearthguards")
+    play(engine, "ACTIVATE_UNIT", {"unit_id": after["id"], "action": "move", "die_id": hero_die})
+    assert answered(engine, "accept") == ["ACTIVATION_ACCEPTED"]
+    assert not engine.state.rules.pending_reduced
+    assert isinstance(
+        play(engine, "MOVE_UNIT", {"figures": moved(after["figures"], dy=BANDS["M"])}), Accepted
+    )

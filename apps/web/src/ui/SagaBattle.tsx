@@ -31,6 +31,7 @@ const FACE_COLORS: Record<string, string> = { normal: "#cbd5e1", uncommon: "#7dd
 const FACE_MARKS: Record<string, string> = { normal: "N", uncommon: "U", rare: "R" };
 const SEAT_COLORS: Record<string, string> = { "seat-1": "#60a5fa", "seat-2": "#fb923c" };
 const EXHAUSTED = 3;
+const RESPONSE_ACTIONS: Record<string, string> = { move: "move", manoeuvre: "manoeuvre", charge: "charge", shoot: "shoot at", rest: "rest" };
 
 function dieNumber(die: SagaDie): number {
   return Number(die.id.split("/").at(-1));
@@ -72,6 +73,10 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const active = canAct && myTurn;
   const pending = turn?.pending_activation ?? null;
   const pendingUnit = pending ? game.units.find((u) => u.id === pending.unit_id) : undefined;
+  const reduced = !!pending?.reduced;
+  // The opponent may spend the activated unit's fatigue before it acts (P08.1).
+  const response = ended ? null : turn?.pending_response ?? null;
+  const responseUnit = response ? game.units.find((u) => u.id === response.unit_id) : undefined;
   // Local choices belong to one step of one turn; a new step starts with a clean selection.
   const stepKey = `${turn?.number}:${step}:${pending?.unit_id ?? ""}`;
   const sel = selection.key === stepKey ? selection : { key: stepKey, dieId: null, unitId: null, reclaim: [] };
@@ -89,15 +94,16 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
 
   const ownDice = game.dice.filter((d) => d.seat_id === seatId);
   const availableCount = ownDice.filter((d) => d.state === "available").length;
-  const selectedDie = game.dice.find((d) => d.id === sel.dieId);
+  // A die spent by an activation (even a cancelled one) is back among the available dice: no longer selected.
+  const selectedDie = game.dice.find((d) => d.id === sel.dieId && d.state !== "available");
   const selectedUnit = game.units.find((u) => u.id === sel.unitId);
   const payable = selectedDie?.state === "inactive" ? payableAbilities(game, selectedDie) : [];
   const eligible = new Set(step === "activation" && !pending && selectedDie?.state === "placed"
     ? activatableUnits(game, selectedDie, seatId, troopClasses).map((u) => u.id) : []);
   const selectedAbility = game.battle_board.abilities.find((a) => a.id === selectedDie?.ability_id);
-  const hint = pendingUnit && positions && !charging ? moveHint(game, pendingUnit, positions) : null;
+  const hint = pendingUnit && positions && !charging ? moveHint(game, pendingUnit, positions, reduced) : null;
   const slowed = !!pendingUnit && !!positions && moveSlowed(game, pendingUnit.figures, positions, pendingUnit.figures[0].radius_q);
-  const allowanceInches = slowed ? 4 : pendingUnit && isMounted(game, pendingUnit) ? 12 : 6;
+  const allowanceInches = slowed || reduced ? 4 : pendingUnit && isMounted(game, pendingUnit) ? 12 : 6;
   const toRoll = turn ? Math.min(turn.dice_to_roll, availableCount + sel.reclaim.length) : 0;
   const row: CSSProperties = { display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" };
   const button = (chosen = false): CSSProperties => ({
@@ -126,7 +132,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   }
 
   function clickUnit(unit: SagaUnit) {
-    if (pending || combat) return;
+    if (pending || combat || response) return;
     if (sel.aiming && selectedUnit && unit.seat_id !== seatId) {
       command("ACTIVATE_UNIT", { unit_id: selectedUnit.id, action: sel.aiming, die_id: selectedDie?.id ?? null, target_unit_id: unit.id });
       select({ aiming: null });
@@ -173,7 +179,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   }
 
   function startDrag(event: PointerEvent, unit: SagaUnit, index: number) {
-    if (!active || !pendingUnit || unit.id !== pendingUnit.id || !positions || event.button !== 0) return;
+    if (!active || response || !pendingUnit || unit.id !== pendingUnit.id || !positions || event.button !== 0) return;
     const p = point(event);
     if (!p) return;
     event.stopPropagation();
@@ -299,7 +305,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
             {turn.number === 0 ? "Finish pregame placement" : "End Orders"}</button>
         </div>
       </div>}
-      {myTurn && step === "activation" && !pending && !combat && <div style={{ ...card, display: "grid", gap: 8 }}>
+      {myTurn && step === "activation" && !pending && !combat && !response && <div style={{ ...card, display: "grid", gap: 8 }}>
         <span>{sel.aiming === "shoot" ? "Click the enemy unit to shoot at. Figures without range or sight do not shoot."
           : sel.aiming === "charge" ? "Click the enemy unit to charge; the server suggests a placement you can adjust."
           : selectedDie ? eligible.size ? "Choose a highlighted unit, then move, charge, rest, or shoot."
@@ -319,10 +325,23 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
         </div>}
         <div><button style={button()} disabled={!active} onClick={() => command("END_TURN", {})}>End turn</button></div>
       </div>}
-      {myTurn && pendingUnit && <div style={{ ...card, display: "grid", gap: 8 }}>
-        <span>{charging ? `Charge ${unitName(pending?.target_unit_id ?? undefined)}: the suggested placement puts the first figure in contact and closes the others in. Adjust it if you like, then confirm.`
+      {response && responseUnit && <div style={{ ...card, display: "grid", gap: 8 }}>
+        <span>{unitName(response.unit_id)} activates to {RESPONSE_ACTIONS[response.action]}
+          {response.target_unit_id ? ` ${unitName(response.target_unit_id)}` : ""} with {responseUnit.fatigue} fatigue. {myTurn
+            ? `Waiting: your opponent may spend that fatigue to ${[response.can_cancel && "cancel the activation", response.can_reduce && "limit it to S"].filter(Boolean).join(" or ")}.`
+            : "You may spend that fatigue against it."}</span>
+        {!myTurn && canAct && <div style={row}>
+          {response.can_cancel && <button style={button()} onClick={() => command("RESPOND_TO_ACTIVATION", { response: "cancel" })}>
+            Cancel the activation (2 fatigue)</button>}
+          {response.can_reduce && <button style={button()} onClick={() => command("RESPOND_TO_ACTIVATION", { response: "reduce" })}>
+            Limit to S (1 fatigue)</button>}
+          <button style={button(true)} onClick={() => command("RESPOND_TO_ACTIVATION", { response: "accept" })}>Let it happen</button>
+        </div>}
+      </div>}
+      {myTurn && pendingUnit && !response && <div style={{ ...card, display: "grid", gap: 8 }}>
+        <span>{charging ? `Charge ${unitName(pending?.target_unit_id ?? undefined)}${reduced ? " (limited to S by your opponent)" : ""}: the suggested placement puts the first figure in contact and closes the others in. Adjust it if you like, then confirm.`
           : pending?.action === "manoeuvre" ? "Manoeuvre: stay further than L from every enemy figure."
-          : `Move: each figure up to ${slowed ? "S (uneven or dangerous terrain)" : isMounted(game, pendingUnit) ? "L" : "M"}.`} Drag the unit, or choose Arrange figures.</span>
+          : `Move: each figure up to ${reduced ? "S (limited by your opponent)" : slowed ? "S (uneven or dangerous terrain)" : isMounted(game, pendingUnit) ? "L" : "M"}.`} Drag the unit, or choose Arrange figures.</span>
         <div style={row}>
           <button style={button(tool === "unit")} aria-pressed={tool === "unit"} onClick={() => setTool("unit")}>Move unit</button>
           <button style={button(tool === "figure")} aria-pressed={tool === "figure"} onClick={() => setTool("figure")}>Arrange figures</button>
@@ -372,6 +391,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
           {game.units.map((unit) => {
             const isPending = unit.id === pendingUnit?.id;
             const highlighted = eligible.has(unit.id) || unit.id === sel.unitId || unit.id === combat?.attacker_unit_id ||
+              unit.id === response?.unit_id ||
               (!!sel.aiming && unit.seat_id !== seatId);
             const shown = isPending && positions ? positions : unit.figures;
             return <g key={unit.id}>

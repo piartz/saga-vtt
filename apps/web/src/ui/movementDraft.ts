@@ -30,14 +30,16 @@ export function isMounted(game: SagaGame, unit: SagaUnit): boolean {
   return unit.figures[0]?.radius_q === game.board.mounted_radius_q;
 }
 
-export function moveHint(game: SagaGame, unit: SagaUnit, ends: FigurePosition[]): string | null {
+/** ``reduced``: the opponent spent one of the unit's fatigue to limit this move to S (P08.1). */
+export function moveHint(game: SagaGame, unit: SagaUnit, ends: FigurePosition[], reduced = false): string | null {
   const b = game.board;
   const mounted = isMounted(game, unit);
   const radius = unit.figures[0]?.radius_q ?? b.foot_radius_q;
   const slowed = moveSlowed(game, unit.figures, ends, radius);
-  const allowance = (slowed ? 4 : mounted ? 12 : 6) * b.q_per_inch;
+  const allowance = (slowed || reduced ? 4 : mounted ? 12 : 6) * b.q_per_inch;
   if (unit.figures.some((f, i) => !inReach(f, ends[i], allowance))) {
-    return slowed ? "In uneven or dangerous terrain the whole unit moves at most S."
+    return reduced ? "Your opponent limited this move to S."
+      : slowed ? "In uneven or dangerous terrain the whole unit moves at most S."
       : `Each figure may move at most ${mounted ? "L" : "M"} from where it started.`;
   }
   if (ends.some((f, i) => ends.slice(0, i).some((g) => (f.x_q - g.x_q) ** 2 + (f.y_q - g.y_q) ** 2 < (2 * radius) ** 2))) {

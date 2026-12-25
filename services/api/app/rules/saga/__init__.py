@@ -144,6 +144,10 @@ class SagaState:
     last_combat: Any = None  # SagaCombatResult | SagaMeleeResult
     # A declared charge: (target unit id, suggested placement in move order).
     pending_charge: tuple[str, tuple[Any, ...]] | None = None
+    # The opponent's chance to spend the activated unit's fatigue (P08.1), and whether a fatigue
+    # already limited the pending move or charge to S.
+    pending_response: Any = None
+    pending_reduced: bool = False
     # End of game (MVP M6): losses per seat and profile, then the final result.
     ledger: tuple[SagaLoss, ...] = ()
     result: SagaResult | None = None
@@ -617,6 +621,7 @@ def project(state: SagaState) -> SagaGame:
                 "action": "charge" if charge else "manoeuvre" if action == "manoeuvre" else "move",
                 "target_unit_id": charge[0] if charge else None,
                 "suggested_figures": deepcopy(list(charge[1])) if charge else [],
+                "reduced": state.pending_reduced,
             }
         turn = {
             "number": state.turn_number,
@@ -624,6 +629,7 @@ def project(state: SagaState) -> SagaGame:
             "step": state.turn_step,
             "dice_to_roll": state.dice_to_roll,
             "pending_activation": pending,
+            "pending_response": deepcopy(state.pending_response),
         }
     deployment: SagaDeployment = {
         "method": "A",

@@ -12,9 +12,9 @@ from test_deployment import play, refused
 from test_turns import DiceRng
 
 from app.commands.validation import PROTOCOL_SCHEMA, schema_error
-from app.engine import Accepted, Command, InMemoryEventStore
+from app.engine import Accepted, Command, InMemoryEventStore, Plan, Rejection
 from app.geometry import INCH
-from app.rules.saga import GameConfig, project, saga_engine
+from app.rules.saga import GameConfig, SagaRules, project, saga_engine
 from app.rules.saga.deployment import BANDS
 from app.rules.saga.scoring import score
 from app.rules.saga.shooting import can_see, cover, shooters, suggest_casualties
@@ -375,3 +375,61 @@ def test_range_is_l_edge_to_edge_and_casualty_suggestions_keep_the_chain() -> No
     probe = replace(state, units=(*state.units, line), combat={"attacker_unit_id": bows["id"]})  # type: ignore[arg-type]
     assert suggest_casualties(probe, line, 1) != ["l2"]
     assert INCH * 12 == BANDS["L"]
+
+
+def test_a_fatigued_shooter_can_only_be_cancelled_by_the_opponent() -> None:
+    engine, rng = shooting_engine()
+    rng.push(4, 5, 6, 6, 1)
+    play(engine, "ROLL_SAGA_DICE", {"reclaim_die_ids": []})
+    for number in (1, 2, 3):
+        payload = {"die_id": f"seat-1/die/{number}", "ability_id": "activate_levies"}
+        play(engine, "PLACE_SAGA_DIE", payload)
+    play(engine, "END_ORDERS")
+    bows = unit(engine, "seat-1", "levies-bow")
+    warriors = next(
+        u
+        for u in engine.state.rules.units
+        if u["seat_id"] == "seat-2" and any(f["y_q"] == FRONT_2 for f in u["figures"])
+    )
+    rules = SagaRules(PACK)
+
+    def tired(fatigue: int) -> Any:
+        units = tuple(
+            {**u, "fatigue": fatigue} if u["id"] == bows["id"] else u
+            for u in engine.state.rules.units
+        )
+        return replace(engine.state.rules, units=units)
+
+    def kinds(decision: Any) -> list[str]:
+        assert isinstance(decision, Plan), decision
+        return [e.type for e in decision.events]
+
+    shoot = Command(
+        "ACTIVATE_UNIT",
+        "seat-1",
+        {
+            "unit_id": bows["id"],
+            "action": "shoot",
+            "die_id": "seat-1/die/1",
+            "target_unit_id": warriors["id"],
+        },
+    )
+    # One fatigue cannot limit a shot, so the shooting starts at once.
+    assert kinds(rules.decide(tired(1), shoot)) == ["UNIT_ACTIVATED", "SHOOTING_STARTED"]
+    state = tired(2)
+    plan = rules.decide(state, shoot)
+    assert kinds(plan) == ["UNIT_ACTIVATED", "ACTIVATION_RESPONSE_OFFERED"]
+    for event in plan.events:
+        state = rules.reduce(state, event)
+    assert state.combat is None
+    assert state.pending_response["target_unit_id"] == warriors["id"]
+    reduce = Command("RESPOND_TO_ACTIVATION", "seat-2", {"response": "reduce"})
+    rejected = rules.decide(state, reduce)
+    assert isinstance(rejected, Rejection) and rejected.code == "cannot_reduce"
+    accept = Command("RESPOND_TO_ACTIVATION", "seat-2", {"response": "accept"})
+    plan = rules.decide(state, accept)
+    assert kinds(plan) == ["ACTIVATION_ACCEPTED", "SHOOTING_STARTED"]
+    for event in plan.events:
+        state = rules.reduce(state, event)
+    assert state.pending_response is None and state.combat is not None
+    assert state.combat["attacker_unit_id"] == bows["id"]

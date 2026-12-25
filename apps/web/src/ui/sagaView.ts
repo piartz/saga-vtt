@@ -1,7 +1,7 @@
 // Pure derivation of the enforced SAGA table view from the event log (no React).
 import type {
-  EventEnvelope, FigureCount, FigureMove, SagaAnyCombat, SagaDie, SagaGame, SagaResult, SagaTerrainPiece, SagaUnit,
-  SeatState, TableStatus,
+  EventEnvelope, FigureCount, FigureMove, PendingResponse, SagaAnyCombat, SagaDie, SagaGame, SagaResult,
+  SagaTerrainPiece, SagaUnit, SeatState, TableStatus,
 } from "../protocol.generated";
 import { recordLoss } from "./scoring";
 
@@ -177,7 +177,7 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
         if (view.game) {
           view.game.turn = {
             number: p.turn as number, active_seat_id: p.seat_id as string, step: "roll",
-            dice_to_roll: p.dice_to_roll as number, pending_activation: null,
+            dice_to_roll: p.dice_to_roll as number, pending_activation: null, pending_response: null,
           };
           view.game.units = view.game.units.map((u) => ({ ...u, activations_this_turn: 0, move_charge_shoot_this_turn: 0 }));
         }
@@ -214,6 +214,7 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
             ...view.game.turn,
             pending_activation: {
               unit_id: p.unit_id as string, action: p.action as "move" | "manoeuvre", target_unit_id: null, suggested_figures: [],
+              reduced: false,
             },
           };
         }
@@ -224,8 +225,28 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
           pending_activation: {
             unit_id: p.unit_id as string, action: "charge", target_unit_id: p.target_unit_id as string,
             suggested_figures: structuredClone(p.suggested_figures as FigureMove[]),
+            // A charge limited to S is declared again after ACTIVATION_REDUCED (P08.1).
+            reduced: view.game.turn.pending_activation?.reduced ?? false,
           },
         };
+        break;
+      case "ACTIVATION_RESPONSE_OFFERED":
+        if (view.game?.turn) view.game.turn = { ...view.game.turn, pending_response: structuredClone(p.response as PendingResponse) };
+        break;
+      case "ACTIVATION_ACCEPTED":
+        if (view.game?.turn) view.game.turn = { ...view.game.turn, pending_response: null };
+        break;
+      case "ACTIVATION_REDUCED":
+        if (view.game?.turn) {
+          const pending = view.game.turn.pending_activation;
+          view.game.turn = {
+            ...view.game.turn, pending_response: null, pending_activation: pending ? { ...pending, reduced: true } : null,
+          };
+        }
+        break;
+      case "ACTIVATION_CANCELLED":
+        // Not resolved: no activation is counted (p.31).
+        if (view.game?.turn) view.game.turn = { ...view.game.turn, pending_response: null, pending_activation: null };
         break;
       case "UNIT_CHARGED":
       case "UNIT_WITHDREW":

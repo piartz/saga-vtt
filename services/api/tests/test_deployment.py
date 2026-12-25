@@ -39,6 +39,15 @@ def play(engine: Engine, kind: str, payload: Any = None, seat: str = "seat-1") -
     return engine.execute(Command(kind, seat, payload or {}, f"m{version}", version))
 
 
+def answer(engine: Engine, response: str = "accept") -> None:
+    """The opponent answers a pending fatigue response window, if one is open (P08.1)."""
+    if engine.state.rules.pending_response is None:
+        return
+    other = next(s for s in engine.state.seat_ids if s != engine.state.rules.turn_seat_id)
+    result = play(engine, "RESPOND_TO_ACTIVATION", {"response": response}, other)
+    assert isinstance(result, Accepted), result
+
+
 def setup(
     draws: list[int] | None = None, store: InMemoryEventStore | None = None
 ) -> tuple[Engine, ScriptedRng]:

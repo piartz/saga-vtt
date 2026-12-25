@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 10
+PROTOCOL_VERSION = 11
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -256,6 +256,14 @@ class PendingActivation(TypedDict):
     action: Literal["move", "manoeuvre", "charge"]
     target_unit_id: str | None
     suggested_figures: List[FigureMove]
+    reduced: bool
+
+class PendingResponse(TypedDict):
+    unit_id: str
+    action: SagaActivationAction
+    target_unit_id: str | None
+    can_cancel: bool
+    can_reduce: bool
 
 class SagaTurn(TypedDict):
     number: int
@@ -263,6 +271,7 @@ class SagaTurn(TypedDict):
     step: Literal["roll", "orders", "activation"]
     dice_to_roll: int
     pending_activation: PendingActivation | None
+    pending_response: PendingResponse | None
 
 SagaTerrainSize = Literal["small", "large"]
 class SagaTerrainType(TypedDict):
@@ -445,6 +454,9 @@ class USE_ENEMY_FATIGUEPayload(TypedDict):
 class CLOSE_RANKSPayload(TypedDict):
     close: bool
 
+class RESPOND_TO_ACTIVATIONPayload(TypedDict):
+    response: Literal["accept", "cancel", "reduce"]
+
 class CHARGE_UNITPayload(TypedDict):
     figures: List[FigureMove]
 
@@ -460,7 +472,7 @@ class MOVE_UNITPayload(TypedDict):
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "CONCEDE", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "CLOSE_RANKS", "CHARGE_UNIT", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "CONCEDE", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "CLOSE_RANKS", "RESPOND_TO_ACTIVATION", "CHARGE_UNIT", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
 
 
 # Event Payloads
@@ -709,6 +721,20 @@ class UNIT_WITHDREWPayload(TypedDict):
 class GAME_ENDEDPayload(TypedDict):
     result: SagaResult
 
+class ACTIVATION_RESPONSE_OFFEREDPayload(TypedDict):
+    response: PendingResponse
+
+class ACTIVATION_ACCEPTEDPayload(TypedDict):
+    unit_id: str
+
+class ACTIVATION_REDUCEDPayload(TypedDict):
+    unit_id: str
+
+class ACTIVATION_CANCELLEDPayload(TypedDict):
+    unit_id: str
+    action: SagaActivationAction
+    reason: Literal["fatigue", "out_of_reach"]
+
 class TURN_STARTEDPayload(TypedDict):
     turn: int
     seat_id: str
@@ -760,7 +786,7 @@ class ACTIVATION_RESOLVEDPayload(TypedDict):
     unit_id: str
     action: SagaActivationAction
 
-EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "SHOOTING_STARTED", "COMBAT_ABILITY_TRIGGERED", "COMBAT_FATIGUE_USED", "COMBAT_PASSED", "ATTACK_ROLLED", "DEFENCE_ROLLED", "CASUALTIES_REMOVED", "UNIT_DESTROYED", "COMBAT_ENDED", "CHARGE_DECLARED", "UNIT_CHARGED", "MELEE_STARTED", "RANKS_DECIDED", "MELEE_ROLLED", "CASUALTIES_REQUIRED", "UNIT_WITHDREW", "GAME_ENDED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
+EventType = Literal["PONG", "HELLO", "PLAYER_JOINED", "PLAYER_LEFT", "INITIATIVE_ROLLED", "TURN_ORDER_CHOSEN", "GAME_STARTED", "INITIATIVE_RESET", "TURN_CHANGED", "TOKEN_MOVED", "TOKEN_ACTIVATED", "UNDO_REQUESTED", "UNDO_APPLIED", "UNDO_REJECTED", "UNDO_CANCELLED", "DICE_ROLLED", "ERROR", "TABLE_SNAPSHOT", "SEAT_CLAIMED", "SEAT_CREDENTIAL", "SEAT_RESUMED", "SEAT_PRESENCE", "GAME_PAUSED", "GAME_RESUMED", "COMMAND_RECEIPT", "RECRUITMENT_SUBMITTED", "RANDOM_DRAWN", "FIRST_PLAYER_DETERMINED", "UNIT_COUNT_DECLARED", "UNIT_REPOSITIONED", "UNIT_RETURNED", "DEPLOYMENT_FINISHED", "UNIT_PLACED", "DEPLOYMENT_STAGE_CHANGED", "PHASE_CHANGED", "TERRAIN_PLACED", "TERRAIN_MOVED", "TERRAIN_DECLINED", "SHOOTING_STARTED", "COMBAT_ABILITY_TRIGGERED", "COMBAT_FATIGUE_USED", "COMBAT_PASSED", "ATTACK_ROLLED", "DEFENCE_ROLLED", "CASUALTIES_REMOVED", "UNIT_DESTROYED", "COMBAT_ENDED", "CHARGE_DECLARED", "UNIT_CHARGED", "MELEE_STARTED", "RANKS_DECIDED", "MELEE_ROLLED", "CASUALTIES_REQUIRED", "UNIT_WITHDREW", "GAME_ENDED", "ACTIVATION_RESPONSE_OFFERED", "ACTIVATION_ACCEPTED", "ACTIVATION_REDUCED", "ACTIVATION_CANCELLED", "TURN_STARTED", "TURN_STEP_CHANGED", "SAGA_DICE_RECLAIMED", "SAGA_DICE_ROLLED", "SAGA_DIE_PLACED", "ORDERS_ABILITY_TRIGGERED", "ORDERS_ENDED", "UNIT_ACTIVATED", "UNIT_MOVED", "FATIGUE_CHANGED", "ACTIVATION_RESOLVED"]
 
 
 # The protocol schema itself, for runtime validation.
@@ -769,7 +795,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 10,
+    "protocol_version": 11,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -2174,7 +2200,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "unit_id",
                 "action",
                 "target_unit_id",
-                "suggested_figures"
+                "suggested_figures",
+                "reduced"
             ],
             "properties": {
                 "unit_id": {
@@ -2203,6 +2230,44 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "items": {
                         "$ref": "#/definitions/FigureMove"
                     }
+                },
+                "reduced": {
+                    "type": "boolean"
+                }
+            },
+            "additionalProperties": False
+        },
+        "PendingResponse": {
+            "type": "object",
+            "required": [
+                "unit_id",
+                "action",
+                "target_unit_id",
+                "can_cancel",
+                "can_reduce"
+            ],
+            "properties": {
+                "unit_id": {
+                    "type": "string"
+                },
+                "action": {
+                    "$ref": "#/definitions/SagaActivationAction"
+                },
+                "target_unit_id": {
+                    "oneOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "can_cancel": {
+                    "type": "boolean"
+                },
+                "can_reduce": {
+                    "type": "boolean"
                 }
             },
             "additionalProperties": False
@@ -2214,7 +2279,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "active_seat_id",
                 "step",
                 "dice_to_roll",
-                "pending_activation"
+                "pending_activation",
+                "pending_response"
             ],
             "properties": {
                 "number": {
@@ -2241,6 +2307,16 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "oneOf": [
                         {
                             "$ref": "#/definitions/PendingActivation"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pending_response": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/PendingResponse"
                         },
                         {
                             "type": "null"
@@ -3131,6 +3207,25 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "properties": {
                     "close": {
                         "type": "boolean"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "RESPOND_TO_ACTIVATION": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "response"
+                ],
+                "properties": {
+                    "response": {
+                        "type": "string",
+                        "enum": [
+                            "accept",
+                            "cancel",
+                            "reduce"
+                        ]
                     }
                 },
                 "additionalProperties": False
@@ -4446,6 +4541,74 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "properties": {
                     "result": {
                         "$ref": "#/definitions/SagaResult"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ACTIVATION_RESPONSE_OFFERED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "response"
+                ],
+                "properties": {
+                    "response": {
+                        "$ref": "#/definitions/PendingResponse"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ACTIVATION_ACCEPTED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ACTIVATION_REDUCED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "ACTIVATION_CANCELLED": {
+            "payload": {
+                "type": "object",
+                "required": [
+                    "unit_id",
+                    "action",
+                    "reason"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "$ref": "#/definitions/SagaActivationAction"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "enum": [
+                            "fatigue",
+                            "out_of_reach"
+                        ]
                     }
                 },
                 "additionalProperties": False

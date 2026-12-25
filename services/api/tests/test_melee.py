@@ -6,7 +6,7 @@ import math
 from dataclasses import replace
 from typing import Any
 
-from test_deployment import play, refused
+from test_deployment import answer, play, refused
 from test_shooting import deploy, grid
 from test_shooting import check_web_fixture as write_fixture
 from test_turns import DiceRng, moved
@@ -299,6 +299,7 @@ def test_a_draw_sends_the_attacker_back_and_destruction_ends_without_withdrawal(
             "target_unit_id": warriors["id"],
         },
     )
+    answer(engine)
     play(
         engine,
         "CHARGE_UNIT",
@@ -450,3 +451,68 @@ def test_a_five_die_pool_closes_to_two_and_never_exceeds_four() -> None:
         "TRIGGER_COMBAT_ABILITY", "seat-2", {"die_id": "seat-2/die/4", "bonus": "attack"}
     )  # +1, lost
     assert state.combat["defender"]["attack_dice"] == 4
+
+
+def fatigued_charge(engine: Any, second_move: int) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Two moves leave the Hearthguards with one fatigue, then they declare a charge."""
+    hg = unit(engine, "seat-1", "hearthguards")
+    for number, dy in ((1, BANDS["M"]), (2, second_move)):
+        play(
+            engine,
+            "ACTIVATE_UNIT",
+            {"unit_id": hg["id"], "action": "move", "die_id": f"seat-1/die/{number}"},
+        )
+        play(engine, "MOVE_UNIT", {"figures": moved(hg["figures"], dy=dy)})
+        hg = next(u for u in engine.state.rules.units if u["id"] == hg["id"])
+    assert hg["fatigue"] == 1
+    warriors = unit(engine, "seat-2", "warriors")
+    charge = {
+        "unit_id": hg["id"],
+        "action": "charge",
+        "die_id": "seat-1/die/3",
+        "target_unit_id": warriors["id"],
+    }
+    assert isinstance(play(engine, "ACTIVATE_UNIT", charge), Accepted)
+    response = engine.state.rules.pending_response
+    assert response is not None
+    assert (response["action"], response["target_unit_id"]) == ("charge", warriors["id"])
+    assert (response["can_cancel"], response["can_reduce"]) == (False, True)
+    return hg, warriors
+
+
+def test_a_charge_limited_to_s_is_re_planned_within_s() -> None:
+    engine, _ = melee_engine()
+    hg, warriors = fatigued_charge(engine, BANDS["S"] // 2)  # now exactly S from the Warriors
+    refused(engine, "CHARGE_UNIT", {"figures": moved(hg["figures"])}, "awaiting_response")
+    before = engine.head.position
+    play(engine, "RESPOND_TO_ACTIVATION", {"response": "reduce"}, "seat-2")
+    kinds = [e.event.type for e in engine.store_events(before)]
+    assert kinds == ["FATIGUE_CHANGED", "ACTIVATION_REDUCED", "CHARGE_DECLARED"]
+    pending = project(engine.state.rules)["turn"]["pending_activation"]
+    assert pending["reduced"] is True and pending["target_unit_id"] == warriors["id"]
+    start = {f["id"]: f for f in hg["figures"]}
+    for p in pending["suggested_figures"]:
+        travelled = math.dist((p["x_q"], p["y_q"]), (start[p["id"]]["x_q"], start[p["id"]]["y_q"]))
+        assert travelled <= BANDS["S"]
+    figures = [
+        {"id": p["id"], "x_q": p["x_q"], "y_q": p["y_q"]} for p in pending["suggested_figures"]
+    ]
+    assert isinstance(play(engine, "CHARGE_UNIT", {"figures": figures}), Accepted)
+    assert engine.state.rules.combat is not None
+    assert not engine.state.rules.pending_reduced
+
+
+def test_a_charge_limited_to_s_that_cannot_reach_is_cancelled() -> None:
+    engine, _ = melee_engine()
+    hg, _ = fatigued_charge(engine, 100)  # now beyond S but within M of the Warriors
+    before = engine.head.position
+    play(engine, "RESPOND_TO_ACTIVATION", {"response": "reduce"}, "seat-2")
+    kinds = [e.event.type for e in engine.store_events(before)]
+    assert kinds == ["FATIGUE_CHANGED", "ACTIVATION_REDUCED", "ACTIVATION_CANCELLED"]
+    assert engine.store_events(before)[-1].event.payload["reason"] == "out_of_reach"
+    rules = engine.state.rules
+    assert rules.pending_charge is None and rules.pending_activation is None
+    assert not rules.pending_reduced and rules.combat is None
+    after = next(u for u in rules.units if u["id"] == hg["id"])
+    assert (after["fatigue"], after["activations_this_turn"]) == (0, 2)
+    assert isinstance(play(engine, "END_TURN"), Accepted)

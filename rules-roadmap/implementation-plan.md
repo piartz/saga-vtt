@@ -189,6 +189,8 @@ This is a safe default execution order, not a request for concurrent work. Speci
 
 **MVP progress (2026-12-09):** M3 implements die-granted move/rest activations, the free manoeuvre, separate all-activation and move/charge/shoot counters, repeated-activation fatigue, rest/exhaustion, straight-ruler movement with crossing, enemy-contact, and gap checks, and the move UI. Fatigue cancellation, reactions, L bends, terrain, and destruction fatigue remain, so P08.1-P08.3 stay `in_progress`.
 
+**Post-MVP progress (2026-12-26):** P08.1 adds the opponent's fatigue use on activation: a server-offered response window (cancel for two fatigue, limit a move or charge to S for one) that the active seat waits on. A cancelled activation keeps its die spent but leaves the resolved history untouched, and a reduced charge is planned again or cancelled out of reach. Protocol v11, with the response card in the battle UI. Activation/Reaction windows, the multi-unit queue, and Old Grudge entitlements wait for abilities that use them, so P08.1 stays `in_progress`.
+
 **Touch:** activations/fatigue/movement rule handlers, schema, board actions/choice panel.
 
 **Exit/tests:** all R12-R14 cases; rest then move; cancelled grants; two-fatigue cancellation including rest; optional fatigue reduction to S; enemy-turn histories; manoeuvre throughout path; repeat+terrain stacking. Do not expose charge as complete until P10 or shoot until P09.

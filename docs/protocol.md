@@ -318,7 +318,7 @@ Terrain in play: a figure is in a piece when any part of its base is inside it. 
 
 After deployment the second player places three pregame SAGA dice (turn 0), then player turns alternate from the first player (turn 1, 2, ...). Each seat owns eight dice with IDs `<seat>/die/1..8`.
 
-- `game.turn` is `null` until pregame, then `{number, active_seat_id, step, dice_to_roll, pending_activation}`. `step` is `roll` (start of Orders), `orders`, or `activation`. `dice_to_roll` is 3 in pregame, otherwise the dice the active warband generates (Warlord and each Hearthguards unit 1; Warriors 1 with 4+ figures; Levies 1 with 6+ figures; at most 8). `pending_activation` is `{unit_id, action: "move"|"manoeuvre"}` between an activation and its move.
+- `game.turn` is `null` until pregame, then `{number, active_seat_id, step, dice_to_roll, pending_activation, pending_response}`. `step` is `roll` (start of Orders), `orders`, or `activation`. `dice_to_roll` is 3 in pregame, otherwise the dice the active warband generates (Warlord and each Hearthguards unit 1; Warriors 1 with 4+ figures; Levies 1 with 6+ figures; at most 8). `pending_activation` is `{unit_id, action: "move"|"manoeuvre"|"charge", target_unit_id, suggested_figures, reduced}` between an activation and its move or charge (`reduced`: the opponent limited it to S). `pending_response` is the open fatigue window below, or `null`.
 - `game.dice[]`: `{id, seat_id, state, value, ability_id}`; `state` is `available` (neither thrown nor on the board), `inactive` (rolled this Orders phase, not placed), or `placed` (on `ability_id`). Both boards are public.
 - `game.battle_board`: the pack's board, `faces` (d6 result 1..6 → `normal`/`uncommon`/`rare`) and `abilities[]` (`id`, `name`, `timings`, `costs` as alternative face lists, `troop_classes`).
 - Units carry `fatigue` (0..3; 3 is exhausted), `activations_this_turn`, and `move_charge_shoot_this_turn`. Turn start resets both counters for every unit; fatigue and placed dice persist.
@@ -333,7 +333,18 @@ Commands (active seat only, with the usual dedupe ID and expected version):
 - `MOVE_UNIT {figures:[{id,x_q,y_q}]}` (pending move): final position for every figure of the pending unit, once each. The server checks each straight path (at most M, or L when mounted), the table edge, never crossing another unit's figure, never touching an enemy, never passing through another unit's impassable gap, not ending in contact with another friendly unit, no overlaps, VS connectivity and the S/M formation circle around a reference figure; a manoeuvre also never comes within L of an enemy figure. Emits `UNIT_MOVED {unit_id, figures}`, `FATIGUE_CHANGED {reason:"repeated_activation"}` when the unit already resolved a move/charge/shoot this turn (ignored at 3), and `ACTIVATION_RESOLVED`. Moving zero distance is allowed.
 - `END_TURN {}` (step `activation`, nothing pending): `TURN_STARTED {turn, seat_id, dice_to_roll}` for the other seat.
 
-Turn errors: `wrong_phase`, `not_your_turn`, `wrong_step`, `activation_pending`, `no_activation`, `invalid_die`, `unknown_ability`, `wrong_face`, `no_trigger_in_pregame`, `unsupported_ability`, `dice_unplaced`, `invalid_unit`, `wrong_ability`, `exhausted`, `already_activated`, `manoeuvre_blocked`, `invalid_move`. M3 has no reactions, fatigue cancellation, Warlord special rules, charges, shooting, terrain, or turn limit; see `rules-roadmap/mvp-plan.md`.
+Turn errors: `wrong_phase`, `not_your_turn`, `wrong_step`, `activation_pending`, `no_activation`, `invalid_die`, `unknown_ability`, `wrong_face`, `no_trigger_in_pregame`, `unsupported_ability`, `dice_unplaced`, `invalid_unit`, `wrong_ability`, `exhausted`, `already_activated`, `manoeuvre_blocked`, `invalid_move`, `awaiting_response`. There are no reactions or Warlord special rules yet; see `rules-roadmap/mvp-plan.md`.
+
+### SAGA fatigue on activation (P08.1)
+
+When a unit is activated, the opponent may spend its fatigue before it acts (pp.31-32): two fatigue cancel any activation; one limits a move or charge to S.
+
+- After `UNIT_ACTIVATED` (and, for a charge, `CHARGE_DECLARED`), the server opens a window only when one of those is affordable: `ACTIVATION_RESPONSE_OFFERED {response}` with `response = {unit_id, action, target_unit_id, can_cancel, can_reduce}` (`can_cancel`: two or more fatigue; `can_reduce`: at least one fatigue and a move, manoeuvre, or charge). It is kept as `turn.pending_response`. Shooting does not start and rest does not resolve until the window closes. The active seat gets `awaiting_response` for every turn command meanwhile.
+- `RESPOND_TO_ACTIVATION {response:"accept"|"cancel"|"reduce"}` (the opponent of the active seat only):
+  - `accept`: `ACTIVATION_ACCEPTED {unit_id}`, then whatever the activation does next (`SHOOTING_STARTED`, or the rest's fatigue and `ACTIVATION_RESOLVED`).
+  - `cancel`: `FATIGUE_CHANGED {reason:"used_by_enemy"}` (minus two), then `ACTIVATION_CANCELLED {unit_id, action, reason:"fatigue"}`. The die stays spent, and nothing is counted: no activation, no repeated-activation fatigue, and a cancelled rest still leaves the unit free to rest.
+  - `reduce`: `FATIGUE_CHANGED {reason:"used_by_enemy"}` (minus one) and `ACTIVATION_REDUCED {unit_id}`; `pending_activation.reduced` becomes true and every figure moves at most S. A charge is planned again within S (`CHARGE_DECLARED`), or cancelled with `ACTIVATION_CANCELLED {reason:"out_of_reach"}` when no figure can reach the target any more.
+- Errors: `no_response_pending`, `opponent_only`, `not_enough_fatigue`, `cannot_reduce`.
 
 ### SAGA shooting (MVP M5a)
 
@@ -401,3 +412,4 @@ The protocol version lives in `schemas/protocol.json` (`protocol_version`, curre
 - Version 8 adds charges and melee: the `charge` action, `CHARGE_UNIT`, `pending_activation.target_unit_id`/`suggested_figures`, `SagaMelee`/`SagaMeleeResult` in `combat`/`last_combat`, the melee events, `bonus`/`effect` options on the combat commands, and the `melee` fatigue reason. Start a fresh development room.
 - Version 9 adds the end of game: the `ended` phase, `game.losses`, `game.result`, `CONCEDE`, and `GAME_ENDED`. Start a fresh development room.
 - Version 10 adds close ranks: the `close_ranks` melee step, `combat.closed_ranks`, `CLOSE_RANKS`, and `RANKS_DECIDED`. Start a fresh development room.
+- Version 11 adds the opponent's fatigue response on activation: `turn.pending_response`, `pending_activation.reduced`, `RESPOND_TO_ACTIVATION`, and the `ACTIVATION_RESPONSE_OFFERED`/`ACCEPTED`/`REDUCED`/`CANCELLED` events. Start a fresh development room.

@@ -111,8 +111,10 @@ def movement_problem(
     *,
     terrain: tuple[SagaTerrainPiece, ...] = (),
     manoeuvre: bool = False,
+    reduced: bool = False,
 ) -> str | None:
-    """Why moving a unit's figures from ``starts`` to ``ends`` is illegal, or None."""
+    """Why moving a unit's figures from ``starts`` to ``ends`` is illegal, or None. ``reduced``:
+    the opponent spent a fatigue to limit this move to S (p.32)."""
     slowed = any(
         difficult(piece) and path_touches(start, end, piece)
         for start, end in zip(starts, ends, strict=True)
@@ -120,8 +122,14 @@ def movement_problem(
     )
     if slowed and manoeuvre:
         return "A manoeuvre must stay in open terrain for the whole move."
-    allowance, label = (BANDS["S"], "S") if slowed else move_allowance(mounted)
-    reason = " because the unit moves in uneven or dangerous terrain" if slowed else ""
+    allowance, label = (BANDS["S"], "S") if slowed or reduced else move_allowance(mounted)
+    reason = (
+        " because the unit moves in uneven or dangerous terrain"
+        if slowed
+        else " because the opponent spent a fatigue to limit the move"
+        if reduced
+        else ""
+    )
     for index, (start, end) in enumerate(zip(starts, ends, strict=True)):
         number = index + 1
         if (end.x - start.x) ** 2 + (end.y - start.y) ** 2 > allowance * allowance:
