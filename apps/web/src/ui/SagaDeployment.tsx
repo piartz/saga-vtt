@@ -5,6 +5,8 @@ import {
   cohesionLinks, dragFormation, formationAt, placementHint, referenceFigure, resetFormation, sizeProblem,
 } from "./deploymentDraft";
 import type { Point } from "./deploymentDraft";
+import { SagaTerrainSetup } from "./SagaTerrainSetup";
+import { TerrainLayer } from "./TerrainLayer";
 
 type Theme = { surface: string; border: string; text: string; muted: string; inputBg: string; accent: string };
 type Loadout = { id: string; name: string; profile_id: string; equipment_ids: string[] };
@@ -32,6 +34,7 @@ type Drag = {
 
 const STAGE_NAMES = {
   first_player: "Who deploys first?",
+  terrain: "Terrain setup",
   declaration: "Choose your final unit count",
   first_batch: "Opening deployment",
   opponent: "Second player's deployment",
@@ -264,6 +267,8 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
         </div>
       </div>}
       {!myStep && lastError && <div role="alert" style={{ color: "#fda4af" }}>{lastError}</div>}
+      {d.stage === "terrain" && <SagaTerrainSetup game={game} seatId={seatId} canAct={canAct} theme={theme}
+        command={(type, payload) => command(type, payload)} />}
       {myStep && <>
         <div style={{ ...row, justifyContent: "space-between", padding: 10, borderRadius: 8, background: theme.inputBg }}>
           <div><strong>{ownBatch.length}{batchTarget === null ? " units placed" : ` / ${batchTarget} units placed`}</strong>
@@ -301,6 +306,7 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
             <button style={button()} disabled={!active || drag !== null} onClick={() => resetUnit(selected)}>Reset formation</button>}
         </div>
       </>}
+      {d.stage !== "terrain" && <>
       <div role="status" style={{ color: hint || selectedHint ? "#fda4af" : theme.muted, minHeight: 20 }}>
         {hint ?? selectedHint ?? (placing ? "Move the shadow unit onto your shaded zone, then click or drag and release to place it."
           : active ? tool === "figure" ? "Drag any figure to arrange your units. Finish deployment checks the full batch."
@@ -329,6 +335,7 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
           </g>)}
           {Array.from({ length: 13 }, (_, i) => <line key={`x${i}`} x1={i * 4 * b.q_per_inch} x2={i * 4 * b.q_per_inch} y2={b.height_q} stroke={theme.border} strokeWidth={8} style={{ pointerEvents: "none" }} />)}
           {Array.from({ length: 10 }, (_, i) => <line key={`y${i}`} y1={i * 4 * b.q_per_inch} y2={i * 4 * b.q_per_inch} x2={b.width_q} stroke={theme.border} strokeWidth={8} style={{ pointerEvents: "none" }} />)}
+          <g style={{ pointerEvents: "none" }}><TerrainLayer game={game} textColor={theme.text} /></g>
           {showCohesion && (active || selected) && <g style={{ pointerEvents: "none" }}>
             {links.map(([i, j]) => <line key={`${i}:${j}`} x1={inspected[i].x_q} y1={inspected[i].y_q} x2={inspected[j].x_q} y2={inspected[j].y_q} stroke="#6ee7b7" strokeWidth={18} opacity={0.55} />)}
             {reference >= 0 && inspected.length > 1 && <circle cx={inspected[reference].x_q} cy={inspected[reference].y_q}
@@ -355,6 +362,7 @@ export function SagaDeployment({ game, seatId, canAct, apiBaseUrl, theme, comman
           </g>}
         </svg>
       </div>
+      </>}
       {game.units.length > 0 && <div style={{ display: "grid", gap: 6 }}>
         <strong>Units on the battlefield</strong>
         {game.units.map((unit) => <div key={unit.id} style={{ ...row, justifyContent: "space-between", borderRadius: 6,

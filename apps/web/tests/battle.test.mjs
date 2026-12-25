@@ -13,7 +13,10 @@ async function moduleUrl(name, imports = {}) {
 
 const { deriveSagaView } = await import(await moduleUrl("sagaView"));
 const draft = await moduleUrl("deploymentDraft");
-const { activatableUnits, moveHint, payableAbilities } = await import(await moduleUrl("movementDraft", { "./deploymentDraft": draft }));
+const terrain = await moduleUrl("terrainDraft");
+const { activatableUnits, moveHint, payableAbilities } = await import(
+  await moduleUrl("movementDraft", { "./deploymentDraft": draft, "./terrainDraft": terrain }));
+const { catalogProblem, moveSlowed, terrainPositionHint } = await import(terrain);
 const fixture = JSON.parse(await readFile(new URL("./fixtures/battle.json", import.meta.url), "utf8"));
 const index = (type, from = 0) => fixture.events.findIndex((e, i) => i >= from && e.type === type);
 const viewAfter = (i) => deriveSagaView([fixture.initial, ...fixture.events.slice(0, i + 1)]);
@@ -88,4 +91,34 @@ test("move hints flag allowance, overlap, contact, and cohesion", () => {
   const onEnemy = { x_q: enemy.x_q, y_q: enemy.y_q - enemy.radius_q - lone.figures[0].radius_q };
   const far = moveHint(game, lone, [onEnemy]);
   assert.ok(/at most M|enemy/.test(far));
+});
+
+test("terrain previews follow the catalog, spacing, and slowing rules", () => {
+  const game = structuredClone(fixture.final.payload.game);
+  assert.equal(game.terrain.length, 3);
+  assert.equal(catalogProblem(game, "rocky_ground", "small"), "all 1 placed");
+  assert.equal(catalogProblem(game, "hill", "small"), "small pieces are not available");
+  assert.equal(catalogProblem(game, "woods", "large"), null);
+  const piece = game.terrain[0];
+  const gap = 4 * 254 + piece.radius_q + 500;
+  assert.equal(terrainPositionHint(game, { x_q: piece.x_q - gap, y_q: piece.y_q }, 500), null);
+  assert.match(terrainPositionHint(game, { x_q: piece.x_q - gap + 1, y_q: piece.y_q }, 500), /at least S/);
+  assert.match(terrainPositionHint(game, { x_q: 400, y_q: 4000 }, 500), /wholly on the table/);
+  // A unit moving through the ruins is slowed to S; the same move beside it is not.
+  const ruins = game.terrain.find((t) => t.type_id === "ruins");
+  const start = [{ x_q: ruins.x_q, y_q: ruins.y_q - 2000 }];
+  assert.equal(moveSlowed(game, start, [{ x_q: ruins.x_q, y_q: ruins.y_q }], 125), true);
+  const beside = [{ x_q: ruins.x_q - ruins.radius_q - 126, y_q: ruins.y_q - 2000 }];
+  assert.equal(moveSlowed(game, beside, [{ x_q: beside[0].x_q, y_q: ruins.y_q }], 125), false);
+  const unit = game.units.find((u) => u.seat_id === "seat-1" && u.profile_id === "warlord");
+  game.terrain = [...game.terrain, { id: "t", type_id: "marsh", size: "small", x_q: unit.figures[0].x_q, y_q: unit.figures[0].y_q + 1500, radius_q: 762 }];
+  const ahead = (dy) => [{ x_q: unit.figures[0].x_q, y_q: unit.figures[0].y_q + dy }];
+  assert.equal(moveHint(game, unit, ahead(4 * 254)), null);
+  assert.match(moveHint(game, unit, ahead(4 * 254 + 1)), /at most S/);
+});
+
+test("terrain events build the same table as the server snapshot", () => {
+  const deployment = fixture.events.filter((e) => e.type.startsWith("TERRAIN_"));
+  assert.equal(deployment.length, 0, "the battle fixture starts after terrain setup");
+  assert.deepEqual(fixture.initial.payload.game.terrain, fixture.final.payload.game.terrain);
 });

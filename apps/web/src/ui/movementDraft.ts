@@ -1,6 +1,7 @@
 // Local move previews only. The server validates paths, gaps, and the final formation on Move.
 import type { FigurePosition, SagaDie, SagaGame, SagaUnit } from "../protocol.generated";
 import { cohesionLinks, inReach, referenceFigure } from "./deploymentDraft";
+import { moveSlowed } from "./terrainDraft";
 
 export type Face = "normal" | "uncommon" | "rare";
 
@@ -33,9 +34,11 @@ export function moveHint(game: SagaGame, unit: SagaUnit, ends: FigurePosition[])
   const b = game.board;
   const mounted = isMounted(game, unit);
   const radius = unit.figures[0]?.radius_q ?? b.foot_radius_q;
-  const allowance = (mounted ? 12 : 6) * b.q_per_inch;
+  const slowed = moveSlowed(game, unit.figures, ends, radius);
+  const allowance = (slowed ? 4 : mounted ? 12 : 6) * b.q_per_inch;
   if (unit.figures.some((f, i) => !inReach(f, ends[i], allowance))) {
-    return `Each figure may move at most ${mounted ? "L" : "M"} from where it started.`;
+    return slowed ? "In uneven or dangerous terrain the whole unit moves at most S."
+      : `Each figure may move at most ${mounted ? "L" : "M"} from where it started.`;
   }
   if (ends.some((f, i) => ends.slice(0, i).some((g) => (f.x_q - g.x_q) ** 2 + (f.y_q - g.y_q) ** 2 < (2 * radius) ** 2))) {
     return "Separate the overlapping bases.";

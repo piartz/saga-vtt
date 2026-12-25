@@ -41,7 +41,8 @@
               "x_max_q": 12192,
               "y_max_q": 8128
             }
-          ]
+          ],
+          "terrain_final_offer": false
         },
         "turn": null,
         "battle_board": {
@@ -262,6 +263,100 @@
             "ability_id": null
           }
         ],
+        "terrain": [],
+        "terrain_catalog": [
+          {
+            "id": "fields",
+            "name": "Fields or scrubland",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 2,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          },
+          {
+            "id": "hill",
+            "name": "Hill",
+            "height": "high",
+            "difficulty": "open",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "marsh",
+            "name": "Marsh or fen",
+            "height": "low",
+            "difficulty": "dangerous",
+            "cover": "none",
+            "max_count": 2,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "rocky_ground",
+            "name": "Rocky ground",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "ruins",
+            "name": "Ruins",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "steep_hill",
+            "name": "Steep hill",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "woods",
+            "name": "Woods",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 3,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          }
+        ],
+        "terrain_diameters": [
+          {
+            "size": "small",
+            "min_q": 1016,
+            "max_q": 2032
+          },
+          {
+            "size": "large",
+            "min_q": 1524,
+            "max_q": 3048
+          }
+        ],
         "units": [],
         "pools": []
       },
@@ -396,10 +491,97 @@
     },
     {
       "kind": "EVENT",
-      "type": "UNIT_COUNT_DECLARED",
+      "type": "TERRAIN_PLACED",
       "seq": 10,
       "position": 8,
       "state_version": 6,
+      "payload": {
+        "piece": {
+          "id": "terrain/1",
+          "radius_q": 762,
+          "size": "small",
+          "type_id": "rocky_ground",
+          "x_q": 11430,
+          "y_q": 1524
+        },
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "TERRAIN_PLACED",
+      "seq": 11,
+      "position": 9,
+      "state_version": 7,
+      "payload": {
+        "piece": {
+          "id": "terrain/2",
+          "radius_q": 762,
+          "size": "small",
+          "type_id": "ruins",
+          "x_q": 11430,
+          "y_q": 4572
+        },
+        "seat_id": "seat-2"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "TERRAIN_PLACED",
+      "seq": 12,
+      "position": 10,
+      "state_version": 8,
+      "payload": {
+        "piece": {
+          "id": "terrain/3",
+          "radius_q": 762,
+          "size": "small",
+          "type_id": "fields",
+          "x_q": 11430,
+          "y_q": 7620
+        },
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "TERRAIN_MOVED",
+      "seq": 13,
+      "position": 11,
+      "state_version": 9,
+      "payload": {
+        "piece_id": "terrain/1",
+        "seat_id": "seat-2",
+        "x_q": 11430,
+        "y_q": 1524
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "TERRAIN_DECLINED",
+      "seq": 14,
+      "position": 12,
+      "state_version": 10,
+      "payload": {
+        "seat_id": "seat-1"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "DEPLOYMENT_STAGE_CHANGED",
+      "seq": 15,
+      "position": 13,
+      "state_version": 10,
+      "payload": {
+        "stage": "declaration"
+      }
+    },
+    {
+      "kind": "EVENT",
+      "type": "UNIT_COUNT_DECLARED",
+      "seq": 16,
+      "position": 14,
+      "state_version": 11,
       "payload": {
         "seat_id": "seat-1",
         "units": 5
@@ -408,9 +590,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_PLACED",
-      "seq": 11,
-      "position": 9,
-      "state_version": 7,
+      "seq": 17,
+      "position": 15,
+      "state_version": 12,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -435,9 +617,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_PLACED",
-      "seq": 12,
-      "position": 10,
-      "state_version": 8,
+      "seq": 18,
+      "position": 16,
+      "state_version": 13,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -480,9 +662,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_PLACED",
-      "seq": 13,
-      "position": 11,
-      "state_version": 9,
+      "seq": 19,
+      "position": 17,
+      "state_version": 14,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -549,9 +731,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_REPOSITIONED",
-      "seq": 14,
-      "position": 12,
-      "state_version": 10,
+      "seq": 20,
+      "position": 18,
+      "state_version": 15,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -618,9 +800,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_RETURNED",
-      "seq": 15,
-      "position": 13,
-      "state_version": 11,
+      "seq": 21,
+      "position": 19,
+      "state_version": 16,
       "payload": {
         "unit_id": "seat-1/unit/3"
       }
@@ -628,9 +810,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_PLACED",
-      "seq": 16,
-      "position": 14,
-      "state_version": 12,
+      "seq": 22,
+      "position": 20,
+      "state_version": 17,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -697,9 +879,9 @@
     {
       "kind": "EVENT",
       "type": "DEPLOYMENT_FINISHED",
-      "seq": 17,
-      "position": 15,
-      "state_version": 13,
+      "seq": 23,
+      "position": 21,
+      "state_version": 18,
       "payload": {
         "seat_id": "seat-1",
         "unit_ids": [
@@ -712,9 +894,9 @@
     {
       "kind": "EVENT",
       "type": "DEPLOYMENT_STAGE_CHANGED",
-      "seq": 18,
-      "position": 16,
-      "state_version": 13,
+      "seq": 24,
+      "position": 22,
+      "state_version": 18,
       "payload": {
         "stage": "opponent"
       }
@@ -722,9 +904,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_PLACED",
-      "seq": 19,
-      "position": 17,
-      "state_version": 14,
+      "seq": 25,
+      "position": 23,
+      "state_version": 19,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -749,9 +931,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_PLACED",
-      "seq": 20,
-      "position": 18,
-      "state_version": 15,
+      "seq": 26,
+      "position": 24,
+      "state_version": 20,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -818,9 +1000,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_PLACED",
-      "seq": 21,
-      "position": 19,
-      "state_version": 16,
+      "seq": 27,
+      "position": 25,
+      "state_version": 21,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -911,9 +1093,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_PLACED",
-      "seq": 22,
-      "position": 20,
-      "state_version": 17,
+      "seq": 28,
+      "position": 26,
+      "state_version": 22,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -956,9 +1138,9 @@
     {
       "kind": "EVENT",
       "type": "DEPLOYMENT_FINISHED",
-      "seq": 23,
-      "position": 21,
-      "state_version": 18,
+      "seq": 29,
+      "position": 27,
+      "state_version": 23,
       "payload": {
         "seat_id": "seat-2",
         "unit_ids": [
@@ -972,9 +1154,9 @@
     {
       "kind": "EVENT",
       "type": "DEPLOYMENT_STAGE_CHANGED",
-      "seq": 24,
-      "position": 22,
-      "state_version": 18,
+      "seq": 30,
+      "position": 28,
+      "state_version": 23,
       "payload": {
         "stage": "remainder"
       }
@@ -982,9 +1164,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_PLACED",
-      "seq": 25,
-      "position": 23,
-      "state_version": 19,
+      "seq": 31,
+      "position": 29,
+      "state_version": 24,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -1027,9 +1209,9 @@
     {
       "kind": "EVENT",
       "type": "UNIT_PLACED",
-      "seq": 26,
-      "position": 24,
-      "state_version": 20,
+      "seq": 32,
+      "position": 30,
+      "state_version": 25,
       "payload": {
         "unit": {
           "activations_this_turn": 0,
@@ -1096,9 +1278,9 @@
     {
       "kind": "EVENT",
       "type": "DEPLOYMENT_FINISHED",
-      "seq": 27,
-      "position": 25,
-      "state_version": 21,
+      "seq": 33,
+      "position": 31,
+      "state_version": 26,
       "payload": {
         "seat_id": "seat-1",
         "unit_ids": [
@@ -1110,9 +1292,9 @@
     {
       "kind": "EVENT",
       "type": "DEPLOYMENT_STAGE_CHANGED",
-      "seq": 28,
-      "position": 26,
-      "state_version": 21,
+      "seq": 34,
+      "position": 32,
+      "state_version": 26,
       "payload": {
         "stage": "complete"
       }
@@ -1120,9 +1302,9 @@
     {
       "kind": "EVENT",
       "type": "PHASE_CHANGED",
-      "seq": 29,
-      "position": 27,
-      "state_version": 21,
+      "seq": 35,
+      "position": 33,
+      "state_version": 26,
       "payload": {
         "phase": "pregame"
       }
@@ -1130,9 +1312,9 @@
     {
       "kind": "EVENT",
       "type": "TURN_STARTED",
-      "seq": 30,
-      "position": 28,
-      "state_version": 21,
+      "seq": 36,
+      "position": 34,
+      "state_version": 26,
       "payload": {
         "dice_to_roll": 3,
         "seat_id": "seat-2",
@@ -1143,7 +1325,7 @@
   "final": {
     "kind": "EVENT",
     "type": "TABLE_SNAPSHOT",
-    "seq": 30,
+    "seq": 36,
     "payload": {
       "game": {
         "pack_id": "generic",
@@ -1185,7 +1367,8 @@
               "x_max_q": 12192,
               "y_max_q": 8128
             }
-          ]
+          ],
+          "terrain_final_offer": true
         },
         "turn": {
           "number": 0,
@@ -1410,6 +1593,125 @@
             "state": "available",
             "value": null,
             "ability_id": null
+          }
+        ],
+        "terrain": [
+          {
+            "id": "terrain/1",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "rocky_ground",
+            "x_q": 11430,
+            "y_q": 1524
+          },
+          {
+            "id": "terrain/2",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "ruins",
+            "x_q": 11430,
+            "y_q": 4572
+          },
+          {
+            "id": "terrain/3",
+            "radius_q": 762,
+            "size": "small",
+            "type_id": "fields",
+            "x_q": 11430,
+            "y_q": 7620
+          }
+        ],
+        "terrain_catalog": [
+          {
+            "id": "fields",
+            "name": "Fields or scrubland",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 2,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          },
+          {
+            "id": "hill",
+            "name": "Hill",
+            "height": "high",
+            "difficulty": "open",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "marsh",
+            "name": "Marsh or fen",
+            "height": "low",
+            "difficulty": "dangerous",
+            "cover": "none",
+            "max_count": 2,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "rocky_ground",
+            "name": "Rocky ground",
+            "height": "low",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "ruins",
+            "name": "Ruins",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "solid",
+            "max_count": 1,
+            "sizes": [
+              "small"
+            ]
+          },
+          {
+            "id": "steep_hill",
+            "name": "Steep hill",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "none",
+            "max_count": 1,
+            "sizes": [
+              "large"
+            ]
+          },
+          {
+            "id": "woods",
+            "name": "Woods",
+            "height": "high",
+            "difficulty": "uneven",
+            "cover": "light",
+            "max_count": 3,
+            "sizes": [
+              "small",
+              "large"
+            ]
+          }
+        ],
+        "terrain_diameters": [
+          {
+            "size": "small",
+            "min_q": 1016,
+            "max_q": 2032
+          },
+          {
+            "size": "large",
+            "min_q": 1524,
+            "max_q": 3048
           }
         ],
         "units": [
@@ -1833,8 +2135,8 @@
           }
         ]
       },
-      "position": 28,
-      "state_version": 21,
+      "position": 34,
+      "state_version": 26,
       "status": "active",
       "seats": [
         {

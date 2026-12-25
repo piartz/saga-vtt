@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_deployment import BUNDLES, PACK, Engine, deploy, play, refused
+from test_deployment import BUNDLES, PACK, Engine, deploy, place_terrain, play, refused
 
 from app.commands.validation import PROTOCOL_SCHEMA, schema_error
 from app.engine import Accepted, Command, Duplicate, InMemoryEventStore, Plan
@@ -39,7 +39,9 @@ class DiceRng:
 
 
 def battle_engine(
-    first: str = "seat-1", store: InMemoryEventStore | None = None
+    first: str = "seat-1",
+    store: InMemoryEventStore | None = None,
+    terrain: list[tuple[str, int, int]] | None = None,
 ) -> tuple[Engine, DiceRng]:
     """Two deployed 4-point warbands (four units each), ready for the pregame dice."""
     rng = DiceRng(6, 2) if first == "seat-1" else DiceRng(2, 6)
@@ -49,6 +51,7 @@ def battle_engine(
     for seat in ("seat-1", "seat-2"):
         play(engine, "SUBMIT_RECRUITMENT", {"bundles": BUNDLES, "exchange": None}, seat)
     play(engine, "ROLL_FIRST_PLAYER")
+    place_terrain(engine, terrain)
     other = "seat-2" if first == "seat-1" else "seat-1"
     assert isinstance(play(engine, "DECLARE_UNIT_COUNT", {"units": 4}, first), Accepted)
     for loadout, size, x in (("warlord-foot", 1, 800), ("hearthguards-foot", 8, 2500)):
