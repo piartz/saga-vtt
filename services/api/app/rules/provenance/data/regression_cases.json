@@ -77,10 +77,11 @@
   {
     "id": "RC10",
     "area": "Close ranks",
-    "status": "planned",
+    "status": "verified",
     "requirements": ["R18"],
     "decisions": ["Q05"],
-    "slices": ["P10.2"]
+    "slices": ["P10.2"],
+    "test_paths": ["services/api/tests/test_melee.py", "services/api/tests/test_shooting.py"]
   },
   {
     "id": "RC11",
@@ -138,5 +139,14 @@
     "interpretations": ["I03"],
     "slices": ["P03.2"],
     "test_paths": ["services/api/tests/test_deployment.py", "services/api/tests/test_turns.py"]
+  },
+  {
+    "id": "RC18",
+    "area": "Warlord destruction bonus",
+    "status": "verified",
+    "requirements": ["R25"],
+    "interpretations": ["I04"],
+    "slices": ["P13.1"],
+    "test_paths": ["services/api/tests/test_end_of_game.py"]
   }
 ]

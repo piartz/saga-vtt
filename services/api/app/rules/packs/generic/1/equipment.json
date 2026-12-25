@@ -7,6 +7,7 @@
     "shooting_armour_modifier": -1,
     "ranged_range": null,
     "foot_only": false,
+    "forbids_close_ranks": true,
     "capability": "equipment.horse",
     "source": {"source_id": "CORE-2022", "pages": [39]}
   },
@@ -18,6 +19,7 @@
     "shooting_armour_modifier": -1,
     "ranged_range": "L",
     "foot_only": true,
+    "forbids_close_ranks": true,
     "capability": "equipment.bow",
     "source": {"source_id": "CORE-2022", "pages": [37]}
   }

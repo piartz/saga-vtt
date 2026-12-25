@@ -44,7 +44,13 @@ DEFENCE_PURPOSE = "combat.defence"
 EXHAUSTION = 3
 
 COMBAT_COMMANDS = frozenset(
-    {"TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "PASS_COMBAT", "REMOVE_CASUALTIES"}
+    {
+        "TRIGGER_COMBAT_ABILITY",
+        "USE_ENEMY_FATIGUE",
+        "PASS_COMBAT",
+        "REMOVE_CASUALTIES",
+        "CLOSE_RANKS",
+    }
 )
 COMBAT_EVENTS = frozenset(
     {
@@ -206,6 +212,10 @@ def decide_combat(pack: Pack, state: SagaState, command: Any) -> Decision:
         return Rejection("no_combat", "There is no combat to take part in.")
     combat = cast(SagaCombat, state.combat)
     seat = command.actor_player_id
+    if command.type == "CLOSE_RANKS":
+        return Rejection(
+            "wrong_step", "Close ranks is only possible when charged, never against shooting."
+        )
     if command.type == "REMOVE_CASUALTIES":
         return _remove_casualties(pack, state, combat, seat, command.payload)
     if combat["step"] != "abilities":
@@ -454,6 +464,7 @@ def reduce_combat(state: SagaState, event: DomainEvent) -> SagaState:
         "ATTACK_ROLLED",
         "DEFENCE_ROLLED",
         "MELEE_STARTED",
+        "RANKS_DECIDED",
         "MELEE_ROLLED",
         "CASUALTIES_REQUIRED",
     ):
@@ -480,8 +491,16 @@ def reduce_combat(state: SagaState, event: DomainEvent) -> SagaState:
     if event.type == "UNIT_WITHDREW":
         targets = {f["id"]: f for f in p["figures"]}
         units = tuple(
-            cast(SagaUnit, {**u, "figures": [{**f, "x_q": targets[f["id"]]["x_q"], "y_q": targets[f["id"]]["y_q"]}
-                                             for f in u["figures"]]})
+            cast(
+                SagaUnit,
+                {
+                    **u,
+                    "figures": [
+                        {**f, "x_q": targets[f["id"]]["x_q"], "y_q": targets[f["id"]]["y_q"]}
+                        for f in u["figures"]
+                    ],
+                },
+            )
             if u["id"] == p["unit_id"]
             else u
             for u in state.units

@@ -141,6 +141,7 @@ def test_a_full_turn_of_shooting_with_bonuses_fatigue_choice_and_destruction() -
         4,
     )
     refused(engine, "END_TURN", {}, "combat_pending")
+    refused(engine, "CLOSE_RANKS", {"close": True}, "wrong_step", "seat-2")  # never against shooting
     refused(engine, "PASS_COMBAT", {}, "not_your_opportunity", "seat-2")
     # A rare die on Combat Bonus grants two dice, but attacks never exceed twice the starting pool.
     assert isinstance(play(engine, "TRIGGER_COMBAT_ABILITY", {"die_id": "seat-1/die/4"}), Accepted)

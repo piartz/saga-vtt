@@ -34,5 +34,17 @@
       }
     ],
     "requirements": ["R04"]
+  },
+  {
+    "id": "I04",
+    "title": "A destroyed Warlord also earns the destroyed-unit bonus, scoring 4 + 1 (confirmed by the owner, 2026-12-26)",
+    "status": "recorded",
+    "sources": [
+      {
+        "source_id": "CORE-2022",
+        "pages": [49]
+      }
+    ],
+    "requirements": ["R25"]
   }
 ]

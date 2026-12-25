@@ -42,3 +42,14 @@ test("both sides choose casualties in turn, defender first, then the loser withd
 test("resync replay after a snapshot cannot apply melee events twice", () => {
   assert.deepEqual(deriveSagaView([fixture.final, ...fixture.events]).game, fixture.final.payload.game);
 });
+
+test("the charged unit decides on close ranks before the ability step", () => {
+  const decided = index("RANKS_DECIDED");
+  assert.ok(decided > index("MELEE_STARTED"));
+  const before = viewAfter(decided - 1).game.combat;
+  assert.equal(before.step, "close_ranks");
+  assert.equal(before.next_seat_id, before.defender_seat_id);
+  const after = viewAfter(decided).game.combat;
+  assert.equal(after.step, "abilities");
+  assert.equal(after.closed_ranks, fixture.events[decided].payload.close);
+});

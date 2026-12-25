@@ -74,6 +74,8 @@ class Equipment(_Record):
     shooting_armour_modifier: int = Field(ge=-3, le=3)
     ranged_range: DistanceBand | None
     foot_only: bool
+    # Equipment that prevents its unit from closing ranks when charged (Q05).
+    forbids_close_ranks: bool
     capability: str = Field(pattern=r"^[a-z]+(\.[a-z_]+)+$")
     source: Citation
 

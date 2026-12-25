@@ -3,7 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
-  "protocol_version": 9,
+  "protocol_version": 10,
 
   "definitions": {
     "ActivationType": {
@@ -603,17 +603,18 @@
     "SagaMelee": {
       "type": "object",
       "required": ["kind", "attacker_unit_id", "target_unit_id", "attacker_seat_id", "defender_seat_id", "step",
-        "next_seat_id", "passes", "defender_cover", "attacker", "defender"],
+        "next_seat_id", "passes", "defender_cover", "closed_ranks", "attacker", "defender"],
       "properties": {
         "kind": {"type": "string", "enum": ["melee"]},
         "attacker_unit_id": {"type": "string"},
         "target_unit_id": {"type": "string"},
         "attacker_seat_id": {"type": "string"},
         "defender_seat_id": {"type": "string"},
-        "step": {"type": "string", "enum": ["abilities", "casualties"]},
+        "step": {"type": "string", "enum": ["close_ranks", "abilities", "casualties"]},
         "next_seat_id": {"oneOf": [{"type": "string"}, {"type": "null"}]},
         "passes": {"type": "integer", "minimum": 0},
         "defender_cover": {"type": "string", "enum": ["none", "solid"]},
+        "closed_ranks": {"type": "boolean"},
         "attacker": {"$ref": "#/definitions/SagaMeleeSide"},
         "defender": {"$ref": "#/definitions/SagaMeleeSide"}
       },
@@ -1187,6 +1188,15 @@
         "type": "object",
         "required": [],
         "properties": {"effect": {"type": "string", "enum": ["raise_armour", "lower_armour"]}},
+        "additionalProperties": false
+      }
+    },
+
+    "CLOSE_RANKS": {
+      "payload": {
+        "type": "object",
+        "required": ["close"],
+        "properties": {"close": {"type": "boolean"}},
         "additionalProperties": false
       }
     },
@@ -1965,6 +1975,17 @@
       "payload": {
         "type": "object", "required": ["combat"],
         "properties": {"combat": {"$ref": "#/definitions/SagaAnyCombat"}},
+        "additionalProperties": false
+      }
+    },
+
+    "RANKS_DECIDED": {
+      "payload": {
+        "type": "object", "required": ["seat_id", "close", "combat"],
+        "properties": {
+          "seat_id": {"type": "string"}, "close": {"type": "boolean"},
+          "combat": {"$ref": "#/definitions/SagaAnyCombat"}
+        },
         "additionalProperties": false
       }
     },

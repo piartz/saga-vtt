@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Any
 
 from test_deployment import play, refused
@@ -11,12 +12,21 @@ from test_shooting import check_web_fixture as write_fixture
 from test_turns import DiceRng, moved
 
 from app.commands.validation import PROTOCOL_SCHEMA, schema_error
-from app.engine import Accepted, Command, InMemoryEventStore
+from app.engine import Accepted, Command, InMemoryEventStore, Rejection
 from app.geometry import Circle
 from app.rules.saga import GameConfig, project, saga_engine
 from app.rules.saga.deployment import BANDS
-from app.rules.saga.melee import _apply_roll, charge_problem, touching
-from test_deployment import place_terrain
+from app.rules.saga import SagaRules
+from app.rules.saga.melee import (
+    _apply_roll,
+    _end,
+    can_close_ranks,
+    charge_problem,
+    decide_melee,
+    start_melee,
+    touching,
+)
+from test_deployment import PACK, place_terrain
 
 BUNDLES = [{"profile_id": "hearthguards", "points": 2}, {"profile_id": "warriors", "points": 2}]
 FRONT_1, FRONT_2 = 3048 - 125, 6096 + 125
@@ -132,7 +142,12 @@ def test_charge_into_melee_casualties_outcome_and_withdrawal() -> None:
     # Charging as the unit's second move/charge activation costs a fatigue before the melee.
     assert unit(engine, "seat-1", "hearthguards")["fatigue"] == 1
     c = engine.state.rules.combat
-    assert c["kind"] == "melee" and c["step"] == "abilities"
+    assert c["kind"] == "melee" and (c["step"], c["next_seat_id"]) == ("close_ranks", "seat-2")
+    refused(engine, "PASS_COMBAT", {}, "wrong_step")
+    refused(engine, "CLOSE_RANKS", {"close": True}, "defender_only")
+    assert isinstance(play(engine, "CLOSE_RANKS", {"close": False}, "seat-2"), Accepted)
+    c = engine.state.rules.combat
+    assert (c["step"], c["next_seat_id"], c["closed_ranks"]) == ("abilities", "seat-1", False)
     a, d = c["attacker"], c["defender"]
     assert (a["starting_pool"], a["armour"], d["starting_pool"], d["armour"], d["save_on"]) == (
         16,
@@ -260,6 +275,7 @@ def test_a_draw_sends_the_attacker_back_and_destruction_ends_without_withdrawal(
         "CHARGE_UNIT",
         {"figures": project(engine.state.rules)["turn"]["pending_activation"]["suggested_figures"]},
     )
+    play(engine, "CLOSE_RANKS", {"close": False}, "seat-2")
     play(engine, "PASS_COMBAT")
     rng.push(*([1] * 16), *([1] * 8))  # nobody hits
     play(engine, "PASS_COMBAT", {}, "seat-2")
@@ -288,6 +304,7 @@ def test_a_draw_sends_the_attacker_back_and_destruction_ends_without_withdrawal(
         "CHARGE_UNIT",
         {"figures": project(engine.state.rules)["turn"]["pending_activation"]["suggested_figures"]},
     )
+    play(engine, "CLOSE_RANKS", {"close": False}, "seat-2")
     play(engine, "PASS_COMBAT")
     # 16 hits and one back; the attacker's defence fails, the Warriors save nothing.
     rng.push(*([6] * 16), 6, *([1] * 7), 1, *([1] * 16))
@@ -324,3 +341,112 @@ def test_charge_rules_and_exhausted_attacks() -> None:
     }
     # Exhausted at the start of the melee: -1 to every attack die, so 4s miss Armour 4.
     assert _apply_roll(melee, "attacker", "attack", [4, 4, 5, 6])["attacker"]["hits"] == 2
+
+
+def test_closing_ranks_halves_the_dice_and_saves_on_four() -> None:
+    engine, rng = melee_engine()
+    hg = advance(engine)
+    warriors = unit(engine, "seat-2", "warriors")
+    charge = {
+        "unit_id": hg["id"],
+        "action": "charge",
+        "die_id": "seat-1/die/2",
+        "target_unit_id": warriors["id"],
+    }
+    play(engine, "ACTIVATE_UNIT", charge)
+    suggestion = project(engine.state.rules)["turn"]["pending_activation"]["suggested_figures"]
+    play(engine, "CHARGE_UNIT", {"figures": suggestion})
+    assert isinstance(play(engine, "CLOSE_RANKS", {"close": True}, "seat-2"), Accepted)
+    d = engine.state.rules.combat["defender"]
+    # Eight Warriors: 8 dice, half discarded (rounded up) leaves 4; hits are cancelled on 4+.
+    assert (d["starting_pool"], d["attack_dice"], d["save_on"]) == (4, 4, 4)
+    assert engine.state.rules.combat["closed_ranks"] is True
+    play(engine, "PASS_COMBAT")
+    rng.push(*([4] * 4 + [1] * 12), 1, 1, 1, 1)  # four hits; none back
+    rng.push(4, 4, 3, 3)  # two 4s cancel two hits
+    play(engine, "PASS_COMBAT", {}, "seat-2")
+    c = engine.state.rules.combat
+    assert (c["defender"]["cancelled"], c["defender"]["casualties"]) == (2, 2)
+
+
+def test_who_may_close_ranks_and_its_withdrawal_rule() -> None:
+    def kit(name: str) -> Any:
+        return {"loadout_id": name}
+
+    assert can_close_ranks(PACK, kit("warriors-foot"))
+    assert can_close_ranks(PACK, kit("warlord-foot"))
+    assert not can_close_ranks(PACK, kit("levies-bow"))  # bows forbid it (Q05)
+    assert not can_close_ranks(PACK, kit("hearthguards-horse"))  # so do horses
+    # A defender that closed ranks and is not outnumbered sends even a winning attacker back.
+    engine, _ = melee_engine()
+    state = engine.state.rules
+    attacker = next(
+        u for u in state.units if u["seat_id"] == "seat-1" and u["profile_id"] == "warlord"
+    )
+    defender = unit(engine, "seat-2", "warriors")
+    side: Any = {"attack_rolls": [], "hits": 0, "defence_rolls": [], "cancelled": 0}
+    combat: Any = {
+        "kind": "melee",
+        "attacker_unit_id": attacker["id"],
+        "target_unit_id": defender["id"],
+        "attacker_seat_id": "seat-1",
+        "defender_seat_id": "seat-2",
+        "step": "abilities",
+        "next_seat_id": None,
+        "passes": 2,
+        "defender_cover": "none",
+        "closed_ranks": True,
+        "attacker": {**side, "removed_ids": []},
+        "defender": {**side, "removed_ids": ["seat-2/warriors/1"]},
+    }
+    events = _end(PACK, replace(state, combat=combat), {})
+    result = next(e for e in events if e.type == "COMBAT_ENDED").payload["result"]
+    assert result["outcome"] == "attacker" and result["withdrawn_unit_id"] == attacker["id"]
+
+
+def test_a_five_die_pool_closes_to_two_and_never_exceeds_four() -> None:
+    """RC10: ceil(5/2) = 3 dice are discarded; later bonuses stop at twice the halved pool."""
+    engine, _ = melee_engine()
+    state = engine.state.rules
+    rules = SagaRules(PACK)
+    attacker = unit(engine, "seat-1", "hearthguards")
+    five = {
+        **unit(engine, "seat-2", "warriors"),
+        "figures": unit(engine, "seat-2", "warriors")["figures"][:5],
+    }
+    extra = {
+        "id": "seat-2/die/4",
+        "seat_id": "seat-2",
+        "state": "placed",
+        "value": 1,
+        "ability_id": "combat_bonus",
+    }
+    state = replace(
+        state,
+        units=tuple(five if u["id"] == five["id"] else u for u in state.units),
+        dice=tuple(extra if d["id"] == extra["id"] else d for d in state.dice),
+        combat=start_melee(PACK, attacker, 0, five, state.terrain),
+    )
+
+    def act(kind: str, seat: str, payload: Any) -> None:
+        nonlocal state
+        plan = decide_melee(PACK, state, Command(kind, seat, payload))
+        assert not isinstance(plan, Rejection), plan
+        for event in plan.events:
+            state = rules.reduce(state, event)
+
+    act("CLOSE_RANKS", "seat-2", {"close": True})
+    assert (state.combat["defender"]["starting_pool"], state.combat["defender"]["attack_dice"]) == (
+        2,
+        2,
+    )
+    act("PASS_COMBAT", "seat-1", {})
+    act(
+        "TRIGGER_COMBAT_ABILITY", "seat-2", {"die_id": "seat-2/die/3", "bonus": "attack"}
+    )  # rare: +2
+    assert state.combat["defender"]["attack_dice"] == 4
+    act("PASS_COMBAT", "seat-1", {})
+    act(
+        "TRIGGER_COMBAT_ABILITY", "seat-2", {"die_id": "seat-2/die/4", "bonus": "attack"}
+    )  # +1, lost
+    assert state.combat["defender"]["attack_dice"] == 4
