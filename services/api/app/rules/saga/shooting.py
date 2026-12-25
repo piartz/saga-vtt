@@ -202,9 +202,9 @@ def _after_opportunity(combat: SagaCombat, seat: str, passed: bool) -> SagaComba
 
 
 def decide_combat(pack: Pack, state: SagaState, command: Any) -> Decision:
-    combat = state.combat
-    if combat is None:
+    if state.combat is None:
         return Rejection("no_combat", "There is no combat to take part in.")
+    combat = cast(SagaCombat, state.combat)
     seat = command.actor_player_id
     if command.type == "REMOVE_CASUALTIES":
         return _remove_casualties(pack, state, combat, seat, command.payload)
@@ -283,7 +283,7 @@ def resume_combat(pack: Pack, state: SagaState) -> Decision | None:
     if state.pending_draw is None or state.combat is None:
         return None
     purpose, values = state.pending_draw
-    combat = state.combat
+    combat = cast(SagaCombat, state.combat)
     if purpose == ATTACK_PURPOSE:
         hits = sum(1 for v in values if v >= combat["armour"])
         updated: SagaCombat = {**combat, "attack_rolls": list(values), "hits": hits}
@@ -300,7 +300,7 @@ def resume_combat(pack: Pack, state: SagaState) -> Decision | None:
 
 
 def _defended(pack: Pack, state: SagaState, values: list[int]) -> list[DomainEvent]:
-    combat = state.combat
+    combat = cast(SagaCombat, state.combat)
     assert combat is not None and combat["hits"] is not None
     cancelled = min(combat["hits"], sum(1 for v in values if v >= combat["save_on"]))
     target = _unit(state, combat["target_unit_id"])
@@ -332,7 +332,7 @@ def _defended(pack: Pack, state: SagaState, values: list[int]) -> list[DomainEve
 
 def suggest_casualties(state: SagaState, target: SagaUnit, count: int) -> list[str]:
     """Remove the figures furthest from the shooters, never breaking the unit's VS chain."""
-    combat = state.combat
+    combat = cast(SagaCombat, state.combat)
     assert combat is not None
     attacker = _unit(state, combat["attacker_unit_id"])
     shooting = [_circle(f) for f in attacker["figures"]]
@@ -379,7 +379,7 @@ def _remove_casualties(
 
 
 def _finish(pack: Pack, state: SagaState, removed: list[str]) -> list[DomainEvent]:
-    combat = state.combat
+    combat = cast(SagaCombat, state.combat)
     assert combat is not None
     target = _unit(state, combat["target_unit_id"])
     attacker = _unit(state, combat["attacker_unit_id"])
@@ -453,8 +453,12 @@ def reduce_combat(state: SagaState, event: DomainEvent) -> SagaState:
         "COMBAT_PASSED",
         "ATTACK_ROLLED",
         "DEFENCE_ROLLED",
+        "MELEE_STARTED",
+        "MELEE_ROLLED",
+        "CASUALTIES_REQUIRED",
     ):
-        cleared = None if event.type in ("ATTACK_ROLLED", "DEFENCE_ROLLED") else state.pending_draw
+        rolled = event.type in ("ATTACK_ROLLED", "DEFENCE_ROLLED", "MELEE_ROLLED")
+        cleared = None if rolled else state.pending_draw
         return replace(state, combat=cast(SagaCombat, p["combat"]), pending_draw=cleared)
     if event.type == "COMBAT_ABILITY_TRIGGERED":
         dice = tuple(
@@ -468,6 +472,16 @@ def reduce_combat(state: SagaState, event: DomainEvent) -> SagaState:
         gone = set(p["figure_ids"])
         units = tuple(
             cast(SagaUnit, {**u, "figures": [f for f in u["figures"] if f["id"] not in gone]})
+            if u["id"] == p["unit_id"]
+            else u
+            for u in state.units
+        )
+        return replace(state, units=units)
+    if event.type == "UNIT_WITHDREW":
+        targets = {f["id"]: f for f in p["figures"]}
+        units = tuple(
+            cast(SagaUnit, {**u, "figures": [{**f, "x_q": targets[f["id"]]["x_q"], "y_q": targets[f["id"]]["y_q"]}
+                                             for f in u["figures"]]})
             if u["id"] == p["unit_id"]
             else u
             for u in state.units

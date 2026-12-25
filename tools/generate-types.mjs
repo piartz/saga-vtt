@@ -88,6 +88,10 @@ function generateDefinitions(definitions) {
       }
       lines.push('}');
       lines.push('');
+    } else if (schema.oneOf) {
+      // A union of other definitions.
+      lines.push(`export type ${name} = ${jsonSchemaTypeToTS(schema, definitions)};`);
+      lines.push('');
     }
   }
 

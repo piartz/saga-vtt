@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from app.geometry import (
     Circle,
+    boxes_apart,
     overlaps,
     point_segment_distance2,
     segment_distance2,
@@ -143,6 +144,8 @@ def movement_problem(
                     return f"Figure {number} would end in contact with another friendly unit."
             for a, b in gap_pairs(unit):
                 reach = start.r + a.r
+                if boxes_apart(*path, (a.x, a.y), (b.x, b.y), reach):
+                    continue
                 if segment_distance2(*path, (a.x, a.y), (b.x, b.y)) < reach * reach:
                     return f"Figure {number} would pass through a gap between two figures of another unit."
     for index, figure in enumerate(ends):

@@ -207,8 +207,8 @@
       }
     ],
     "decisions": [],
-    "implementation_paths": ["services/api/app/rules/saga/turns.py", "services/api/app/rules/saga/terrain.py", "services/api/app/rules/saga/shooting.py"],
-    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_terrain.py", "services/api/tests/test_shooting.py"]
+    "implementation_paths": ["services/api/app/rules/saga/turns.py", "services/api/app/rules/saga/terrain.py", "services/api/app/rules/saga/shooting.py", "services/api/app/rules/saga/melee.py"],
+    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_terrain.py", "services/api/tests/test_shooting.py", "services/api/tests/test_melee.py"]
   },
   {
     "id": "R14",
@@ -230,7 +230,7 @@
     "id": "R15",
     "title": "Charges",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P08", "P10", "P11"],
     "sources": [
       {
@@ -238,7 +238,9 @@
         "pages": [20, 21, 32, 36, 39]
       }
     ],
-    "decisions": []
+    "decisions": [],
+    "implementation_paths": ["services/api/app/rules/saga/melee.py", "services/api/app/rules/saga/turns.py", "apps/web/src/ui/SagaBattle.tsx"],
+    "test_paths": ["services/api/tests/test_melee.py", "apps/web/tests/melee.test.mjs"]
   },
   {
     "id": "R16",
@@ -276,7 +278,7 @@
     "id": "R18",
     "title": "Melee pipeline",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P10"],
     "sources": [
       {
@@ -284,13 +286,15 @@
         "pages": [26, 27, 28, 29, 32]
       }
     ],
-    "decisions": ["Q05"]
+    "decisions": ["Q05"],
+    "implementation_paths": ["services/api/app/rules/saga/melee.py", "apps/web/src/ui/CombatPanel.tsx"],
+    "test_paths": ["services/api/tests/test_melee.py", "apps/web/tests/melee.test.mjs"]
   },
   {
     "id": "R19",
     "title": "Withdrawal",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P10"],
     "sources": [
       {
@@ -298,7 +302,9 @@
         "pages": [28, 29, 35]
       }
     ],
-    "decisions": []
+    "decisions": [],
+    "implementation_paths": ["services/api/app/rules/saga/melee.py"],
+    "test_paths": ["services/api/tests/test_melee.py", "apps/web/tests/melee.test.mjs"]
   },
   {
     "id": "R20",
@@ -313,8 +319,8 @@
       }
     ],
     "decisions": [],
-    "implementation_paths": ["services/api/app/rules/saga/shooting.py", "apps/web/src/ui/sagaView.ts"],
-    "test_paths": ["services/api/tests/test_shooting.py", "apps/web/tests/shooting.test.mjs"]
+    "implementation_paths": ["services/api/app/rules/saga/shooting.py", "apps/web/src/ui/sagaView.ts", "services/api/app/rules/saga/melee.py", "apps/web/src/ui/CombatPanel.tsx"],
+    "test_paths": ["services/api/tests/test_shooting.py", "apps/web/tests/shooting.test.mjs", "services/api/tests/test_melee.py", "apps/web/tests/melee.test.mjs"]
   },
   {
     "id": "R21",

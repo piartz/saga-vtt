@@ -1,6 +1,6 @@
 // Pure derivation of the enforced SAGA table view from the event log (no React).
 import type {
-  EventEnvelope, FigureCount, FigureMove, SagaCombat, SagaCombatResult, SagaDie, SagaGame, SagaTerrainPiece, SagaUnit,
+  EventEnvelope, FigureCount, FigureMove, SagaAnyCombat, SagaDie, SagaGame, SagaTerrainPiece, SagaUnit,
   SeatState, TableStatus,
 } from "../protocol.generated";
 
@@ -211,8 +211,33 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
           if (typeof p.die_id === "string") updateDice(view.game, [p.die_id], toAvailable);
           if ((p.action === "move" || p.action === "manoeuvre") && view.game.turn) view.game.turn = {
             ...view.game.turn,
-            pending_activation: { unit_id: p.unit_id as string, action: p.action as "move" | "manoeuvre" },
+            pending_activation: {
+              unit_id: p.unit_id as string, action: p.action as "move" | "manoeuvre", target_unit_id: null, suggested_figures: [],
+            },
           };
+        }
+        break;
+      case "CHARGE_DECLARED":
+        if (view.game?.turn) view.game.turn = {
+          ...view.game.turn,
+          pending_activation: {
+            unit_id: p.unit_id as string, action: "charge", target_unit_id: p.target_unit_id as string,
+            suggested_figures: structuredClone(p.suggested_figures as FigureMove[]),
+          },
+        };
+        break;
+      case "UNIT_CHARGED":
+      case "UNIT_WITHDREW":
+        if (view.game) {
+          const targets = new Map((p.figures as FigureMove[]).map((f) => [f.id, f]));
+          updateUnit(view.game, p.unit_id, (unit) => ({
+            ...unit,
+            figures: unit.figures.map((f) => {
+              const to = targets.get(f.id);
+              return to ? { ...f, x_q: to.x_q, y_q: to.y_q } : f;
+            }),
+          }));
+          if (event.type === "UNIT_CHARGED" && view.game.turn) view.game.turn = { ...view.game.turn, pending_activation: null };
         }
         break;
       case "UNIT_MOVED":
@@ -232,7 +257,7 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
         break;
       case "ACTIVATION_RESOLVED":
         if (view.game) {
-          const counted = p.action === "move" || p.action === "manoeuvre" || p.action === "shoot" ? 1 : 0;
+          const counted = ["move", "manoeuvre", "shoot", "charge"].includes(p.action as string) ? 1 : 0;
           updateUnit(view.game, p.unit_id, (unit) => ({
             ...unit,
             activations_this_turn: unit.activations_this_turn + 1,
@@ -246,11 +271,14 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
       case "COMBAT_PASSED":
       case "ATTACK_ROLLED":
       case "DEFENCE_ROLLED":
-        if (view.game) view.game.combat = structuredClone(p.combat as SagaCombat);
+      case "MELEE_STARTED":
+      case "MELEE_ROLLED":
+      case "CASUALTIES_REQUIRED":
+        if (view.game) view.game.combat = structuredClone(p.combat as SagaAnyCombat);
         break;
       case "COMBAT_ABILITY_TRIGGERED":
         if (view.game) {
-          view.game.combat = structuredClone(p.combat as SagaCombat);
+          view.game.combat = structuredClone(p.combat as SagaAnyCombat);
           updateDice(view.game, [p.die_id as string], toAvailable);
         }
         break;
@@ -266,7 +294,7 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
       case "COMBAT_ENDED":
         if (view.game) {
           view.game.combat = null;
-          view.game.last_combat = structuredClone(p.result as SagaCombatResult);
+          view.game.last_combat = structuredClone(p.result as SagaGame["last_combat"]);
         }
         break;
       case "COMMAND_RECEIPT":

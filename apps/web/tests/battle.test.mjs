@@ -47,7 +47,7 @@ test("activating spends the die and leaves a pending move until it resolves", ()
   const pending = viewAfter(activated);
   const { die_id: dieId, unit_id: unitId } = fixture.events[activated].payload;
   assert.equal(pending.game.dice.find((d) => d.id === dieId).state, "available");
-  assert.deepEqual(pending.game.turn.pending_activation, { unit_id: unitId, action: "move" });
+  assert.deepEqual(pending.game.turn.pending_activation, { unit_id: unitId, action: "move", target_unit_id: null, suggested_figures: [] });
   const resolved = viewAfter(index("ACTIVATION_RESOLVED", activated));
   assert.equal(resolved.game.turn.pending_activation, null);
   const unit = resolved.game.units.find((u) => u.id === unitId);

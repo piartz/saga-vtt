@@ -236,11 +236,11 @@ def test_a_full_turn_of_shooting_with_bonuses_fatigue_choice_and_destruction() -
         )
     rebuilt = saga_engine("shooting", GameConfig(points=4), store=store, rng=DiceRng())
     assert project(rebuilt.state.rules) == project(engine.state.rules)
-    check_web_fixture(engine, start, initial_game)
+    check_web_fixture(engine, start, initial_game, "shooting.json")
 
 
-def check_web_fixture(engine: Any, start: Any, initial_game: Any) -> None:
-    """The web reducer's shooting fixture is the API's actual public contract."""
+def check_web_fixture(engine: Any, start: Any, initial_game: Any, name: str) -> None:
+    """The web reducer's combat fixtures are the API's actual public contract."""
     seats = [{"seat_id": s, "claimed": True, "connected": True} for s in ("seat-1", "seat-2")]
 
     def snapshot(game: Any, position: int, version: int) -> dict[str, Any]:
@@ -257,7 +257,7 @@ def check_web_fixture(engine: Any, start: Any, initial_game: Any) -> None:
         ],
         "final": snapshot(project(engine.state.rules), engine.head.position, engine.head.state_version),
     }
-    path = Path(__file__).resolve().parents[3] / "apps/web/tests/fixtures/shooting.json"
+    path = Path(__file__).resolve().parents[3] / "apps/web/tests/fixtures" / name
     if os.environ.get("UPDATE_DEPLOYMENT_FIXTURE") == "1":
         path.write_text(json.dumps(fixture, indent=2) + "\n")
     assert json.loads(path.read_text()) == fixture
