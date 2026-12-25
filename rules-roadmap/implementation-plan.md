@@ -254,6 +254,8 @@ This is a safe default execution order, not a request for concurrent work. Speci
 2. `P13.2`: All six chaos outcomes, pregame/turn-duration effects and score interactions, mutual opt-in recorded in configuration.
 3. `P13.3`: Immutable final result, per-category explanation, final board/history and rematch as a new game; reject gameplay after finish.
 
+**MVP progress (2026-12-26):** M6 implements the loss ledger, turn-start zero-generation defeat, the six-turns-each limit, ordinary massacre points with class-level rounding and the 8-point/2-lead threshold, concession, terminal refusal of play, and the result screen. Chaos, mercenary/Legendary scoring, and rematch remain, so P13.1 and P13.3 stay `in_progress`.
+
 **Touch:** Clash scenario/scoring, turn hooks, UI results/options, scenario tests.
 
 **Exit/tests:** boundary scores 7-0/8-7/8-6; sixth turn of second player completes; final effects before score; zero generated differs from no available dice; Warlord death alone does not finish; Judgement/Slaughter correctly included; simultaneous losses and redirected casualties score once.

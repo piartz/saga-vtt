@@ -6,6 +6,7 @@ import type { Point } from "./deploymentDraft";
 import { activatableUnits, faceOf, isMounted, moveHint, payableAbilities } from "./movementDraft";
 import { TerrainLayer } from "./TerrainLayer";
 import { casualtyChooser, CombatPanel } from "./CombatPanel";
+import { massacrePoints, TURN_LIMIT } from "./scoring";
 import { moveSlowed } from "./terrainDraft";
 
 // Pregame dice and the Orders/Activation turn loop (MVP M3). The server validates every command;
@@ -66,7 +67,8 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const b = game.board;
   const turn = game.turn;
   const step = turn?.step ?? null;
-  const myTurn = !!turn && turn.active_seat_id === seatId;
+  const ended = game.phase === "ended";
+  const myTurn = !!turn && turn.active_seat_id === seatId && !ended;
   const active = canAct && myTurn;
   const pending = turn?.pending_activation ?? null;
   const pendingUnit = pending ? game.units.find((u) => u.id === pending.unit_id) : undefined;
@@ -235,18 +237,47 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
     </div>;
   }
 
-  const header = !turn ? "Battle" : turn.number === 0 ? "Pregame SAGA dice"
-    : `Turn ${turn.number} · round ${Math.ceil(turn.number / 2)} · ${step === "activation" ? "Activation" : "Orders"}`;
-  const status = !turn ? "" : turn.number === 0
+  const header = ended ? "Game over" : !turn ? "Battle" : turn.number === 0 ? "Pregame SAGA dice"
+    : `Turn ${turn.number} of ${TURN_LIMIT} · round ${Math.ceil(turn.number / 2)} · ${step === "activation" ? "Activation" : "Orders"}`;
+  const status = ended || !turn ? "" : turn.number === 0
     ? `${turn.active_seat_id} rolls three SAGA dice and places them all; they cannot trigger abilities.`
     : `${turn.active_seat_id === seatId ? "Your" : `${turn.active_seat_id}'s`} turn.`;
+  const seats = [...new Set(game.dice.map((d) => d.seat_id))].sort();
+  const live = seats.map((seat) => massacrePoints(game, troopClasses, seat));
+  const result = game.result;
+  const reasons: Record<string, string> = {
+    turn_limit: "after six turns each",
+    no_saga_dice: "the losing warband generated no SAGA dice at the start of its turn",
+    concession: "the other player conceded",
+  };
 
   return (
     <section style={{ border: `1px solid ${theme.border}`, borderRadius: 10, padding: 14, background: theme.surface, display: "grid", gap: 12 }}>
       <div style={{ ...row, justifyContent: "space-between" }}>
         <div><h2 style={{ margin: 0 }}>{header}</h2><small style={{ color: theme.muted }}>{status}</small></div>
-        {turn && <strong style={{ color: myTurn ? "#6ee7b7" : theme.muted }}>{myTurn ? "Your turn" : `Waiting for ${turn.active_seat_id}`}</strong>}
+        <div style={{ ...row, justifyContent: "flex-end" }}>
+          {turn && !ended && <strong style={{ color: myTurn ? "#6ee7b7" : theme.muted }}>{myTurn ? "Your turn" : `Waiting for ${turn.active_seat_id}`}</strong>}
+          {!ended && seatId && <button style={button()} disabled={!canAct}
+            onClick={() => { if (window.confirm("Concede the game? Your opponent wins.")) command("CONCEDE", {}); }}>Concede</button>}
+        </div>
       </div>
+      {!ended && <small style={{ color: theme.muted }}>Massacre points so far: {live.map((sc) => `${sc.seat_id} ${sc.points}`).join(" · ")}
+        {" "}(a win needs at least 8 and a lead of 2 after turn {TURN_LIMIT})</small>}
+      {result && <div role="status" style={{ ...card, display: "grid", gap: 8, border: `2px solid ${theme.accent}` }}>
+        <h3 style={{ margin: 0 }}>{result.winner_seat_id ? `${result.winner_seat_id === seatId ? "You win" : `${result.winner_seat_id} wins`}` : "Draw"}</h3>
+        <span>{result.reason === "turn_limit" && !result.winner_seat_id ? "After six turns each, neither side reached 8 massacre points with a lead of 2."
+          : `Game over: ${reasons[result.reason]}.`} Turns played: {result.turns_played}.</span>
+        <table style={{ borderCollapse: "collapse" }}>
+          <thead><tr>{["Seat", "Heroes", "Hearthguards", "Warriors", "Levies", "Units destroyed", "Total"].map((h) =>
+            <th key={h} style={{ textAlign: "left", padding: "4px 10px", color: theme.muted }}>{h}</th>)}</tr></thead>
+          <tbody>{result.scores.map((sc) => <tr key={sc.seat_id}>
+            {[sc.seat_id, sc.heroes, sc.hearthguards, sc.warriors, sc.levies, sc.destroyed_units].map((v, i) =>
+              <td key={i} style={{ padding: "4px 10px" }}>{v}</td>)}
+            <td style={{ padding: "4px 10px", fontWeight: 700 }}>{sc.points}</td>
+          </tr>)}</tbody>
+        </table>
+        <small style={{ color: theme.muted }}>Points come from enemy losses: 4 per Hero, 1 per Hearthguard, half the Warriors and a third of the Levies (rounded up), and 1 per destroyed unit.</small>
+      </div>}
       {lastError && <div role="alert" style={{ color: "#fda4af", padding: 10, border: "1px solid #fb7185", borderRadius: 6 }}>{lastError}</div>}
 
       {turn && myTurn && step === "roll" && <div style={{ ...card, ...row, justifyContent: "space-between" }}>

@@ -32,7 +32,9 @@ from app.protocol_generated import (
     SagaDeployment,
     SagaDie,
     SagaGame,
+    SagaLoss,
     SagaMelee,
+    SagaResult,
     SagaTerrainPiece,
     SagaTurn,
     SagaUnit,
@@ -60,6 +62,7 @@ from app.rules.saga.recruitment import (
     recruitment_payload,
 )
 from app.rules.saga.melee import MELEE_EVENTS, decide_melee, resume_melee
+from app.rules.saga.scoring import game_over, record_loss
 from app.rules.saga.shooting import (
     COMBAT_COMMANDS,
     COMBAT_EVENTS,
@@ -141,6 +144,9 @@ class SagaState:
     last_combat: Any = None  # SagaCombatResult | SagaMeleeResult
     # A declared charge: (target unit id, suggested placement in move order).
     pending_charge: tuple[str, tuple[Any, ...]] | None = None
+    # End of game (MVP M6): losses per seat and profile, then the final result.
+    ledger: tuple[SagaLoss, ...] = ()
+    result: SagaResult | None = None
 
     def recruited(self, seat_id: str) -> bool:
         return seat_id in self.pools
@@ -172,6 +178,14 @@ class SagaRules:
         )
 
     def decide(self, state: SagaState, command: Command) -> Decision:
+        if command.type == "CONCEDE":
+            if state.phase == "ended":
+                return Rejection("game_over", "The game is already over.")
+            seat = command.actor_player_id
+            other = next(s for s in state.seat_ids if s != seat)
+            return Plan(tuple(game_over(self.pack, state, "concession", other)))
+        if state.phase == "ended":
+            return Rejection("game_over", "The game is over.")
         if command.type == SUBMIT_RECRUITMENT:
             return self._submit_recruitment(state, command)
         if command.type in (
@@ -306,6 +320,14 @@ class SagaRules:
             return replace(state, deployment_stage=event.payload["stage"])
         if event.type in TURN_EVENTS:
             return reduce_turn(state, event)
+        if event.type == "GAME_ENDED":
+            return replace(state, result=event.payload["result"], combat=None, pending_activation=None)
+        if event.type in ("CASUALTIES_REMOVED", "UNIT_DESTROYED"):
+            unit = next(u for u in state.units if u["id"] == event.payload["unit_id"])
+            lost = len(event.payload["figure_ids"]) if event.type == "CASUALTIES_REMOVED" else 0
+            destroyed = 1 if event.type == "UNIT_DESTROYED" else 0
+            ledger = record_loss(state.ledger, unit["seat_id"], unit["profile_id"], lost, destroyed)
+            state = replace(state, ledger=ledger)
         if event.type in COMBAT_EVENTS or event.type in MELEE_EVENTS:
             return reduce_combat(state, event)
         raise ValueError(f"SAGA rules cannot apply {event.type}.")
@@ -663,6 +685,8 @@ def project(state: SagaState) -> SagaGame:
             for t in CLASH_TERRAIN
         ],
         "combat": deepcopy(state.combat),
+        "losses": deepcopy(list(state.ledger)),
+        "result": deepcopy(state.result),
         "last_combat": deepcopy(state.last_combat),
         "terrain_diameters": [
             {"size": size, "min_q": low, "max_q": high} for size, (low, high) in DIAMETERS.items()

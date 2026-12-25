@@ -3,7 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
-  "protocol_version": 8,
+  "protocol_version": 9,
 
   "definitions": {
     "ActivationType": {
@@ -482,7 +482,7 @@
 
     "SagaPhase": {
       "type": "string",
-      "enum": ["recruitment", "deployment", "pregame", "battle"]
+      "enum": ["recruitment", "deployment", "pregame", "battle", "ended"]
     },
 
     "SagaFace": {
@@ -755,9 +755,48 @@
       "additionalProperties": false
     },
 
+    "SagaLoss": {
+      "type": "object",
+      "required": ["seat_id", "profile_id", "figures", "units_destroyed"],
+      "properties": {
+        "seat_id": {"type": "string"},
+        "profile_id": {"type": "string"},
+        "figures": {"type": "integer", "minimum": 0},
+        "units_destroyed": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+
+    "SagaScore": {
+      "type": "object",
+      "required": ["seat_id", "points", "heroes", "hearthguards", "warriors", "levies", "destroyed_units"],
+      "properties": {
+        "seat_id": {"type": "string"},
+        "points": {"type": "integer", "minimum": 0},
+        "heroes": {"type": "integer", "minimum": 0},
+        "hearthguards": {"type": "integer", "minimum": 0},
+        "warriors": {"type": "integer", "minimum": 0},
+        "levies": {"type": "integer", "minimum": 0},
+        "destroyed_units": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+
+    "SagaResult": {
+      "type": "object",
+      "required": ["reason", "winner_seat_id", "turns_played", "scores"],
+      "properties": {
+        "reason": {"type": "string", "enum": ["turn_limit", "no_saga_dice", "concession"]},
+        "winner_seat_id": {"oneOf": [{"type": "string"}, {"type": "null"}]},
+        "turns_played": {"type": "integer", "minimum": 0},
+        "scores": {"type": "array", "items": {"$ref": "#/definitions/SagaScore"}}
+      },
+      "additionalProperties": false
+    },
+
     "SagaGame": {
       "type": "object",
-      "required": ["pack_id", "pack_version", "points", "phase", "pools", "board", "deployment", "turn", "battle_board", "dice", "units", "terrain", "terrain_catalog", "terrain_diameters", "combat", "last_combat"],
+      "required": ["pack_id", "pack_version", "points", "phase", "pools", "board", "deployment", "turn", "battle_board", "dice", "units", "terrain", "terrain_catalog", "terrain_diameters", "combat", "last_combat", "losses", "result"],
       "properties": {
         "pack_id": {"type": "string"},
         "pack_version": {"type": "string"},
@@ -772,6 +811,8 @@
         "terrain_catalog": {"type": "array", "items": {"$ref": "#/definitions/SagaTerrainType"}},
         "terrain_diameters": {"type": "array", "items": {"$ref": "#/definitions/SagaTerrainDiameter"}},
         "combat": {"oneOf": [{"$ref": "#/definitions/SagaCombat"}, {"$ref": "#/definitions/SagaMelee"}, {"type": "null"}]},
+        "losses": {"type": "array", "items": {"$ref": "#/definitions/SagaLoss"}},
+        "result": {"oneOf": [{"$ref": "#/definitions/SagaResult"}, {"type": "null"}]},
         "last_combat": {"oneOf": [{"$ref": "#/definitions/SagaCombatResult"}, {"$ref": "#/definitions/SagaMeleeResult"}, {"type": "null"}]},
         "units": {"type": "array", "items": {"$ref": "#/definitions/SagaUnit"}},
         "pools": {
@@ -1070,6 +1111,10 @@
     },
 
     "DECLINE_TERRAIN": {
+      "payload": {"type": "object", "required": [], "properties": {}, "additionalProperties": false}
+    },
+
+    "CONCEDE": {
       "payload": {"type": "object", "required": [], "properties": {}, "additionalProperties": false}
     },
 
@@ -1956,6 +2001,14 @@
           "unit_id": {"type": "string"},
           "figures": {"type": "array", "items": {"$ref": "#/definitions/FigureMove"}}
         },
+        "additionalProperties": false
+      }
+    },
+
+    "GAME_ENDED": {
+      "payload": {
+        "type": "object", "required": ["result"],
+        "properties": {"result": {"$ref": "#/definitions/SagaResult"}},
         "additionalProperties": false
       }
     },

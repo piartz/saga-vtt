@@ -24,6 +24,7 @@ from app.rules.packs import saga_dice
 from app.rules.packs.models import BoardAbility, Pack
 from app.rules.saga.movement import circles, manoeuvre_problem, movement_problem, obstacles
 from app.rules.saga.melee import charge_problem, start_melee, suggest_charge
+from app.rules.saga.scoring import TURN_LIMIT, game_over
 from app.rules.saga.shooting import start_shooting
 from app.rules.saga.terrain import end_fatigue
 
@@ -111,6 +112,17 @@ def turn_started(pack: Pack, state: SagaState, number: int, seat_id: str) -> Dom
     return DomainEvent(
         "TURN_STARTED", {"turn": number, "seat_id": seat_id, "dice_to_roll": to_roll}
     )
+
+
+def next_turn(pack: Pack, state: SagaState, number: int, seat_id: str) -> list[DomainEvent]:
+    """Start a player turn, unless the game ends first: after six turns each, or when the warband
+    about to play generates no SAGA dice (its opponent wins; p.49)."""
+    if number > TURN_LIMIT:
+        return game_over(pack, state, "turn_limit", None)
+    if generated_dice(pack, state.units, seat_id) == 0:
+        other = next(s for s in state.seat_ids if s != seat_id)
+        return game_over(pack, state, "no_saga_dice", other)
+    return [turn_started(pack, state, number, seat_id)]
 
 
 def second_seat(state: SagaState) -> str:
@@ -242,7 +254,7 @@ def _end_orders(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decisi
             (
                 DomainEvent("ORDERS_ENDED", {"seat_id": seat, "returned_die_ids": []}, seat),
                 DomainEvent("PHASE_CHANGED", {"phase": "battle"}),
-                turn_started(pack, state, 1, state.first_seat_id),
+                *next_turn(pack, state, 1, state.first_seat_id),
             )
         )
     return Plan(
@@ -451,7 +463,7 @@ def _move_unit(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decisio
 
 def _end_turn(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision:
     other = next(s for s in state.seat_ids if s != seat)
-    return Plan((turn_started(pack, state, state.turn_number + 1, other),))
+    return Plan(tuple(next_turn(pack, state, state.turn_number + 1, other)))
 
 
 def _fatigue(unit: SagaUnit, fatigue: int, reason: str) -> DomainEvent:

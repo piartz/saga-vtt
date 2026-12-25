@@ -129,8 +129,8 @@
       }
     ],
     "decisions": [],
-    "implementation_paths": ["services/api/app/rules/saga/turns.py", "services/api/app/rules/saga/__init__.py", "apps/web/src/ui/sagaView.ts"],
-    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs"]
+    "implementation_paths": ["services/api/app/rules/saga/turns.py", "services/api/app/rules/saga/__init__.py", "apps/web/src/ui/sagaView.ts", "services/api/app/rules/saga/scoring.py"],
+    "test_paths": ["services/api/tests/test_turns.py", "apps/web/tests/battle.test.mjs", "services/api/tests/test_end_of_game.py"]
   },
   {
     "id": "R09",
@@ -319,8 +319,8 @@
       }
     ],
     "decisions": [],
-    "implementation_paths": ["services/api/app/rules/saga/shooting.py", "apps/web/src/ui/sagaView.ts", "services/api/app/rules/saga/melee.py", "apps/web/src/ui/CombatPanel.tsx"],
-    "test_paths": ["services/api/tests/test_shooting.py", "apps/web/tests/shooting.test.mjs", "services/api/tests/test_melee.py", "apps/web/tests/melee.test.mjs"]
+    "implementation_paths": ["services/api/app/rules/saga/shooting.py", "apps/web/src/ui/sagaView.ts", "services/api/app/rules/saga/melee.py", "apps/web/src/ui/CombatPanel.tsx", "services/api/app/rules/saga/scoring.py"],
+    "test_paths": ["services/api/tests/test_shooting.py", "apps/web/tests/shooting.test.mjs", "services/api/tests/test_melee.py", "apps/web/tests/melee.test.mjs", "services/api/tests/test_end_of_game.py", "apps/web/tests/end.test.mjs"]
   },
   {
     "id": "R21",
@@ -382,7 +382,7 @@
     "id": "R25",
     "title": "End game and scoring",
     "kind": "core_rule",
-    "status": "planned",
+    "status": "in_progress",
     "packages": ["P13"],
     "sources": [
       {
@@ -390,7 +390,9 @@
         "pages": [9, 49]
       }
     ],
-    "decisions": ["D15"]
+    "decisions": ["D15"],
+    "implementation_paths": ["services/api/app/rules/saga/scoring.py", "services/api/app/rules/saga/turns.py", "apps/web/src/ui/SagaBattle.tsx", "apps/web/src/ui/scoring.ts"],
+    "test_paths": ["services/api/tests/test_end_of_game.py", "apps/web/tests/end.test.mjs"]
   },
   {
     "id": "R26",
