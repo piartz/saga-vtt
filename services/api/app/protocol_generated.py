@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 11
+PROTOCOL_VERSION = 12
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -158,6 +158,10 @@ class SagaDie(TypedDict):
     ability_id: str | None
 
 SagaActivationAction = Literal["move", "rest", "manoeuvre", "shoot", "charge"]
+class FreeGrant(TypedDict):
+    rule_id: Literal["determination", "we_obey"]
+    source_unit_id: str
+
 SagaCover = Literal["none", "light", "solid"]
 class SagaCombat(TypedDict):
     kind: Literal["shooting"]
@@ -272,6 +276,7 @@ class SagaTurn(TypedDict):
     dice_to_roll: int
     pending_activation: PendingActivation | None
     pending_response: PendingResponse | None
+    grants_used: List[FreeGrant]
 
 SagaTerrainSize = Literal["small", "large"]
 class SagaTerrainType(TypedDict):
@@ -443,6 +448,7 @@ class ACTIVATE_UNITPayload(TypedDict):
     action: SagaActivationAction
     die_id: str | None
     target_unit_id: NotRequired[str | None]
+    grant: NotRequired[FreeGrant | None]
 
 class TRIGGER_COMBAT_ABILITYPayload(TypedDict):
     die_id: str
@@ -772,6 +778,7 @@ class UNIT_ACTIVATEDPayload(TypedDict):
     action: SagaActivationAction
     die_id: str | None
     ability_id: str | None
+    grant: FreeGrant | None
 
 class UNIT_MOVEDPayload(TypedDict):
     unit_id: str
@@ -795,7 +802,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 11,
+    "protocol_version": 12,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -1620,6 +1627,27 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "charge"
             ]
         },
+        "FreeGrant": {
+            "type": "object",
+            "description": "A free activation from a special rule (P11.1): Determination activates the unit that has it; We Obey activates another friendly unit within S.",
+            "required": [
+                "rule_id",
+                "source_unit_id"
+            ],
+            "properties": {
+                "rule_id": {
+                    "type": "string",
+                    "enum": [
+                        "determination",
+                        "we_obey"
+                    ]
+                },
+                "source_unit_id": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": False
+        },
         "SagaCover": {
             "type": "string",
             "enum": [
@@ -2280,7 +2308,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "step",
                 "dice_to_roll",
                 "pending_activation",
-                "pending_response"
+                "pending_response",
+                "grants_used"
             ],
             "properties": {
                 "number": {
@@ -2322,6 +2351,12 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                             "type": "null"
                         }
                     ]
+                },
+                "grants_used": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/FreeGrant"
+                    }
                 }
             },
             "additionalProperties": False
@@ -3151,6 +3186,16 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "oneOf": [
                             {
                                 "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "grant": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/definitions/FreeGrant"
                             },
                             {
                                 "type": "null"
@@ -4797,7 +4842,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "unit_id",
                     "action",
                     "die_id",
-                    "ability_id"
+                    "ability_id",
+                    "grant"
                 ],
                 "properties": {
                     "seat_id": {
@@ -4823,6 +4869,16 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "oneOf": [
                             {
                                 "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "grant": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/definitions/FreeGrant"
                             },
                             {
                                 "type": "null"

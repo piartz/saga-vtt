@@ -3,7 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
-  "protocol_version": 11,
+  "protocol_version": 12,
 
   "definitions": {
     "ActivationType": {
@@ -537,6 +537,17 @@
       "enum": ["move", "rest", "manoeuvre", "shoot", "charge"]
     },
 
+    "FreeGrant": {
+      "type": "object",
+      "description": "A free activation from a special rule (P11.1): Determination activates the unit that has it; We Obey activates another friendly unit within S.",
+      "required": ["rule_id", "source_unit_id"],
+      "properties": {
+        "rule_id": {"type": "string", "enum": ["determination", "we_obey"]},
+        "source_unit_id": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+
     "SagaCover": {
       "type": "string",
       "enum": ["none", "light", "solid"]
@@ -714,14 +725,15 @@
 
     "SagaTurn": {
       "type": "object",
-      "required": ["number", "active_seat_id", "step", "dice_to_roll", "pending_activation", "pending_response"],
+      "required": ["number", "active_seat_id", "step", "dice_to_roll", "pending_activation", "pending_response", "grants_used"],
       "properties": {
         "number": {"type": "integer", "minimum": 0},
         "active_seat_id": {"type": "string"},
         "step": {"type": "string", "enum": ["roll", "orders", "activation"]},
         "dice_to_roll": {"type": "integer", "minimum": 0, "maximum": 8},
         "pending_activation": {"oneOf": [{"$ref": "#/definitions/PendingActivation"}, {"type": "null"}]},
-        "pending_response": {"oneOf": [{"$ref": "#/definitions/PendingResponse"}, {"type": "null"}]}
+        "pending_response": {"oneOf": [{"$ref": "#/definitions/PendingResponse"}, {"type": "null"}]},
+        "grants_used": {"type": "array", "items": {"$ref": "#/definitions/FreeGrant"}}
       },
       "additionalProperties": false
     },
@@ -1180,7 +1192,8 @@
           "unit_id": {"type": "string"},
           "action": {"$ref": "#/definitions/SagaActivationAction"},
           "die_id": {"oneOf": [{"type": "string"}, {"type": "null"}]},
-          "target_unit_id": {"oneOf": [{"type": "string"}, {"type": "null"}]}
+          "target_unit_id": {"oneOf": [{"type": "string"}, {"type": "null"}]},
+          "grant": {"oneOf": [{"$ref": "#/definitions/FreeGrant"}, {"type": "null"}]}
         },
         "additionalProperties": false
       }
@@ -2195,13 +2208,14 @@
     "UNIT_ACTIVATED": {
       "payload": {
         "type": "object",
-        "required": ["seat_id", "unit_id", "action", "die_id", "ability_id"],
+        "required": ["seat_id", "unit_id", "action", "die_id", "ability_id", "grant"],
         "properties": {
           "seat_id": {"type": "string"},
           "unit_id": {"type": "string"},
           "action": {"$ref": "#/definitions/SagaActivationAction"},
           "die_id": {"oneOf": [{"type": "string"}, {"type": "null"}]},
-          "ability_id": {"oneOf": [{"type": "string"}, {"type": "null"}]}
+          "ability_id": {"oneOf": [{"type": "string"}, {"type": "null"}]},
+          "grant": {"oneOf": [{"$ref": "#/definitions/FreeGrant"}, {"type": "null"}]}
         },
         "additionalProperties": false
       }

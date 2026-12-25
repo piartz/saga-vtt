@@ -1,5 +1,5 @@
 // Local move previews only. The server validates paths, gaps, and the final formation on Move.
-import type { FigurePosition, SagaDie, SagaGame, SagaUnit } from "../protocol.generated";
+import type { FigurePosition, FreeGrant, SagaDie, SagaGame, SagaUnit } from "../protocol.generated";
 import { cohesionLinks, inReach, referenceFigure } from "./deploymentDraft";
 import { moveSlowed } from "./terrainDraft";
 
@@ -15,6 +15,29 @@ export function payableAbilities(game: SagaGame, die: SagaDie): string[] {
   return game.battle_board.abilities
     .filter((a) => a.costs.some((cost) => cost.length === 1 && cost[0] === face))
     .map((a) => a.id);
+}
+
+const EXHAUSTED = 3;
+
+/** Some figure of ``a`` within ``distance`` of some figure of ``b``, base edge to edge. */
+function within(a: SagaUnit, b: SagaUnit, distance: number): boolean {
+  return a.figures.some((f) => b.figures.some((g) => inReach(f, g, distance + f.radius_q + g.radius_q)));
+}
+
+/**
+ * Free activations a special rule offers ``unit`` this turn (P11.1): Determination for the unit
+ * that has it, We Obey from another non-exhausted friendly unit within S (I05). Once per turn each.
+ */
+export function freeGrants(game: SagaGame, unit: SagaUnit, rulesByProfile: Record<string, string[]>): FreeGrant[] {
+  const used = new Set((game.turn?.grants_used ?? []).map((g) => `${g.source_unit_id}:${g.rule_id}`));
+  const has = (u: SagaUnit, rule: string) => (rulesByProfile[u.profile_id] ?? []).includes(rule) && !used.has(`${u.id}:${rule}`);
+  const grants: FreeGrant[] = [];
+  if (has(unit, "determination")) grants.push({ rule_id: "determination", source_unit_id: unit.id });
+  for (const source of game.units) {
+    if (source.seat_id === unit.seat_id && source.id !== unit.id && source.fatigue < EXHAUSTED && has(source, "we_obey")
+      && within(source, unit, 4 * game.board.q_per_inch)) grants.push({ rule_id: "we_obey", source_unit_id: source.id });
+  }
+  return grants;
 }
 
 /** Units of the seat that the die's Activation ability may activate (troop class by profile id). */

@@ -318,7 +318,7 @@ Terrain in play: a figure is in a piece when any part of its base is inside it. 
 
 After deployment the second player places three pregame SAGA dice (turn 0), then player turns alternate from the first player (turn 1, 2, ...). Each seat owns eight dice with IDs `<seat>/die/1..8`.
 
-- `game.turn` is `null` until pregame, then `{number, active_seat_id, step, dice_to_roll, pending_activation, pending_response}`. `step` is `roll` (start of Orders), `orders`, or `activation`. `dice_to_roll` is 3 in pregame, otherwise the dice the active warband generates (Warlord and each Hearthguards unit 1; Warriors 1 with 4+ figures; Levies 1 with 6+ figures; at most 8). `pending_activation` is `{unit_id, action: "move"|"manoeuvre"|"charge", target_unit_id, suggested_figures, reduced}` between an activation and its move or charge (`reduced`: the opponent limited it to S). `pending_response` is the open fatigue window below, or `null`.
+- `game.turn` is `null` until pregame, then `{number, active_seat_id, step, dice_to_roll, pending_activation, pending_response, grants_used}`. `step` is `roll` (start of Orders), `orders`, or `activation`. `dice_to_roll` is 3 in pregame, otherwise the dice the active warband generates (Warlord and each Hearthguards unit 1; Warriors 1 with 4+ figures; Levies 1 with 6+ figures; at most 8). `pending_activation` is `{unit_id, action: "move"|"manoeuvre"|"charge", target_unit_id, suggested_figures, reduced}` between an activation and its move or charge (`reduced`: the opponent limited it to S). `pending_response` is the open fatigue window below, or `null`.
 - `game.dice[]`: `{id, seat_id, state, value, ability_id}`; `state` is `available` (neither thrown nor on the board), `inactive` (rolled this Orders phase, not placed), or `placed` (on `ability_id`). Both boards are public.
 - `game.battle_board`: the pack's board, `faces` (d6 result 1..6 → `normal`/`uncommon`/`rare`) and `abilities[]` (`id`, `name`, `timings`, `costs` as alternative face lists, `troop_classes`).
 - Units carry `fatigue` (0..3; 3 is exhausted), `activations_this_turn`, and `move_charge_shoot_this_turn`. Turn start resets both counters for every unit; fatigue and placed dice persist.
@@ -345,6 +345,15 @@ When a unit is activated, the opponent may spend its fatigue before it acts (pp.
   - `cancel`: `FATIGUE_CHANGED {reason:"used_by_enemy"}` (minus two), then `ACTIVATION_CANCELLED {unit_id, action, reason:"fatigue"}`. The die stays spent, and nothing is counted: no activation, no repeated-activation fatigue, and a cancelled rest still leaves the unit free to rest.
   - `reduce`: `FATIGUE_CHANGED {reason:"used_by_enemy"}` (minus one) and `ACTIVATION_REDUCED {unit_id}`; `pending_activation.reduced` becomes true and every figure moves at most S. A charge is planned again within S (`CHARGE_DECLARED`), or cancelled with `ACTIVATION_CANCELLED {reason:"out_of_reach"}` when no figure can reach the target any more.
 - Errors: `no_response_pending`, `opponent_only`, `not_enough_fatigue`, `cannot_reduce`.
+
+### SAGA Warlord rules (P11.1)
+
+- `ACTIVATE_UNIT {..., die_id: null, grant: {rule_id, source_unit_id}}` takes a free activation of any kind (not a manoeuvre, which is free anyway) from a special rule instead of a die:
+  - `determination`: the activated unit is the source and has Determination.
+  - `we_obey`: the source is another friendly unit with We Obey (I05), not exhausted, within S of the activated unit (base edge to base edge).
+- Each source can use each rule once per player turn. `UNIT_ACTIVATED` carries the `grant` (or `null`), and `turn.grants_used` lists the grants used this turn. A grant stays used even when the opponent cancels the activation (p.31). Otherwise a free activation is an ordinary activation: it counts for repeated-activation fatigue and opens the fatigue window above. Refusal: `invalid_grant` (rule missing, already used, out of S, exhausted source, a die given as well).
+- Pride (p.36): a unit with Pride (the Warlord) charging a unit that is not a Hero is refused with `pride` while a charge on an enemy Hero is possible.
+- Presence counts a Hero as four figures for Saga abilities only (Q04). No generic battle-board ability counts figures, so it changes nothing yet.
 
 ### SAGA shooting (MVP M5a)
 
@@ -413,3 +422,4 @@ The protocol version lives in `schemas/protocol.json` (`protocol_version`, curre
 - Version 9 adds the end of game: the `ended` phase, `game.losses`, `game.result`, `CONCEDE`, and `GAME_ENDED`. Start a fresh development room.
 - Version 10 adds close ranks: the `close_ranks` melee step, `combat.closed_ranks`, `CLOSE_RANKS`, and `RANKS_DECIDED`. Start a fresh development room.
 - Version 11 adds the opponent's fatigue response on activation: `turn.pending_response`, `pending_activation.reduced`, `RESPOND_TO_ACTIVATION`, and the `ACTIVATION_RESPONSE_OFFERED`/`ACCEPTED`/`REDUCED`/`CANCELLED` events. Start a fresh development room.
+- Version 12 adds the Warlord's free activations: `FreeGrant`, `ACTIVATE_UNIT.grant`, `UNIT_ACTIVATED.grant`, and `turn.grants_used`. Start a fresh development room.

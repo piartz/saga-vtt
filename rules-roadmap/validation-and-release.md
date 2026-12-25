@@ -36,7 +36,7 @@ Use property/stateful tests where these invariants explore meaningful command se
 
 ## High-value regression examples
 
-All examples below are original test arrangements. `services/api/app/rules/provenance/data/regression_cases.json` gives stable IDs (RC01-RC18) to the cases that pin down owner rulings and source interpretations; every owner ruling and recorded interpretation must have at least one, with test paths once verified. The Warrior-archer example uses a CORE-2022 equipment fixture outside the selectable generic pack (which has no Warrior bow option); its base Warrior profile is shared with that pack. Script RNG through a server test adapter; never add a production command that accepts desired rolls.
+All examples below are original test arrangements. `services/api/app/rules/provenance/data/regression_cases.json` gives stable IDs (RC01-RC19) to the cases that pin down owner rulings and source interpretations; every owner ruling and recorded interpretation must have at least one, with test paths once verified. The Warrior-archer example uses a CORE-2022 equipment fixture outside the selectable generic pack (which has no Warrior bow option); its base Warrior profile is shared with that pack. Script RNG through a server test adapter; never add a production command that accepts desired rolls.
 
 | Area | Test fixture and expected assertion |
 | --- | --- |
@@ -77,6 +77,7 @@ All examples below are original test arrangements. `services/api/app/rules/prove
 | Content readiness | A valid generic roster can be previewed before all mechanics exist, but enforced start fails while Resilience, required equipment behavior, board costs, or selected scenario capabilities are missing. No incomplete rule is silently ignored. |
 | Formation radius | A symmetric chain whose end bases touch the inside of the middle figure's S circle (M when mounted) passes; one quantum further fails, as do ends that only base-edge measurement would admit (I03). VS chain gaps stay base edge to base edge. |
 | Warlord destruction bonus | Slaying the enemy Warlord scores 4 for the Hero plus 1 for its destroyed unit (I04); the same losses split across turns score once. |
+| We Obey target | A friendly unit within S gets a free activation once per turn; a unit just beyond S, the Warlord itself (I05), a second use, and an exhausted Warlord are refused. A cancelled grant is still spent. |
 
 ## Network, security, and recovery cases
 

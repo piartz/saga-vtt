@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
-import type { CommandType, FigurePosition, SagaDie, SagaGame, SagaUnit } from "../protocol.generated";
+import type { CommandType, FigurePosition, FreeGrant, SagaDie, SagaGame, SagaUnit } from "../protocol.generated";
 import { cohesionLinks, dragFormation, referenceFigure, resetFormation } from "./deploymentDraft";
 import type { Point } from "./deploymentDraft";
-import { activatableUnits, faceOf, isMounted, moveHint, payableAbilities } from "./movementDraft";
+import { activatableUnits, faceOf, freeGrants, isMounted, moveHint, payableAbilities } from "./movementDraft";
 import { TerrainLayer } from "./TerrainLayer";
 import { casualtyChooser, CombatPanel } from "./CombatPanel";
 import { massacrePoints, TURN_LIMIT } from "./scoring";
@@ -22,7 +22,10 @@ type Props = {
   lastError: string | null;
   command: (type: CommandType, payload: unknown) => void;
 };
-type Selection = { key: string; dieId: string | null; unitId: string | null; reclaim: string[]; aiming?: "shoot" | "charge" | null };
+type Selection = {
+  key: string; dieId: string | null; unitId: string | null; reclaim: string[]; aiming?: "shoot" | "charge" | null;
+  grant?: FreeGrant | null;
+};
 type Drag = { pointerId: number; figureIndex: number | null; origin: Point; original: FigurePosition[] };
 
 const NAMES: Record<string, string> = { warlord: "Warlord", hearthguards: "Hearthguards", warriors: "Warriors", levies: "Levies" };
@@ -31,6 +34,7 @@ const FACE_COLORS: Record<string, string> = { normal: "#cbd5e1", uncommon: "#7dd
 const FACE_MARKS: Record<string, string> = { normal: "N", uncommon: "U", rare: "R" };
 const SEAT_COLORS: Record<string, string> = { "seat-1": "#60a5fa", "seat-2": "#fb923c" };
 const EXHAUSTED = 3;
+const GRANT_NAMES: Record<FreeGrant["rule_id"], string> = { determination: "Determination", we_obey: "We Obey" };
 const RESPONSE_ACTIONS: Record<string, string> = { move: "move", manoeuvre: "manoeuvre", charge: "charge", shoot: "shoot at", rest: "rest" };
 
 function dieNumber(die: SagaDie): number {
@@ -39,6 +43,7 @@ function dieNumber(die: SagaDie): number {
 
 export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError, command }: Props) {
   const [troopClasses, setTroopClasses] = useState<Record<string, string>>({});
+  const [rulesByProfile, setRulesByProfile] = useState<Record<string, string[]>>({});
   const [ranged, setRanged] = useState<Set<string>>(new Set());
   const [picked, setPicked] = useState<{ key: string; ids: string[] } | null>(null);
   const [selection, setSelection] = useState<Selection>({ key: "", dieId: null, unitId: null, reclaim: [] });
@@ -53,11 +58,12 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
     fetch(`${apiBaseUrl}/rules/packs/${game.pack_id}/${game.pack_version}`, { signal: controller.signal })
       .then((r) => r.json())
       .then((data: {
-        profiles: { id: string; troop_class: string }[];
+        profiles: { id: string; troop_class: string; special_rule_ids: string[] }[];
         loadouts: { id: string; equipment_ids: string[] }[];
         equipment: { id: string; ranged_range: string | null }[];
       }) => {
         setTroopClasses(Object.fromEntries(data.profiles.map((p) => [p.id, p.troop_class])));
+        setRulesByProfile(Object.fromEntries(data.profiles.map((p) => [p.id, p.special_rule_ids])));
         const shootingGear = new Set(data.equipment.filter((e) => e.ranged_range).map((e) => e.id));
         setRanged(new Set(data.loadouts.filter((l) => l.equipment_ids.some((e) => shootingGear.has(e))).map((l) => l.id)));
       })
@@ -101,6 +107,10 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const eligible = new Set(step === "activation" && !pending && selectedDie?.state === "placed"
     ? activatableUnits(game, selectedDie, seatId, troopClasses).map((u) => u.id) : []);
   const selectedAbility = game.battle_board.abilities.find((a) => a.id === selectedDie?.ability_id);
+  // Free activations from Determination or We Obey (P11.1); a used one drops out of the list.
+  const grants = step === "activation" && !pending && !response && selectedUnit && selectedUnit.seat_id === seatId
+    ? freeGrants(game, selectedUnit, rulesByProfile) : [];
+  const chosenGrant = grants.find((g) => g.rule_id === sel.grant?.rule_id && g.source_unit_id === sel.grant?.source_unit_id) ?? null;
   const hint = pendingUnit && positions && !charging ? moveHint(game, pendingUnit, positions, reduced) : null;
   const slowed = !!pendingUnit && !!positions && moveSlowed(game, pendingUnit.figures, positions, pendingUnit.figures[0].radius_q);
   const allowanceInches = slowed || reduced ? 4 : pendingUnit && isMounted(game, pendingUnit) ? 12 : 6;
@@ -117,7 +127,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
     if (step === "roll" && die.state === "placed") {
       select({ reclaim: sel.reclaim.includes(die.id) ? sel.reclaim.filter((id) => id !== die.id) : [...sel.reclaim, die.id] });
     } else if (die.state !== "available") {
-      select({ dieId: sel.dieId === die.id ? null : die.id });
+      select({ dieId: sel.dieId === die.id ? null : die.id, grant: null });
     }
   }
 
@@ -128,17 +138,21 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   }
 
   function activate(unit: SagaUnit, action: "move" | "rest" | "manoeuvre") {
-    command("ACTIVATE_UNIT", { unit_id: unit.id, action, die_id: action === "manoeuvre" ? null : selectedDie?.id ?? null });
+    const grant = action === "manoeuvre" ? null : chosenGrant;
+    command("ACTIVATE_UNIT", { unit_id: unit.id, action, die_id: action === "manoeuvre" || grant ? null : selectedDie?.id ?? null, grant });
   }
 
   function clickUnit(unit: SagaUnit) {
     if (pending || combat || response) return;
     if (sel.aiming && selectedUnit && unit.seat_id !== seatId) {
-      command("ACTIVATE_UNIT", { unit_id: selectedUnit.id, action: sel.aiming, die_id: selectedDie?.id ?? null, target_unit_id: unit.id });
+      command("ACTIVATE_UNIT", {
+        unit_id: selectedUnit.id, action: sel.aiming, die_id: chosenGrant ? null : selectedDie?.id ?? null, target_unit_id: unit.id,
+        grant: chosenGrant,
+      });
       select({ aiming: null });
       return;
     }
-    select({ unitId: unit.id, aiming: null });
+    select({ unitId: unit.id, aiming: null, grant: unit.id === sel.unitId ? sel.grant : null });
   }
 
   // Combat (MVP M5): both seats see the shooting or melee; whoever has the opportunity acts.
@@ -308,11 +322,20 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
       {myTurn && step === "activation" && !pending && !combat && !response && <div style={{ ...card, display: "grid", gap: 8 }}>
         <span>{sel.aiming === "shoot" ? "Click the enemy unit to shoot at. Figures without range or sight do not shoot."
           : sel.aiming === "charge" ? "Click the enemy unit to charge; the server suggests a placement you can adjust."
+          : chosenGrant ? `Free activation from ${GRANT_NAMES[chosenGrant.rule_id]}: move, charge, rest, or shoot.`
           : selectedDie ? eligible.size ? "Choose a highlighted unit, then move, charge, rest, or shoot."
-          : "That die cannot activate one of your units." : "Select a die on an Activation ability, or select a unit to manoeuvre."}</span>
+          : "That die cannot activate one of your units."
+          : grants.length ? "Use a free activation, or select a die on an Activation ability."
+          : "Select a die on an Activation ability, or select a unit to manoeuvre."}</span>
         {selectedUnit && selectedUnit.seat_id === seatId && <div style={row}>
           <strong>{NAMES[selectedUnit.profile_id]} · unit {selectedUnit.id.split("/").at(-1)}</strong>
-          {eligible.has(selectedUnit.id) && <>
+          {grants.map((g) => {
+            const chosen = g === chosenGrant;
+            return <button key={g.rule_id} style={button(chosen)} aria-pressed={chosen} disabled={!active}
+              onClick={() => select({ grant: chosen ? null : g, dieId: null, aiming: null })}>
+              Free: {GRANT_NAMES[g.rule_id]}</button>;
+          })}
+          {(eligible.has(selectedUnit.id) || chosenGrant) && <>
             <button style={button(true)} disabled={!active || selectedUnit.fatigue >= EXHAUSTED} onClick={() => activate(selectedUnit, "move")}>Move</button>
             <button style={button()} disabled={!active || selectedUnit.activations_this_turn > 0} onClick={() => activate(selectedUnit, "rest")}>Rest</button>
             <button style={button(sel.aiming === "charge")} disabled={!active || selectedUnit.fatigue >= EXHAUSTED}

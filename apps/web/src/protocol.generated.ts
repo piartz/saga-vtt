@@ -5,7 +5,7 @@
  * Run 'pnpm generate-types' to regenerate
  */
 
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
 export type ActivationType = "move" | "charge" | "shoot" | "rest";
 
@@ -187,6 +187,11 @@ export interface SagaDie {
 
 export type SagaActivationAction = "move" | "rest" | "manoeuvre" | "shoot" | "charge";
 
+export interface FreeGrant {
+  rule_id: "determination" | "we_obey";
+  source_unit_id: string;
+}
+
 export type SagaCover = "none" | "light" | "solid";
 
 export interface SagaCombat {
@@ -312,6 +317,7 @@ export interface SagaTurn {
   dice_to_roll: number;
   pending_activation: PendingActivation | null;
   pending_response: PendingResponse | null;
+  grants_used: FreeGrant[];
 }
 
 export type SagaTerrainSize = "small" | "large";
@@ -502,6 +508,7 @@ export type ACTIVATE_UNITPayload = {
   action: SagaActivationAction;
   die_id: string | null;
   target_unit_id?: string | null;
+  grant?: FreeGrant | null;
 };
 
 export type TRIGGER_COMBAT_ABILITYPayload = {
@@ -913,6 +920,7 @@ export type UNIT_ACTIVATEDPayload = {
   action: SagaActivationAction;
   die_id: string | null;
   ability_id: string | null;
+  grant: FreeGrant | null;
 };
 
 export type UNIT_MOVEDPayload = {

@@ -22,6 +22,7 @@ from app.geometry import Circle
 from app.protocol_generated import SagaDie, SagaUnit
 from app.rules.packs import saga_dice
 from app.rules.packs.models import BoardAbility, Pack
+from app.rules.saga.deployment import BANDS
 from app.rules.saga.movement import circles, manoeuvre_problem, movement_problem, obstacles
 from app.rules.saga.melee import charge_problem, start_melee, suggest_charge
 from app.rules.saga.scoring import TURN_LIMIT, game_over
@@ -283,10 +284,17 @@ def _activate(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision
         return Rejection("invalid_unit", "Choose one of your units on the battlefield.")
     action = payload["action"]
     die_id = payload.get("die_id")
+    grant = payload.get("grant")
     ability: BoardAbility | None = None
     if action == "manoeuvre":
-        if die_id is not None:
+        if die_id is not None or grant is not None:
             return Rejection("invalid_die", "A manoeuvre is a free activation; it costs no die.")
+    elif grant is not None:
+        if die_id is not None:
+            return Rejection("invalid_grant", "A free activation spends no die.")
+        problem = _grant_problem(pack, state, unit, grant)
+        if problem:
+            return Rejection("invalid_grant", problem)
     else:
         die = _own_die(state, seat, die_id, "placed") if die_id is not None else None
         ability = _ability(pack, die["ability_id"]) if die else None
@@ -331,6 +339,7 @@ def _activate(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision
                 "action": action,
                 "die_id": die_id,
                 "ability_id": ability.id if ability else None,
+                "grant": dict(grant) if grant is not None else None,
             },
             seat,
         )
@@ -352,6 +361,46 @@ def _activate(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision
         events.append(DomainEvent("ACTIVATION_RESPONSE_OFFERED", {"response": response}, seat))
         return Plan(tuple(events))
     return Plan((*events, *_proceed(unit, action, started)))
+
+
+def special_rules(pack: Pack, unit: SagaUnit) -> tuple[str, ...]:
+    return next(p.special_rule_ids for p in pack.profiles if p.id == unit["profile_id"])
+
+
+def within(a: SagaUnit, b: SagaUnit, distance: int) -> bool:
+    """Some figure of ``a`` is within ``distance`` of some figure of ``b``, base edge to edge."""
+    return any(
+        (f["x_q"] - g["x_q"]) ** 2 + (f["y_q"] - g["y_q"]) ** 2
+        <= (distance + f["radius_q"] + g["radius_q"]) ** 2
+        for f in a["figures"]
+        for g in b["figures"]
+    )
+
+
+RULE_NAMES = {"determination": "Determination", "we_obey": "We Obey"}
+
+
+def _grant_problem(pack: Pack, state: SagaState, unit: SagaUnit, grant: Any) -> str | None:
+    """Why a free activation from a special rule is not available (pp.36, 44), or None."""
+    rule = grant["rule_id"]
+    name = RULE_NAMES[rule]
+    source = next((u for u in state.units if u["id"] == grant["source_unit_id"]), None)
+    if source is None or source["seat_id"] != unit["seat_id"]:
+        return f"Choose one of your units with {name}."
+    if rule not in special_rules(pack, source):
+        return f"That unit does not have {name}."
+    if (source["id"], rule) in state.grants_used:
+        return f"{name} can only be used once per turn."
+    if rule == "determination" and source["id"] != unit["id"]:
+        return "Determination only activates the unit that has it."
+    if rule == "we_obey":
+        if source["id"] == unit["id"]:
+            return "We Obey activates another friendly unit (I05)."
+        if source["fatigue"] >= EXHAUSTION:
+            return "An exhausted unit cannot use We Obey."
+        if not within(source, unit, BANDS["S"]):
+            return "We Obey only reaches a friendly unit within S."
+    return None
 
 
 def _proceed(unit: SagaUnit, action: str, started: Any) -> list[DomainEvent]:
@@ -423,12 +472,27 @@ def _declare_charge(
     if target is None or target["seat_id"] == unit["seat_id"]:
         return Rejection("invalid_target", "Choose an enemy unit to charge.")
     mounted = "horse" in next(i for i in pack.loadouts if i.id == unit["loadout_id"]).equipment_ids
-    others = [
-        o for o in obstacles(pack, state.units, unit) if set(o.figures) != set(circles(target))
-    ]
-    suggestion = suggest_charge(
-        unit["figures"], mounted, circles(target), others, state.terrain, reduced
-    )
+
+    def suggest(enemy: SagaUnit) -> list[Any] | None:
+        others = [
+            o for o in obstacles(pack, state.units, unit) if set(o.figures) != set(circles(enemy))
+        ]
+        return suggest_charge(
+            unit["figures"], mounted, circles(enemy), others, state.terrain, reduced
+        )
+
+    if "pride" in special_rules(pack, unit) and not _is_hero(pack, target):
+        # Pride (p.36): an enemy Hero within reach must be charged instead. "Within range" means
+        # a charge on it is possible (rules-coverage R21: a reachable enemy Hero).
+        reach = BANDS["S"] if reduced else BANDS["L"] if mounted else BANDS["M"]
+        heroes = [
+            u
+            for u in state.units
+            if u["seat_id"] != unit["seat_id"] and _is_hero(pack, u) and within(unit, u, reach)
+        ]
+        if any(suggest(hero) is not None for hero in heroes):
+            return Rejection("pride", "Pride: an enemy Hero is within reach, so charge the Hero.")
+    suggestion = suggest(target)
     if suggestion is None:
         return Rejection("charge_impossible", "No figure of the unit can reach the target unit.")
     allowance = max(
@@ -447,6 +511,10 @@ def _declare_charge(
         },
         unit["seat_id"],
     )
+
+
+def _is_hero(pack: Pack, unit: SagaUnit) -> bool:
+    return next(p.troop_class for p in pack.profiles if p.id == unit["profile_id"]) == "hero"
 
 
 def _charge_unit(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision:
@@ -606,6 +674,7 @@ def reduce_turn(state: SagaState, event: DomainEvent) -> SagaState:
             pending_activation=None,
             pending_response=None,
             pending_reduced=False,
+            grants_used=(),
             units=reset,
         )
     if event.type == "TURN_STEP_CHANGED":
@@ -642,6 +711,10 @@ def reduce_turn(state: SagaState, event: DomainEvent) -> SagaState:
         state = replace(state, dice=_update_dice(state, changes))
         if event.type == "UNIT_ACTIVATED" and p["action"] in ("move", "manoeuvre"):
             state = replace(state, pending_activation=(p["unit_id"], p["action"]))
+        if event.type == "UNIT_ACTIVATED" and p.get("grant"):
+            # Spent even if the activation is then cancelled (p.31).
+            used = (p["grant"]["source_unit_id"], p["grant"]["rule_id"])
+            state = replace(state, grants_used=(*state.grants_used, used))
         return state
     if event.type == "ACTIVATION_RESPONSE_OFFERED":
         return replace(state, pending_response=dict(p["response"]))

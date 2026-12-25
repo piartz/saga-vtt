@@ -1,6 +1,6 @@
 // Pure derivation of the enforced SAGA table view from the event log (no React).
 import type {
-  EventEnvelope, FigureCount, FigureMove, PendingResponse, SagaAnyCombat, SagaDie, SagaGame, SagaResult,
+  EventEnvelope, FigureCount, FigureMove, FreeGrant, PendingResponse, SagaAnyCombat, SagaDie, SagaGame, SagaResult,
   SagaTerrainPiece, SagaUnit, SeatState, TableStatus,
 } from "../protocol.generated";
 import { recordLoss } from "./scoring";
@@ -177,7 +177,7 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
         if (view.game) {
           view.game.turn = {
             number: p.turn as number, active_seat_id: p.seat_id as string, step: "roll",
-            dice_to_roll: p.dice_to_roll as number, pending_activation: null, pending_response: null,
+            dice_to_roll: p.dice_to_roll as number, pending_activation: null, pending_response: null, grants_used: [],
           };
           view.game.units = view.game.units.map((u) => ({ ...u, activations_this_turn: 0, move_charge_shoot_this_turn: 0 }));
         }
@@ -210,6 +210,10 @@ export function deriveSagaView(events: EventEnvelope[]): SagaView | null {
       case "UNIT_ACTIVATED":
         if (view.game) {
           if (typeof p.die_id === "string") updateDice(view.game, [p.die_id], toAvailable);
+          // A free activation from Determination or We Obey is spent even if then cancelled (p.31).
+          if (p.grant && view.game.turn) view.game.turn = {
+            ...view.game.turn, grants_used: [...view.game.turn.grants_used, structuredClone(p.grant as FreeGrant)],
+          };
           if ((p.action === "move" || p.action === "manoeuvre") && view.game.turn) view.game.turn = {
             ...view.game.turn,
             pending_activation: {
