@@ -354,6 +354,15 @@ When a unit is activated, the opponent may spend its fatigue before it acts (pp.
 - Each source can use each rule once per player turn. `UNIT_ACTIVATED` carries the `grant` (or `null`), and `turn.grants_used` lists the grants used this turn. A grant stays used even when the opponent cancels the activation (p.31). Otherwise a free activation is an ordinary activation: it counts for repeated-activation fatigue and opens the fatigue window above. Refusal: `invalid_grant` (rule missing, already used, out of S, exhausted source, a die given as well).
 - Pride (p.36): a unit with Pride (the Warlord) charging a unit that is not a Hero is refused with `pride` while a charge on an enemy Hero is possible.
 - Presence counts a Hero as four figures for Saga abilities only (Q04). No generic battle-board ability counts figures, so it changes nothing yet.
+- Casualty prevention (P11.2, p.36, Q02). When a unit must remove casualties and can use Resilience or Bodyguards, its owner always gets the casualty step, even when the losses would wipe it out:
+  - `combat.prevention` (shooting) or the side's `prevention` (melee) is `{resilience_x, resilience_max, bodyguard_ids}`, and `casualties` is the full incoming count, not capped at the unit's size (a Warlord facing three casualties must prevent all three).
+  - `REMOVE_CASUALTIES {figure_ids, resilience, bodyguard_ids}`:
+    - `resilience` is the number of exchanges, each one fatigue cancelling up to `resilience_x` casualties. There are none while the unit is exhausted, the last exchange may reach exhaustion, and no exchange may cancel nothing.
+    - `bodyguard_ids` are friendly Hearthguard figures within S that are removed instead. The Hearthguards must keep their chain.
+    - `figure_ids` lists exactly the unit's own remaining losses.
+  - Emits `FATIGUE_CHANGED {reason:"resilience"}` per exchange, then `CASUALTIES_REMOVED {cause:"bodyguards"}` for each Hearthguard unit. That unit's destruction (`UNIT_DESTROYED`) tires its friends within S as usual. Then the unit's own losses follow.
+  - Bodyguards losses score for the enemy but are not the unit's losses: the melee outcome ignores them. Results record `resilience_cancelled` and `bodyguard_ids`.
+  - Refusals: `no_prevention` (prevention sent for a unit without it), `invalid_prevention` (too many exchanges, ineligible or excess Hearthguards, a broken Hearthguard chain), `invalid_casualties` (the wrong number of own figures).
 
 ### SAGA shooting (MVP M5a)
 
@@ -423,3 +432,4 @@ The protocol version lives in `schemas/protocol.json` (`protocol_version`, curre
 - Version 10 adds close ranks: the `close_ranks` melee step, `combat.closed_ranks`, `CLOSE_RANKS`, and `RANKS_DECIDED`. Start a fresh development room.
 - Version 11 adds the opponent's fatigue response on activation: `turn.pending_response`, `pending_activation.reduced`, `RESPOND_TO_ACTIVATION`, and the `ACTIVATION_RESPONSE_OFFERED`/`ACCEPTED`/`REDUCED`/`CANCELLED` events. Start a fresh development room.
 - Version 12 adds the Warlord's free activations: `FreeGrant`, `ACTIVATE_UNIT.grant`, `UNIT_ACTIVATED.grant`, and `turn.grants_used`. Start a fresh development room.
+- Version 13 adds casualty prevention: `CasualtyPrevention`, `prevention`/`resilience_cancelled`/`bodyguard_ids` on shooting combats and melee sides (and the last two on their results), `REMOVE_CASUALTIES.resilience`/`bodyguard_ids`, the `bodyguards` casualty cause, and the `resilience` fatigue reason. Start a fresh development room.

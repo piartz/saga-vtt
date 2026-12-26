@@ -1212,6 +1212,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1222,6 +1223,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-1",
           "passes": 0,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/1",
@@ -1251,6 +1254,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1261,6 +1265,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-2",
           "passes": 0,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/1",
@@ -1293,6 +1299,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1303,6 +1310,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-1",
           "passes": 0,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/1",
@@ -1335,6 +1344,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1345,6 +1355,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-2",
           "passes": 0,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/1",
@@ -1376,6 +1388,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1386,6 +1399,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-1",
           "passes": 1,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/1",
@@ -1415,6 +1430,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1425,6 +1441,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-2",
           "passes": 2,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/1",
@@ -1476,6 +1494,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1486,6 +1505,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-2",
           "passes": 2,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/1",
@@ -1545,6 +1566,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": 2,
           "casualties": 1,
           "cover": "none",
@@ -1561,6 +1583,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-2",
           "passes": 2,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/1",
@@ -1614,6 +1638,7 @@
             1
           ],
           "attacker_unit_id": "seat-1/unit/2",
+          "bodyguard_ids": [],
           "cancelled": 2,
           "casualty_ids": [
             "seat-2/warriors/1"
@@ -1628,6 +1653,7 @@
           "destroyed": false,
           "hits": 3,
           "kind": "shooting",
+          "resilience_cancelled": 0,
           "save_on": 4,
           "target_unit_id": "seat-2/unit/1"
         }
@@ -1673,6 +1699,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 5,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1683,6 +1710,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-1",
           "passes": 0,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/6"
@@ -1708,6 +1737,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 5,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1718,6 +1748,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-2",
           "passes": 1,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/6"
@@ -1744,6 +1776,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 5,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1754,6 +1787,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-1",
           "passes": 2,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/6"
@@ -1796,6 +1831,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 5,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -1806,6 +1842,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-1",
           "passes": 2,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/6"
@@ -1852,6 +1890,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 5,
+          "bodyguard_ids": [],
           "cancelled": 0,
           "casualties": 1,
           "cover": "none",
@@ -1862,15 +1901,23 @@
           "defender_seat_id": "seat-2",
           "hits": 1,
           "kind": "shooting",
-          "next_seat_id": null,
+          "next_seat_id": "seat-2",
           "passes": 2,
+          "prevention": {
+            "bodyguard_ids": [],
+            "resilience_max": 1,
+            "resilience_x": 1
+          },
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/6"
           ],
           "starting_pool": 1,
-          "step": "abilities",
-          "suggested_casualty_ids": [],
+          "step": "casualties",
+          "suggested_casualty_ids": [
+            "seat-2/warlord/1"
+          ],
           "target_unit_id": "seat-2/unit/2"
         },
         "values": [
@@ -1883,7 +1930,7 @@
       "type": "CASUALTIES_REMOVED",
       "seq": 76,
       "position": 74,
-      "state_version": 46,
+      "state_version": 47,
       "payload": {
         "cause": "shooting",
         "figure_ids": [
@@ -1897,7 +1944,7 @@
       "type": "UNIT_DESTROYED",
       "seq": 77,
       "position": 75,
-      "state_version": 46,
+      "state_version": 47,
       "payload": {
         "seat_id": "seat-2",
         "unit_id": "seat-2/unit/2"
@@ -1908,7 +1955,7 @@
       "type": "FATIGUE_CHANGED",
       "seq": 78,
       "position": 76,
-      "state_version": 46,
+      "state_version": 47,
       "payload": {
         "fatigue": 1,
         "reason": "unit_destroyed",
@@ -1920,7 +1967,7 @@
       "type": "COMBAT_ENDED",
       "seq": 79,
       "position": 77,
-      "state_version": 46,
+      "state_version": 47,
       "payload": {
         "result": {
           "armour": 5,
@@ -1928,6 +1975,7 @@
             6
           ],
           "attacker_unit_id": "seat-1/unit/2",
+          "bodyguard_ids": [],
           "cancelled": 0,
           "casualty_ids": [
             "seat-2/warlord/1"
@@ -1938,6 +1986,7 @@
           "destroyed": true,
           "hits": 1,
           "kind": "shooting",
+          "resilience_cancelled": 0,
           "save_on": 4,
           "target_unit_id": "seat-2/unit/2"
         }
@@ -1948,7 +1997,7 @@
       "type": "FATIGUE_CHANGED",
       "seq": 80,
       "position": 78,
-      "state_version": 46,
+      "state_version": 47,
       "payload": {
         "fatigue": 1,
         "reason": "repeated_activation",
@@ -1960,7 +2009,7 @@
       "type": "ACTIVATION_RESOLVED",
       "seq": 81,
       "position": 79,
-      "state_version": 46,
+      "state_version": 47,
       "payload": {
         "action": "shoot",
         "unit_id": "seat-1/unit/2"
@@ -1971,7 +2020,7 @@
       "type": "UNIT_ACTIVATED",
       "seq": 82,
       "position": 80,
-      "state_version": 47,
+      "state_version": 48,
       "payload": {
         "ability_id": "activate_levies",
         "action": "shoot",
@@ -1986,7 +2035,7 @@
       "type": "SHOOTING_STARTED",
       "seq": 83,
       "position": 81,
-      "state_version": 47,
+      "state_version": 48,
       "payload": {
         "combat": {
           "armour": 4,
@@ -1995,6 +2044,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -2005,6 +2055,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-1",
           "passes": 0,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/2",
@@ -2023,7 +2075,7 @@
       "type": "COMBAT_PASSED",
       "seq": 84,
       "position": 82,
-      "state_version": 48,
+      "state_version": 49,
       "payload": {
         "combat": {
           "armour": 4,
@@ -2032,6 +2084,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -2042,6 +2095,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-2",
           "passes": 1,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/2",
@@ -2061,7 +2116,7 @@
       "type": "COMBAT_FATIGUE_USED",
       "seq": 85,
       "position": 83,
-      "state_version": 49,
+      "state_version": 50,
       "payload": {
         "combat": {
           "armour": 5,
@@ -2070,6 +2125,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -2080,6 +2136,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-1",
           "passes": 0,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/2",
@@ -2100,7 +2158,7 @@
       "type": "FATIGUE_CHANGED",
       "seq": 86,
       "position": 84,
-      "state_version": 49,
+      "state_version": 50,
       "payload": {
         "fatigue": 0,
         "reason": "used_by_enemy",
@@ -2112,7 +2170,7 @@
       "type": "COMBAT_PASSED",
       "seq": 87,
       "position": 85,
-      "state_version": 50,
+      "state_version": 51,
       "payload": {
         "combat": {
           "armour": 5,
@@ -2121,6 +2179,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -2131,6 +2190,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-2",
           "passes": 1,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/2",
@@ -2150,7 +2211,7 @@
       "type": "COMBAT_PASSED",
       "seq": 88,
       "position": 86,
-      "state_version": 51,
+      "state_version": 52,
       "payload": {
         "combat": {
           "armour": 5,
@@ -2159,6 +2220,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -2169,6 +2231,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-1",
           "passes": 2,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/2",
@@ -2188,7 +2252,7 @@
       "type": "RANDOM_DRAWN",
       "seq": 89,
       "position": 87,
-      "state_version": 51,
+      "state_version": 52,
       "payload": {
         "purpose": "combat.attack",
         "sides": 6,
@@ -2203,7 +2267,7 @@
       "type": "ATTACK_ROLLED",
       "seq": 90,
       "position": 88,
-      "state_version": 51,
+      "state_version": 52,
       "payload": {
         "combat": {
           "armour": 5,
@@ -2215,6 +2279,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": null,
           "casualties": null,
           "cover": "none",
@@ -2225,6 +2290,8 @@
           "kind": "shooting",
           "next_seat_id": "seat-1",
           "passes": 2,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/2",
@@ -2248,7 +2315,7 @@
       "type": "RANDOM_DRAWN",
       "seq": 91,
       "position": 89,
-      "state_version": 51,
+      "state_version": 52,
       "payload": {
         "purpose": "combat.defence",
         "sides": 6,
@@ -2262,7 +2329,7 @@
       "type": "DEFENCE_ROLLED",
       "seq": 92,
       "position": 90,
-      "state_version": 51,
+      "state_version": 52,
       "payload": {
         "cancelled": 1,
         "combat": {
@@ -2275,6 +2342,7 @@
           "attacker_seat_id": "seat-1",
           "attacker_unit_id": "seat-1/unit/2",
           "base_armour": 4,
+          "bodyguard_ids": [],
           "cancelled": 1,
           "casualties": 0,
           "cover": "none",
@@ -2287,6 +2355,8 @@
           "kind": "shooting",
           "next_seat_id": null,
           "passes": 2,
+          "prevention": null,
+          "resilience_cancelled": 0,
           "save_on": 4,
           "shooter_ids": [
             "seat-1/levies/2",
@@ -2308,7 +2378,7 @@
       "type": "COMBAT_ENDED",
       "seq": 93,
       "position": 91,
-      "state_version": 51,
+      "state_version": 52,
       "payload": {
         "result": {
           "armour": 5,
@@ -2317,6 +2387,7 @@
             4
           ],
           "attacker_unit_id": "seat-1/unit/2",
+          "bodyguard_ids": [],
           "cancelled": 1,
           "casualty_ids": [],
           "defence_rolls": [
@@ -2325,6 +2396,7 @@
           "destroyed": false,
           "hits": 1,
           "kind": "shooting",
+          "resilience_cancelled": 0,
           "save_on": 4,
           "target_unit_id": "seat-2/unit/1"
         }
@@ -2335,7 +2407,7 @@
       "type": "FATIGUE_CHANGED",
       "seq": 94,
       "position": 92,
-      "state_version": 51,
+      "state_version": 52,
       "payload": {
         "fatigue": 1,
         "reason": "repeated_activation",
@@ -2347,7 +2419,7 @@
       "type": "ACTIVATION_RESOLVED",
       "seq": 95,
       "position": 93,
-      "state_version": 51,
+      "state_version": 52,
       "payload": {
         "action": "shoot",
         "unit_id": "seat-1/unit/2"
@@ -2759,6 +2831,7 @@
             4
           ],
           "attacker_unit_id": "seat-1/unit/2",
+          "bodyguard_ids": [],
           "cancelled": 1,
           "casualty_ids": [],
           "defence_rolls": [
@@ -2767,6 +2840,7 @@
           "destroyed": false,
           "hits": 1,
           "kind": "shooting",
+          "resilience_cancelled": 0,
           "save_on": 4,
           "target_unit_id": "seat-2/unit/1"
         },
@@ -3384,7 +3458,7 @@
         ]
       },
       "position": 93,
-      "state_version": 51,
+      "state_version": 52,
       "status": "active",
       "seats": [
         {

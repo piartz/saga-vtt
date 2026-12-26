@@ -1,4 +1,5 @@
-"""P11.1: the Warlord's Determination, We Obey, and Pride (CORE-2022 pp.36, 44)."""
+"""P11.1-P11.2: the Warlord's Determination, We Obey, Pride, Resilience, and Bodyguards
+(CORE-2022 pp.36, 44; owner ruling Q02)."""
 
 from __future__ import annotations
 
@@ -13,13 +14,14 @@ from app.commands.validation import PROTOCOL_SCHEMA, schema_error
 from app.engine import Accepted, Command, Plan, Rejection
 from app.rules.saga import GameConfig, SagaRules, project, saga_engine
 from app.rules.saga.deployment import BANDS
+from app.rules.saga.prevention import own_losses, resilience_max
 
 BUNDLES = [{"profile_id": "hearthguards", "points": 2}, {"profile_id": "warriors", "points": 2}]
 FRONT_1, FRONT_2 = 3048 - 125, 6096 + 125
 HERO, WARRIORS = "activate_hero_or_hearthguards", "activate_warriors"
 
 
-def warlord_engine() -> tuple[Any, DiceRng]:
+def warlord_engine(beside: str = "warriors-foot") -> tuple[Any, DiceRng]:
     """Seat-1's Warlord stands with Warriors within S of it, 12 inches from seat-2's Warlord
     and Warriors; seat-1's Hearthguards are far away. Seat-1 has rolled four dice."""
     rng = DiceRng(6, 2)
@@ -35,8 +37,9 @@ def warlord_engine() -> tuple[Any, DiceRng]:
     deploy(engine, "seat-1", "warriors-foot", grid(4400, FRONT_1, 4, 8, -270))
     assert isinstance(play(engine, "FINISH_DEPLOYMENT"), Accepted)
     deploy(engine, "seat-2", "warlord-foot", [{"x_q": 4000, "y_q": FRONT_2}])
-    deploy(engine, "seat-2", "warriors-foot", grid(4400, FRONT_2, 4, 8, 270))
-    deploy(engine, "seat-2", "hearthguards-foot", grid(8000, 6700, 4, 8, 270))
+    other = "hearthguards-foot" if beside == "warriors-foot" else "warriors-foot"
+    deploy(engine, "seat-2", beside, grid(4400, FRONT_2, 4, 8, 270))
+    deploy(engine, "seat-2", other, grid(8000, 6700, 4, 8, 270))
     deploy(engine, "seat-2", "warriors-foot", grid(1000, 7000, 4, 8, 270))
     assert isinstance(play(engine, "FINISH_DEPLOYMENT", {}, "seat-2"), Accepted)
     deploy(engine, "seat-1", "hearthguards-foot", grid(8000, 1500, 4, 8, 270))
@@ -252,3 +255,157 @@ def test_pride_makes_the_warlord_charge_an_enemy_hero_within_reach() -> None:
         play(engine, "ACTIVATE_UNIT", {**charge, "target_unit_id": enemy_warlord["id"]}), Accepted
     )
     assert engine.state.rules.pending_charge[0] == enemy_warlord["id"]
+
+
+# P11.2: Resilience and Bodyguards.
+
+
+def test_resilience_exchanges_stop_at_exhaustion_and_never_cancel_nothing() -> None:
+    # RC14: Resilience(1) at fatigue 2 cancels one casualty and reaches 3; at 3 it cancels none.
+    assert resilience_max(1, 2, 3) == 1 and own_losses(3, 1, 1, 1, 0) == 1
+    assert resilience_max(1, 3, 1) == 0
+    assert resilience_max(1, 0, 5) == 3 and resilience_max(1, 0, 2) == 2
+    # RC15: Resilience(2) cancels one or two for one fatigue; three casualties need two
+    # exchanges; at fatigue 2 only one is left, so at least one casualty remains.
+    assert resilience_max(2, 0, 1) == 1 and own_losses(1, 1, 2, 1, 0) == 0
+    assert resilience_max(2, 0, 2) == 1  # a second exchange would cancel nothing
+    assert resilience_max(2, 0, 3) == 2 and own_losses(3, 1, 2, 2, 0) == 0
+    assert resilience_max(2, 2, 3) == 1 and own_losses(3, 1, 2, 1, 0) == 1
+    # Bodyguards take what Resilience leaves; a Hero's incoming count is never capped first.
+    assert own_losses(3, 1, 1, 1, 2) == 0 and own_losses(3, 1, 1, 0, 1) == 1
+
+
+def warlords_in_melee() -> tuple[Any, DiceRng, dict[str, Any], dict[str, Any]]:
+    """Seat-1's Warlord charges seat-2's Warlord, whose Hearthguards stand within S of it;
+    three hits get through to seat-2's Warlord and none to seat-1's."""
+    engine, rng = warlord_engine(beside="hearthguards-foot")
+    warlord = unit(engine, "seat-1", "warlord", 4000)
+    enemy = unit(engine, "seat-2", "warlord", 4000)
+    for number, dy in ((1, BANDS["M"]), (2, 300)):
+        payload = {"unit_id": warlord["id"], "action": "move", "die_id": f"seat-1/die/{number}"}
+        play(engine, "ACTIVATE_UNIT", payload)
+        play(engine, "MOVE_UNIT", {"figures": moved(warlord["figures"], dy=dy)})
+        warlord = unit(engine, "seat-1", "warlord", 4000)
+    charge = {
+        "unit_id": warlord["id"],
+        "action": "charge",
+        "die_id": "seat-1/die/3",
+        "target_unit_id": enemy["id"],
+    }
+    assert isinstance(play(engine, "ACTIVATE_UNIT", charge), Accepted)
+    answer(engine)
+    suggested = project(engine.state.rules)["turn"]["pending_activation"]["suggested_figures"]
+    assert isinstance(play(engine, "CHARGE_UNIT", {"figures": suggested}), Accepted)
+    play(engine, "CLOSE_RANKS", {"close": False}, "seat-2")
+    play(engine, "PASS_COMBAT")
+    # Attacker: three 6s hit Armour 5; defender: nothing; the defender saves none of three.
+    rng.push(6, 6, 6, *([1] * 5), *([1] * 8), 1, 1, 1)
+    play(engine, "PASS_COMBAT", {}, "seat-2")
+    return engine, rng, warlord, enemy
+
+
+def test_resilience_and_bodyguards_save_a_warlord_without_counting_for_the_melee() -> None:
+    engine, _, warlord, enemy = warlords_in_melee()
+    start, initial_game = engine.head, project(engine.state.rules)
+    combat = engine.state.rules.combat
+    side = combat["defender"]
+    guards = unit(engine, "seat-2", "hearthguards", 4400)
+    assert (combat["step"], combat["next_seat_id"], side["casualties"]) == (
+        "casualties",
+        "seat-2",
+        3,  # not capped at the Warlord's single figure before prevention
+    )
+    assert side["prevention"]["resilience_x"] == 1
+    assert side["prevention"]["resilience_max"] == 3
+    assert set(side["prevention"]["bodyguard_ids"]) == {f["id"] for f in guards["figures"]}
+    end_column = [f["id"] for f in guards["figures"] if f["x_q"] == 4400 + 3 * 270]
+    refused(
+        engine,
+        "REMOVE_CASUALTIES",
+        {"figure_ids": [], "resilience": 2, "bodyguard_ids": end_column},
+        "invalid_prevention",
+        "seat-2",
+    )  # four preventions for three casualties
+    refused(
+        engine,
+        "REMOVE_CASUALTIES",
+        {"figure_ids": [], "bodyguard_ids": [warlord["figures"][0]["id"]]},
+        "invalid_prevention",
+        "seat-2",
+    )
+    refused(
+        engine,
+        "REMOVE_CASUALTIES",
+        {"figure_ids": [], "resilience": 1, "bodyguard_ids": end_column[:1]},
+        "invalid_casualties",
+        "seat-2",
+    )  # one casualty is left, so the Warlord must be removed
+    choice = {"figure_ids": [], "resilience": 1, "bodyguard_ids": end_column}
+    before = engine.head.position
+    assert isinstance(play(engine, "REMOVE_CASUALTIES", choice, "seat-2"), Accepted)
+    events = [e.event for e in engine.store_events(before)]
+    assert [(e.type, e.payload.get("reason") or e.payload.get("cause")) for e in events[:2]] == [
+        ("FATIGUE_CHANGED", "resilience"),
+        ("CASUALTIES_REMOVED", "bodyguards"),
+    ]
+    result = engine.state.rules.last_combat
+    # The Hearthguards' losses do not count: neither side lost a figure, so it is a draw.
+    assert result["outcome"] == "draw" and result["withdrawn_unit_id"] == warlord["id"]
+    assert result["defender"]["casualty_ids"] == []
+    assert result["defender"]["resilience_cancelled"] == 1
+    assert sorted(result["defender"]["bodyguard_ids"]) == sorted(end_column)
+    enemy = unit(engine, "seat-2", "warlord", 4000)
+    assert enemy["fatigue"] == 2  # one for Resilience, one for the melee
+    assert len(unit(engine, "seat-2", "hearthguards", 4400)["figures"]) == 6
+    assert project(engine.state.rules)["losses"] == [
+        {"seat_id": "seat-2", "profile_id": "hearthguards", "figures": 2, "units_destroyed": 0}
+    ]
+    for stored in engine.store_events(start.position):
+        schema = PROTOCOL_SCHEMA["events"][stored.event.type]["payload"]
+        assert schema_error(dict(stored.event.payload), schema, stored.event.type) is None
+    check_web_fixture(engine, start, initial_game, "prevention.json")
+
+
+def test_bodyguards_that_destroy_their_unit_tire_the_friends_nearby() -> None:
+    engine, _, _, enemy = warlords_in_melee()
+    rules = SagaRules(PACK)
+    guards = unit(engine, "seat-2", "hearthguards", 4400)
+    last = guards["figures"][0]
+    alone = tuple(
+        {**u, "figures": [last]} if u["id"] == guards["id"] else u for u in engine.state.rules.units
+    )
+    # Bodyguards must keep the Hearthguards' chain: the middle of a spaced line cannot go.
+    line = [
+        {**f, "x_q": 4400 + 600 * i, "y_q": FRONT_2} for i, f in enumerate(guards["figures"][:3])
+    ]
+    spaced = tuple(
+        {**u, "figures": line} if u["id"] == guards["id"] else u for u in engine.state.rules.units
+    )
+    broken = {"figure_ids": [], "resilience": 2, "bodyguard_ids": [line[1]["id"]]}
+    refusal = rules.decide(
+        replace(engine.state.rules, units=spaced), Command("REMOVE_CASUALTIES", "seat-2", broken)
+    )
+    assert isinstance(refusal, Rejection) and refusal.code == "invalid_prevention"
+    assert "chain" in refusal.message
+    state = replace(engine.state.rules, units=alone)
+    choice = {"figure_ids": [], "resilience": 2, "bodyguard_ids": [last["id"]]}
+    plan = rules.decide(state, Command("REMOVE_CASUALTIES", "seat-2", choice))
+    assert isinstance(plan, Plan), plan
+    tired = [
+        (e.type, e.payload.get("unit_id"), e.payload.get("fatigue"), e.payload.get("reason"))
+        for e in plan.events[:5]
+    ]
+    assert tired == [
+        ("FATIGUE_CHANGED", enemy["id"], 1, "resilience"),
+        ("FATIGUE_CHANGED", enemy["id"], 2, "resilience"),
+        ("CASUALTIES_REMOVED", guards["id"], None, None),
+        ("UNIT_DESTROYED", guards["id"], None, None),
+        ("FATIGUE_CHANGED", enemy["id"], 3, "unit_destroyed"),
+    ]
+    # An exhausted Warlord takes no further fatigue at the end of the melee.
+    assert not any(
+        e.type == "FATIGUE_CHANGED"
+        and e.payload["unit_id"] == enemy["id"]
+        and e.payload["reason"] == "melee"
+        for e in plan.events
+    )

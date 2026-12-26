@@ -3,7 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
-  "protocol_version": 12,
+  "protocol_version": 13,
 
   "definitions": {
     "ActivationType": {
@@ -553,11 +553,24 @@
       "enum": ["none", "light", "solid"]
     },
 
+    "CasualtyPrevention": {
+      "type": "object",
+      "description": "Special rules the unit choosing casualties may use first (P11.2): Resilience exchanges (one fatigue each, cancelling up to resilience_x casualties) and friendly Hearthguard figures within S that Bodyguards may remove instead.",
+      "required": ["resilience_x", "resilience_max", "bodyguard_ids"],
+      "properties": {
+        "resilience_x": {"type": "integer", "minimum": 0},
+        "resilience_max": {"type": "integer", "minimum": 0, "maximum": 3},
+        "bodyguard_ids": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+
     "SagaCombat": {
       "type": "object",
       "required": ["kind", "attacker_unit_id", "target_unit_id", "attacker_seat_id", "defender_seat_id", "shooter_ids",
         "step", "next_seat_id", "passes", "starting_pool", "attack_dice", "defence_bonus", "base_armour", "armour",
-        "cover", "save_on", "attack_rolls", "hits", "defence_rolls", "cancelled", "casualties", "suggested_casualty_ids"],
+        "cover", "save_on", "attack_rolls", "hits", "defence_rolls", "cancelled", "casualties", "suggested_casualty_ids",
+        "prevention", "resilience_cancelled", "bodyguard_ids"],
       "properties": {
         "kind": {"type": "string", "enum": ["shooting"]},
         "attacker_unit_id": {"type": "string"},
@@ -580,7 +593,10 @@
         "defence_rolls": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}},
         "cancelled": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
         "casualties": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
-        "suggested_casualty_ids": {"type": "array", "items": {"type": "string"}}
+        "suggested_casualty_ids": {"type": "array", "items": {"type": "string"}},
+        "prevention": {"oneOf": [{"$ref": "#/definitions/CasualtyPrevention"}, {"type": "null"}]},
+        "resilience_cancelled": {"type": "integer", "minimum": 0},
+        "bodyguard_ids": {"type": "array", "items": {"type": "string"}}
       },
       "additionalProperties": false
     },
@@ -589,7 +605,7 @@
       "type": "object",
       "required": ["unit_id", "seat_id", "starting_pool", "attack_dice", "defence_bonus", "base_armour", "armour",
         "exhausted", "save_on", "attack_rolls", "hits", "defence_rolls", "cancelled", "casualties", "removed_ids",
-        "suggested_casualty_ids"],
+        "suggested_casualty_ids", "prevention", "resilience_cancelled", "bodyguard_ids"],
       "properties": {
         "unit_id": {"type": "string"},
         "seat_id": {"type": "string"},
@@ -606,7 +622,10 @@
         "cancelled": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
         "casualties": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
         "removed_ids": {"type": "array", "items": {"type": "string"}},
-        "suggested_casualty_ids": {"type": "array", "items": {"type": "string"}}
+        "suggested_casualty_ids": {"type": "array", "items": {"type": "string"}},
+        "prevention": {"oneOf": [{"$ref": "#/definitions/CasualtyPrevention"}, {"type": "null"}]},
+        "resilience_cancelled": {"type": "integer", "minimum": 0},
+        "bodyguard_ids": {"type": "array", "items": {"type": "string"}}
       },
       "additionalProperties": false
     },
@@ -634,13 +653,16 @@
 
     "SagaMeleeSideResult": {
       "type": "object",
-      "required": ["attack_rolls", "hits", "defence_rolls", "cancelled", "casualty_ids"],
+      "required": ["attack_rolls", "hits", "defence_rolls", "cancelled", "casualty_ids", "resilience_cancelled",
+        "bodyguard_ids"],
       "properties": {
         "attack_rolls": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}},
         "hits": {"type": "integer", "minimum": 0},
         "defence_rolls": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 6}},
         "cancelled": {"type": "integer", "minimum": 0},
-        "casualty_ids": {"type": "array", "items": {"type": "string"}}
+        "casualty_ids": {"type": "array", "items": {"type": "string"}},
+        "resilience_cancelled": {"type": "integer", "minimum": 0},
+        "bodyguard_ids": {"type": "array", "items": {"type": "string"}}
       },
       "additionalProperties": false
     },
@@ -669,7 +691,7 @@
     "SagaCombatResult": {
       "type": "object",
       "required": ["kind", "attacker_unit_id", "target_unit_id", "attack_rolls", "armour", "hits", "defence_rolls",
-        "save_on", "cancelled", "casualty_ids", "destroyed"],
+        "save_on", "cancelled", "casualty_ids", "destroyed", "resilience_cancelled", "bodyguard_ids"],
       "properties": {
         "kind": {"type": "string", "enum": ["shooting"]},
         "attacker_unit_id": {"type": "string"},
@@ -681,7 +703,9 @@
         "save_on": {"type": "integer", "minimum": 2, "maximum": 6},
         "cancelled": {"type": "integer", "minimum": 0},
         "casualty_ids": {"type": "array", "items": {"type": "string"}},
-        "destroyed": {"type": "boolean"}
+        "destroyed": {"type": "boolean"},
+        "resilience_cancelled": {"type": "integer", "minimum": 0},
+        "bodyguard_ids": {"type": "array", "items": {"type": "string"}}
       },
       "additionalProperties": false
     },
@@ -1257,7 +1281,11 @@
       "payload": {
         "type": "object",
         "required": ["figure_ids"],
-        "properties": {"figure_ids": {"type": "array", "maxItems": 12, "items": {"type": "string"}}},
+        "properties": {
+          "figure_ids": {"type": "array", "maxItems": 12, "items": {"type": "string"}},
+          "resilience": {"type": "integer", "minimum": 0, "maximum": 3},
+          "bodyguard_ids": {"type": "array", "maxItems": 24, "items": {"type": "string"}}
+        },
         "additionalProperties": false
       }
     },
@@ -1963,7 +1991,7 @@
         "properties": {
           "unit_id": {"type": "string"},
           "figure_ids": {"type": "array", "items": {"type": "string"}},
-          "cause": {"type": "string", "enum": ["shooting", "melee"]}
+          "cause": {"type": "string", "enum": ["shooting", "melee", "bodyguards"]}
         },
         "additionalProperties": false
       }
@@ -2240,7 +2268,7 @@
         "properties": {
           "unit_id": {"type": "string"},
           "fatigue": {"type": "integer", "minimum": 0, "maximum": 3},
-          "reason": {"type": "string", "enum": ["rest", "repeated_activation", "dangerous_terrain", "horse_terrain", "used_by_enemy", "unit_destroyed", "melee"]}
+          "reason": {"type": "string", "enum": ["rest", "repeated_activation", "dangerous_terrain", "horse_terrain", "used_by_enemy", "unit_destroyed", "melee", "resilience"]}
         },
         "additionalProperties": false
       }

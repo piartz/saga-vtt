@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import type { CommandType, SagaGame, SagaMeleeSide } from "../protocol.generated";
+import type { CasualtyPrevention, CommandType, SagaGame, SagaMeleeSide } from "../protocol.generated";
+import { guardRoom } from "./casualties";
 import { faceOf } from "./movementDraft";
 
 // The combat being resolved (shooting or melee) and the last result. Both seats see it; whoever
@@ -15,24 +16,38 @@ type Props = {
   casualtyIds: string[];
   pickCasualties: (ids: string[]) => void;
   unitName: (id: string | undefined) => string;
+  ownCount: number;
+  resilience: number;
+  setResilience: (exchanges: number) => void;
+  guardIds: string[];
 };
 
-export type Chooser = { unitId: string; count: number; suggested: string[] };
+/** ``count`` is the incoming casualties, uncapped when ``prevention`` is offered (P11.2). */
+export type Chooser = { unitId: string; count: number; size: number; suggested: string[]; prevention: CasualtyPrevention | null };
 
 /** Whose casualties are being chosen right now, if anyone's. */
 export function casualtyChooser(game: SagaGame): Chooser | null {
   const combat = game.combat;
   if (!combat || combat.step !== "casualties") return null;
+  const size = (unitId: string) => game.units.find((u) => u.id === unitId)?.figures.length ?? 0;
   if (combat.kind === "shooting") {
-    return { unitId: combat.target_unit_id, count: combat.casualties ?? 0, suggested: combat.suggested_casualty_ids };
+    return {
+      unitId: combat.target_unit_id, count: combat.casualties ?? 0, size: size(combat.target_unit_id),
+      suggested: combat.suggested_casualty_ids, prevention: combat.prevention,
+    };
   }
   const side = combat.next_seat_id === combat.attacker_seat_id ? combat.attacker : combat.defender;
-  return { unitId: side.unit_id, count: side.casualties ?? 0, suggested: side.suggested_casualty_ids };
+  return {
+    unitId: side.unit_id, count: side.casualties ?? 0, size: size(side.unit_id), suggested: side.suggested_casualty_ids,
+    prevention: side.prevention,
+  };
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function CombatPanel({ game, seatId, canAct, theme, command, casualtyIds, pickCasualties, unitName }: Props) {
+export function CombatPanel({
+  game, seatId, canAct, theme, command, casualtyIds, pickCasualties, unitName, ownCount, resilience, setResilience, guardIds,
+}: Props) {
   const combat = game.combat;
   const row: CSSProperties = { display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" };
   const button = (chosen = false): CSSProperties => ({
@@ -51,12 +66,31 @@ export function CombatPanel({ game, seatId, canAct, theme, command, casualtyIds,
   const chooser = casualtyChooser(game);
   const waiting = <span style={{ color: theme.muted }}>Waiting for {combat.next_seat_id} (Saga abilities and fatigue; two passes in a row roll the dice).</span>;
 
-  const casualtyStep = chooser && (mine ? <div style={row}>
-    <span>Choose {plural(chooser.count, "casualty", "casualties")} on the board ({casualtyIds.length} chosen);
-      {combat.kind === "melee" ? " keep the unit's chain and a figure in contact." : " the unit must keep its chain."}</span>
-    <button style={button(true)} disabled={casualtyIds.length !== chooser.count}
-      onClick={() => command("REMOVE_CASUALTIES", { figure_ids: casualtyIds })}>Remove casualties</button>
-    <button style={button()} onClick={() => pickCasualties(chooser.suggested)}>Suggest</button>
+  const prevention = chooser?.prevention ?? null;
+  const preventionStep = chooser && prevention && mine && <div style={{ display: "grid", gap: 6 }}>
+    <span>{unitName(chooser.unitId)} suffers {plural(chooser.count, "casualty", "casualties")}.</span>
+    {prevention.resilience_max > 0 && <div style={row}>
+      <span>Resilience: take a fatigue to cancel {plural(prevention.resilience_x, "casualty", "casualties")} (up to {prevention.resilience_max})</span>
+      <button style={button()} aria-label="Less Resilience" disabled={resilience === 0} onClick={() => setResilience(resilience - 1)}>−</button>
+      <strong aria-label="Resilience fatigue">{resilience}</strong>
+      <button style={button()} aria-label="More Resilience" disabled={resilience >= prevention.resilience_max}
+        onClick={() => setResilience(resilience + 1)}>+</button>
+    </div>}
+    {prevention.bodyguard_ids.length > 0 && <span>Bodyguards: click violet Hearthguards within S to remove them instead
+      ({guardIds.length} of at most {guardRoom(chooser.count, prevention, resilience)} chosen).</span>}
+    <span>{ownCount === 0 ? "The unit itself loses nothing." : ownCount >= chooser.size ? "The unit itself is wiped out."
+      : `The unit itself loses ${plural(ownCount, "figure", "figures")}.`}</span>
+  </div>;
+  const casualtyStep = chooser && (mine ? <div style={{ display: "grid", gap: 8 }}>
+    {preventionStep}
+    <div style={row}>
+      {ownCount > 0 && ownCount < chooser.size && <span>Choose {plural(ownCount, "casualty", "casualties")} on the board ({casualtyIds.length} chosen);
+        {combat.kind === "melee" ? " keep the unit's chain and a figure in contact." : " the unit must keep its chain."}</span>}
+      <button style={button(true)} disabled={casualtyIds.length !== ownCount}
+        onClick={() => command("REMOVE_CASUALTIES", prevention
+          ? { figure_ids: casualtyIds, resilience, bodyguard_ids: guardIds } : { figure_ids: casualtyIds })}>Remove casualties</button>
+      {ownCount > 0 && <button style={button()} onClick={() => pickCasualties(chooser.suggested.slice(0, ownCount))}>Suggest</button>}
+    </div>
   </div> : <span style={{ color: theme.muted }}>Waiting for {combat.next_seat_id} to remove {plural(chooser.count, "casualty", "casualties")}.</span>);
 
   if (combat.kind === "shooting") {
@@ -118,6 +152,14 @@ export function CombatPanel({ game, seatId, canAct, theme, command, casualtyIds,
     {casualtyStep}
   </div>;
 
+  function prevented(side: { resilience_cancelled: number; bodyguard_ids: string[] }, who = "") {
+    const parts = [
+      side.resilience_cancelled > 0 && `Resilience cancelled ${side.resilience_cancelled}`,
+      side.bodyguard_ids.length > 0 && `Bodyguards gave ${plural(side.bodyguard_ids.length, "Hearthguard", "Hearthguards")}`,
+    ].filter(Boolean);
+    return parts.length ? ` ${who}${parts.join(", ")}.` : "";
+  }
+
   function lastResult() {
     const last = game.last_combat;
     if (!last) return null;
@@ -126,6 +168,7 @@ export function CombatPanel({ game, seatId, canAct, theme, command, casualtyIds,
         Last shooting: {last.attack_rolls.join(", ") || "no dice"} against Armour {last.armour} → {plural(last.hits, "hit", "hits")};
         {" "}defence {last.defence_rolls.join(", ") || "none"} ({last.save_on}+) → {last.cancelled} cancelled;
         {" "}{plural(last.casualty_ids.length, "casualty", "casualties")}{last.destroyed ? ", unit destroyed" : ""}.
+        {prevented(last)}
       </small>;
     }
     const outcome = last.outcome === "draw" ? "a draw" : `won by the ${last.outcome}`;
@@ -133,6 +176,7 @@ export function CombatPanel({ game, seatId, canAct, theme, command, casualtyIds,
       Last melee, {outcome}: attacker lost {last.attacker.casualty_ids.length}, defender lost {last.defender.casualty_ids.length}
       {last.destroyed_unit_ids.length > 0 && `; destroyed: ${last.destroyed_unit_ids.map((id) => unitName(id)).join(", ")}`}
       {last.withdrawn_unit_id && `; ${unitName(last.withdrawn_unit_id)} withdrew`}.
+      {prevented(last.attacker, "Attacker: ")}{prevented(last.defender, "Defender: ")}
     </small>;
   }
 }

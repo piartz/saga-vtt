@@ -335,8 +335,8 @@
       }
     ],
     "decisions": ["Q02", "Q04"],
-    "implementation_paths": ["services/api/app/rules/saga/turns.py", "apps/web/src/ui/SagaBattle.tsx", "apps/web/src/ui/movementDraft.ts"],
-    "test_paths": ["services/api/tests/test_warlord_rules.py", "apps/web/tests/warlord.test.mjs"]
+    "implementation_paths": ["services/api/app/rules/saga/turns.py", "apps/web/src/ui/SagaBattle.tsx", "apps/web/src/ui/movementDraft.ts", "services/api/app/rules/saga/prevention.py", "services/api/app/rules/saga/shooting.py", "services/api/app/rules/saga/melee.py", "apps/web/src/ui/CombatPanel.tsx", "apps/web/src/ui/casualties.ts"],
+    "test_paths": ["services/api/tests/test_warlord_rules.py", "apps/web/tests/warlord.test.mjs", "apps/web/tests/prevention.test.mjs"]
   },
   {
     "id": "R22",
