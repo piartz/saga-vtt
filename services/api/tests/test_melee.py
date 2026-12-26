@@ -385,7 +385,14 @@ def test_who_may_close_ranks_and_its_withdrawal_rule() -> None:
         u for u in state.units if u["seat_id"] == "seat-1" and u["profile_id"] == "warlord"
     )
     defender = unit(engine, "seat-2", "warriors")
-    side: Any = {"attack_rolls": [], "hits": 0, "defence_rolls": [], "cancelled": 0}
+    side: Any = {
+        "attack_rolls": [],
+        "hits": 0,
+        "defence_rolls": [],
+        "cancelled": 0,
+        "resilience_cancelled": 0,
+        "bodyguard_ids": [],
+    }
     combat: Any = {
         "kind": "melee",
         "attacker_unit_id": attacker["id"],

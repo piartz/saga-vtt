@@ -197,6 +197,24 @@ def test_a_full_turn_of_shooting_with_bonuses_fatigue_choice_and_destruction() -
     play(engine, "PASS_COMBAT")
     rng.push(6, 2)
     play(engine, "PASS_COMBAT", {}, "seat-2")
+    # Resilience(1) could save the Warlord for a fatigue (P11.2); the defender declines.
+    assert combat(engine)["step"] == "casualties"
+    assert combat(engine)["prevention"] == {
+        "resilience_x": 1,
+        "resilience_max": 1,
+        "bodyguard_ids": [],
+    }
+    saved = SagaRules(PACK).decide(
+        engine.state.rules,
+        Command("REMOVE_CASUALTIES", "seat-2", {"figure_ids": [], "resilience": 1}),
+    )
+    assert isinstance(saved, Plan)
+    assert [e.type for e in saved.events][:2] == ["FATIGUE_CHANGED", "COMBAT_ENDED"]
+    assert saved.events[1].payload["result"]["resilience_cancelled"] == 1
+    too_many = {"figure_ids": [], "resilience": 2}
+    refused(engine, "REMOVE_CASUALTIES", too_many, "invalid_prevention", "seat-2")
+    fallen = {"figure_ids": [f["id"] for f in warlord["figures"]], "resilience": 0}
+    assert isinstance(play(engine, "REMOVE_CASUALTIES", fallen, "seat-2"), Accepted)
     assert all(u["id"] != warlord["id"] for u in engine.state.rules.units)
     assert engine.state.rules.last_combat["destroyed"]
     assert unit_by_id(engine, warriors["id"])["fatigue"] == 1

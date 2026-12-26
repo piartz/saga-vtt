@@ -5,7 +5,7 @@
  * Run 'pnpm generate-types' to regenerate
  */
 
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 export type ActivationType = "move" | "charge" | "shoot" | "rest";
 
@@ -194,6 +194,12 @@ export interface FreeGrant {
 
 export type SagaCover = "none" | "light" | "solid";
 
+export interface CasualtyPrevention {
+  resilience_x: number;
+  resilience_max: number;
+  bodyguard_ids: string[];
+}
+
 export interface SagaCombat {
   kind: "shooting";
   attacker_unit_id: string;
@@ -217,6 +223,9 @@ export interface SagaCombat {
   cancelled: number | null;
   casualties: number | null;
   suggested_casualty_ids: string[];
+  prevention: CasualtyPrevention | null;
+  resilience_cancelled: number;
+  bodyguard_ids: string[];
 }
 
 export interface SagaMeleeSide {
@@ -236,6 +245,9 @@ export interface SagaMeleeSide {
   casualties: number | null;
   removed_ids: string[];
   suggested_casualty_ids: string[];
+  prevention: CasualtyPrevention | null;
+  resilience_cancelled: number;
+  bodyguard_ids: string[];
 }
 
 export interface SagaMelee {
@@ -259,6 +271,8 @@ export interface SagaMeleeSideResult {
   defence_rolls: number[];
   cancelled: number;
   casualty_ids: string[];
+  resilience_cancelled: number;
+  bodyguard_ids: string[];
 }
 
 export interface SagaMeleeResult {
@@ -286,6 +300,8 @@ export interface SagaCombatResult {
   cancelled: number;
   casualty_ids: string[];
   destroyed: boolean;
+  resilience_cancelled: number;
+  bodyguard_ids: string[];
 }
 
 export interface FigureMove {
@@ -536,6 +552,8 @@ export type PASS_COMBATPayload = Record<string, never>;
 
 export type REMOVE_CASUALTIESPayload = {
   figure_ids: string[];
+  resilience?: number;
+  bodyguard_ids?: string[];
 };
 
 export type MOVE_UNITPayload = {
@@ -797,7 +815,7 @@ export type DEFENCE_ROLLEDPayload = {
 export type CASUALTIES_REMOVEDPayload = {
   unit_id: string;
   figure_ids: string[];
-  cause: "shooting" | "melee";
+  cause: "shooting" | "melee" | "bodyguards";
 };
 
 export type UNIT_DESTROYEDPayload = {
@@ -931,7 +949,7 @@ export type UNIT_MOVEDPayload = {
 export type FATIGUE_CHANGEDPayload = {
   unit_id: string;
   fatigue: number;
-  reason: "rest" | "repeated_activation" | "dangerous_terrain" | "horse_terrain" | "used_by_enemy" | "unit_destroyed" | "melee";
+  reason: "rest" | "repeated_activation" | "dangerous_terrain" | "horse_terrain" | "used_by_enemy" | "unit_destroyed" | "melee" | "resilience";
 };
 
 export type ACTIVATION_RESOLVEDPayload = {

@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 12
+PROTOCOL_VERSION = 13
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -163,6 +163,11 @@ class FreeGrant(TypedDict):
     source_unit_id: str
 
 SagaCover = Literal["none", "light", "solid"]
+class CasualtyPrevention(TypedDict):
+    resilience_x: int
+    resilience_max: int
+    bodyguard_ids: List[str]
+
 class SagaCombat(TypedDict):
     kind: Literal["shooting"]
     attacker_unit_id: str
@@ -186,6 +191,9 @@ class SagaCombat(TypedDict):
     cancelled: int | None
     casualties: int | None
     suggested_casualty_ids: List[str]
+    prevention: CasualtyPrevention | None
+    resilience_cancelled: int
+    bodyguard_ids: List[str]
 
 class SagaMeleeSide(TypedDict):
     unit_id: str
@@ -204,6 +212,9 @@ class SagaMeleeSide(TypedDict):
     casualties: int | None
     removed_ids: List[str]
     suggested_casualty_ids: List[str]
+    prevention: CasualtyPrevention | None
+    resilience_cancelled: int
+    bodyguard_ids: List[str]
 
 class SagaMelee(TypedDict):
     kind: Literal["melee"]
@@ -225,6 +236,8 @@ class SagaMeleeSideResult(TypedDict):
     defence_rolls: List[int]
     cancelled: int
     casualty_ids: List[str]
+    resilience_cancelled: int
+    bodyguard_ids: List[str]
 
 class SagaMeleeResult(TypedDict):
     kind: Literal["melee"]
@@ -249,6 +262,8 @@ class SagaCombatResult(TypedDict):
     cancelled: int
     casualty_ids: List[str]
     destroyed: bool
+    resilience_cancelled: int
+    bodyguard_ids: List[str]
 
 class FigureMove(TypedDict):
     id: str
@@ -471,6 +486,8 @@ class PASS_COMBATPayload(TypedDict):
 
 class REMOVE_CASUALTIESPayload(TypedDict):
     figure_ids: List[str]
+    resilience: NotRequired[int]
+    bodyguard_ids: NotRequired[List[str]]
 
 class MOVE_UNITPayload(TypedDict):
     figures: List[FigureMove]
@@ -680,7 +697,7 @@ class DEFENCE_ROLLEDPayload(TypedDict):
 class CASUALTIES_REMOVEDPayload(TypedDict):
     unit_id: str
     figure_ids: List[str]
-    cause: Literal["shooting", "melee"]
+    cause: Literal["shooting", "melee", "bodyguards"]
 
 class UNIT_DESTROYEDPayload(TypedDict):
     unit_id: str
@@ -787,7 +804,7 @@ class UNIT_MOVEDPayload(TypedDict):
 class FATIGUE_CHANGEDPayload(TypedDict):
     unit_id: str
     fatigue: int
-    reason: Literal["rest", "repeated_activation", "dangerous_terrain", "horse_terrain", "used_by_enemy", "unit_destroyed", "melee"]
+    reason: Literal["rest", "repeated_activation", "dangerous_terrain", "horse_terrain", "used_by_enemy", "unit_destroyed", "melee", "resilience"]
 
 class ACTIVATION_RESOLVEDPayload(TypedDict):
     unit_id: str
@@ -802,7 +819,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 12,
+    "protocol_version": 13,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -1656,6 +1673,33 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "solid"
             ]
         },
+        "CasualtyPrevention": {
+            "type": "object",
+            "description": "Special rules the unit choosing casualties may use first (P11.2): Resilience exchanges (one fatigue each, cancelling up to resilience_x casualties) and friendly Hearthguard figures within S that Bodyguards may remove instead.",
+            "required": [
+                "resilience_x",
+                "resilience_max",
+                "bodyguard_ids"
+            ],
+            "properties": {
+                "resilience_x": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "resilience_max": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                },
+                "bodyguard_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "additionalProperties": False
+        },
         "SagaCombat": {
             "type": "object",
             "required": [
@@ -1680,7 +1724,10 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "defence_rolls",
                 "cancelled",
                 "casualties",
-                "suggested_casualty_ids"
+                "suggested_casualty_ids",
+                "prevention",
+                "resilience_cancelled",
+                "bodyguard_ids"
             ],
             "properties": {
                 "kind": {
@@ -1812,6 +1859,26 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "items": {
                         "type": "string"
                     }
+                },
+                "prevention": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/CasualtyPrevention"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "resilience_cancelled": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "bodyguard_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             },
             "additionalProperties": False
@@ -1834,7 +1901,10 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "cancelled",
                 "casualties",
                 "removed_ids",
-                "suggested_casualty_ids"
+                "suggested_casualty_ids",
+                "prevention",
+                "resilience_cancelled",
+                "bodyguard_ids"
             ],
             "properties": {
                 "unit_id": {
@@ -1933,6 +2003,26 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "items": {
                         "type": "string"
                     }
+                },
+                "prevention": {
+                    "oneOf": [
+                        {
+                            "$ref": "#/definitions/CasualtyPrevention"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "resilience_cancelled": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "bodyguard_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             },
             "additionalProperties": False
@@ -2020,7 +2110,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "hits",
                 "defence_rolls",
                 "cancelled",
-                "casualty_ids"
+                "casualty_ids",
+                "resilience_cancelled",
+                "bodyguard_ids"
             ],
             "properties": {
                 "attack_rolls": {
@@ -2048,6 +2140,16 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     "minimum": 0
                 },
                 "casualty_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "resilience_cancelled": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "bodyguard_ids": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -2137,7 +2239,9 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "save_on",
                 "cancelled",
                 "casualty_ids",
-                "destroyed"
+                "destroyed",
+                "resilience_cancelled",
+                "bodyguard_ids"
             ],
             "properties": {
                 "kind": {
@@ -2194,6 +2298,16 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 },
                 "destroyed": {
                     "type": "boolean"
+                },
+                "resilience_cancelled": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "bodyguard_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             },
             "additionalProperties": False
@@ -3316,6 +3430,18 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "resilience": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3
+                    },
+                    "bodyguard_ids": {
+                        "type": "array",
+                        "maxItems": 24,
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 },
                 "additionalProperties": False
@@ -4353,7 +4479,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "type": "string",
                         "enum": [
                             "shooting",
-                            "melee"
+                            "melee",
+                            "bodyguards"
                         ]
                     }
                 },
@@ -4936,7 +5063,8 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                             "horse_terrain",
                             "used_by_enemy",
                             "unit_destroyed",
-                            "melee"
+                            "melee",
+                            "resilience"
                         ]
                     }
                 },

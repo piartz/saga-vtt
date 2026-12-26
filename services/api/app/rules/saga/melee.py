@@ -48,6 +48,7 @@ from app.rules.packs import attack_dice, derive_loadout
 from app.rules.packs.models import Pack
 from app.rules.saga.deployment import BANDS, TABLE_DEPTH, TABLE_WIDTH
 from app.rules.saga.movement import Obstacle, gap_pairs, obstacles
+from app.rules.saga.prevention import apply, prevention, resolve
 from app.rules.saga.shooting import cover
 from app.rules.saga.terrain import difficult, path_touches, touches
 
@@ -304,6 +305,9 @@ def _side(pack: Pack, unit: SagaUnit, fatigue: int, save_on: int) -> SagaMeleeSi
         "casualties": None,
         "removed_ids": [],
         "suggested_casualty_ids": [],
+        "prevention": None,
+        "resilience_cancelled": 0,
+        "bodyguard_ids": [],
     }
 
 
@@ -539,14 +543,18 @@ def _casualties(pack: Pack, state: SagaState, lost: dict[str, list[Circle]]) -> 
         if side["casualties"] is not None:
             continue
         unit = _unit(state, side["unit_id"])
-        count = min(len(unit["figures"]), _suffered(combat, role))
-        side = {**side, "casualties": count}
+        incoming = _suffered(combat, role)
+        # Resilience and Bodyguards act on the full incoming count, before it is capped (P11.2).
+        offered = prevention(pack, state, unit, incoming)
+        count = incoming if offered else min(len(unit["figures"]), incoming)
+        side = {**side, "casualties": count, "prevention": offered}
         combat = {**combat, role: side}  # type: ignore[misc]
-        if 0 < count < len(unit["figures"]):
+        if offered is not None or 0 < count < len(unit["figures"]):
             enemy = _unit(
                 state, combat["attacker" if role == "defender" else "defender"]["unit_id"]
             )
-            side = {**side, "suggested_casualty_ids": suggest_losses(unit, enemy, count)}
+            size = min(len(unit["figures"]), count)
+            side = {**side, "suggested_casualty_ids": suggest_losses(unit, enemy, size)}
             combat = {**combat, role: side, "step": "casualties", "next_seat_id": side["seat_id"]}  # type: ignore[misc]
             payload = {
                 "seat_id": side["seat_id"],
@@ -618,41 +626,62 @@ def _remove(pack: Pack, state: SagaState, combat: SagaMelee, seat: str, payload:
     side = combat[role]  # type: ignore[literal-required]
     unit = _unit(state, side["unit_id"])
     enemy = _unit(state, combat["defender" if role == "attacker" else "attacker"]["unit_id"])
+    resolved = resolve(pack, state, unit, side["casualties"] or 0, side["prevention"], payload)
+    if isinstance(resolved, Rejection):
+        return resolved
+    prevented, resilience_cancelled, losses = resolved
     ids = list(payload["figure_ids"])
     own = {f["id"] for f in unit["figures"]}
-    if len(set(ids)) != len(ids) or not set(ids) <= own or len(ids) != side["casualties"]:
+    if len(set(ids)) != len(ids) or not set(ids) <= own or len(ids) != losses:
         return Rejection(
             "invalid_casualties",
-            f"Choose exactly {side['casualties']} different figures of your unit.",
+            f"Choose exactly {losses} different figures of your unit.",
         )
     remaining = [f for f in unit["figures"] if f["id"] not in ids]
-    if not connected([_circle(f) for f in remaining], BANDS["VS"]):
+    if remaining and not connected([_circle(f) for f in remaining], BANDS["VS"]):
         return Rejection(
             "invalid_casualties", "Those losses would break the unit's chain; choose others."
         )
+    suggested = side["suggested_casualty_ids"][:losses]
     suggestion_keeps = any(
         near(_circle(f), _circle(g))
         for f in unit["figures"]
-        if f["id"] not in side["suggested_casualty_ids"]
+        if f["id"] not in suggested
         for g in enemy["figures"]
     )
-    if suggestion_keeps and not any(
-        near(_circle(f), _circle(g)) for f in remaining for g in enemy["figures"]
+    if (
+        remaining
+        and suggestion_keeps
+        and not any(near(_circle(f), _circle(g)) for f in remaining for g in enemy["figures"])
     ):
         return Rejection(
             "invalid_casualties", "Keep at least one figure in contact with the enemy."
         )
     combat = {
         **combat,
-        role: {**side, "removed_ids": ids},  # type: ignore[misc]
+        role: {  # type: ignore[misc]
+            **side,
+            "removed_ids": ids,
+            "prevention": None,
+            "resilience_cancelled": resilience_cancelled,
+            "bodyguard_ids": list(payload.get("bodyguard_ids", [])),
+        },
         "step": "abilities",
         "next_seat_id": None,
     }
-    removed = DomainEvent(
-        "CASUALTIES_REMOVED", {"unit_id": unit["id"], "figure_ids": ids, "cause": "melee"}, seat
-    )
-    after = replace(_without(state, unit["id"], ids), combat=combat)
-    return Plan((removed, *_casualties(pack, after, {})))
+    events = list(prevented)
+    if ids:
+        events.append(
+            DomainEvent(
+                "CASUALTIES_REMOVED",
+                {"unit_id": unit["id"], "figure_ids": ids, "cause": "melee"},
+                seat,
+            )
+        )
+    # A unit wiped out here still needs its last positions for its friends' fatigue.
+    lost = {} if remaining else {unit["id"]: [_circle(f) for f in unit["figures"]]}
+    after = replace(_without(apply(state, prevented), unit["id"], ids), combat=combat)
+    return Plan((*events, *_casualties(pack, after, lost)))
 
 
 def _end(pack: Pack, state: SagaState, lost: dict[str, list[Circle]]) -> list[DomainEvent]:
@@ -740,6 +769,8 @@ def _side_result(side: SagaMeleeSide) -> Any:
         "defence_rolls": side["defence_rolls"],
         "cancelled": side["cancelled"] or 0,
         "casualty_ids": side["removed_ids"],
+        "resilience_cancelled": side["resilience_cancelled"],
+        "bodyguard_ids": side["bodyguard_ids"],
     }
 
 

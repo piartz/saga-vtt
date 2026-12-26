@@ -33,6 +33,7 @@ from app.protocol_generated import SagaCombat, SagaCombatResult, SagaTerrainPiec
 from app.rules.packs import attack_dice, derive_loadout
 from app.rules.packs.models import Pack
 from app.rules.saga.deployment import BANDS
+from app.rules.saga.prevention import apply, prevention, resolve
 from app.rules.saga.terrain import TERRAIN_TYPES
 
 if TYPE_CHECKING:
@@ -190,6 +191,9 @@ def start_shooting(
         "cancelled": None,
         "casualties": None,
         "suggested_casualty_ids": [],
+        "prevention": None,
+        "resilience_cancelled": 0,
+        "bodyguard_ids": [],
     }
     return DomainEvent("SHOOTING_STARTED", {"combat": combat}, attacker["seat_id"])
 
@@ -314,7 +318,10 @@ def _defended(pack: Pack, state: SagaState, values: list[int]) -> list[DomainEve
     assert combat is not None and combat["hits"] is not None
     cancelled = min(combat["hits"], sum(1 for v in values if v >= combat["save_on"]))
     target = _unit(state, combat["target_unit_id"])
-    casualties = min(len(target["figures"]), combat["hits"] - cancelled)
+    incoming = combat["hits"] - cancelled
+    # Resilience and Bodyguards act on the full incoming count, before it is capped (P11.2).
+    offered = prevention(pack, state, target, incoming)
+    casualties = incoming if offered else min(len(target["figures"]), incoming)
     updated: SagaCombat = {
         **combat,
         "defence_rolls": values,
@@ -322,14 +329,16 @@ def _defended(pack: Pack, state: SagaState, values: list[int]) -> list[DomainEve
         "casualties": casualties,
         "next_seat_id": None,
     }
-    choose = 0 < casualties < len(target["figures"])
+    choose = offered is not None or 0 < casualties < len(target["figures"])
     if choose:
         # The defender chooses which figures fall; the projection suggests a legal choice.
+        size = min(len(target["figures"]), casualties)
         updated = {
             **updated,
             "step": "casualties",
             "next_seat_id": combat["defender_seat_id"],
-            "suggested_casualty_ids": suggest_casualties(state, target, casualties),
+            "suggested_casualty_ids": suggest_casualties(state, target, size),
+            "prevention": offered,
         }
     rolled = DomainEvent(
         "DEFENCE_ROLLED", {"values": values, "cancelled": cancelled, "combat": updated}
@@ -373,19 +382,31 @@ def _remove_casualties(
     if seat != combat["defender_seat_id"]:
         return Rejection("defender_only", "The defender chooses their casualties.")
     target = _unit(state, combat["target_unit_id"])
+    count = combat["casualties"] or 0
+    resolved = resolve(pack, state, target, count, combat["prevention"], payload)
+    if isinstance(resolved, Rejection):
+        return resolved
+    prevented, resilience_cancelled, losses = resolved
     ids = list(payload["figure_ids"])
     own = {f["id"] for f in target["figures"]}
-    if len(set(ids)) != len(ids) or not set(ids) <= own or len(ids) != combat["casualties"]:
+    if len(set(ids)) != len(ids) or not set(ids) <= own or len(ids) != losses:
         return Rejection(
             "invalid_casualties",
-            f"Choose exactly {combat['casualties']} different figures of the target unit.",
+            f"Choose exactly {losses} different figures of the target unit.",
         )
     remaining = [_circle(f) for f in target["figures"] if f["id"] not in ids]
-    if not connected(remaining, BANDS["VS"]):
+    if remaining and not connected(remaining, BANDS["VS"]):
         return Rejection(
             "invalid_casualties", "Those losses would break the unit's chain; choose others."
         )
-    return Plan(tuple(_finish(pack, state, ids)))
+    chosen: SagaCombat = {
+        **combat,
+        "prevention": None,
+        "resilience_cancelled": resilience_cancelled,
+        "bodyguard_ids": list(payload.get("bodyguard_ids", [])),
+    }
+    after = replace(apply(state, prevented), combat=chosen)
+    return Plan((*prevented, *_finish(pack, after, ids)))
 
 
 def _finish(pack: Pack, state: SagaState, removed: list[str]) -> list[DomainEvent]:
@@ -435,6 +456,8 @@ def _finish(pack: Pack, state: SagaState, removed: list[str]) -> list[DomainEven
         "cancelled": combat["cancelled"] or 0,
         "casualty_ids": removed,
         "destroyed": destroyed,
+        "resilience_cancelled": combat["resilience_cancelled"],
+        "bodyguard_ids": combat["bodyguard_ids"],
     }
     events.append(DomainEvent("COMBAT_ENDED", {"result": result}))
     # Shooting after the unit's first move/charge/shoot this turn costs a fatigue afterwards.

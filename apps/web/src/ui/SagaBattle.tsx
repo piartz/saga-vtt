@@ -6,6 +6,7 @@ import type { Point } from "./deploymentDraft";
 import { activatableUnits, faceOf, freeGrants, isMounted, moveHint, payableAbilities } from "./movementDraft";
 import { TerrainLayer } from "./TerrainLayer";
 import { casualtyChooser, CombatPanel } from "./CombatPanel";
+import { guardRoom, ownLosses } from "./casualties";
 import { massacrePoints, TURN_LIMIT } from "./scoring";
 import { moveSlowed } from "./terrainDraft";
 
@@ -22,6 +23,7 @@ type Props = {
   lastError: string | null;
   command: (type: CommandType, payload: unknown) => void;
 };
+type Picked = { key: string; ids: string[]; guards: string[]; resilience: number };
 type Selection = {
   key: string; dieId: string | null; unitId: string | null; reclaim: string[]; aiming?: "shoot" | "charge" | null;
   grant?: FreeGrant | null;
@@ -45,7 +47,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const [troopClasses, setTroopClasses] = useState<Record<string, string>>({});
   const [rulesByProfile, setRulesByProfile] = useState<Record<string, string[]>>({});
   const [ranged, setRanged] = useState<Set<string>>(new Set());
-  const [picked, setPicked] = useState<{ key: string; ids: string[] } | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
   const [selection, setSelection] = useState<Selection>({ key: "", dieId: null, unitId: null, reclaim: [] });
   const [draft, setDraft] = useState<{ key: string; positions: FigurePosition[] } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -159,17 +161,38 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const combat = game.combat;
   const chooser = casualtyChooser(game);
   const combatKey = combat ? `${combat.kind}:${combat.attacker_unit_id}:${combat.target_unit_id}:${chooser?.unitId}:${chooser?.count}` : "";
-  const casualtyIds = chooser ? picked && picked.key === combatKey ? picked.ids : chooser.suggested : [];
+  const current = picked && picked.key === combatKey ? picked : null;
+  // Resilience and Bodyguards (P11.2) reduce how many of its own figures the unit must remove.
+  const prevention = chooser?.prevention ?? null;
+  const resilience = current?.resilience ?? 0;
+  const guardIds = current?.guards ?? [];
+  const ownCount = !chooser ? 0 : prevention
+    ? ownLosses(chooser.count, chooser.size, prevention.resilience_x, resilience, guardIds.length) : chooser.count;
+  const casualtyIds = !chooser ? [] : current && (!prevention || current.ids.length === ownCount)
+    ? current.ids : chooser.suggested.slice(0, ownCount);
   const myOpportunity = !!combat && canAct && combat.next_seat_id === seatId;
+  const choose = (change: Partial<Omit<Picked, "key">>) =>
+    setPicked({ key: combatKey, ids: casualtyIds, guards: guardIds, resilience, ...change });
   const unitName = (id: string | undefined) => {
     const u = game.units.find((x) => x.id === id);
     return u ? `${NAMES[u.profile_id] ?? u.profile_id}${u.loadout_id.endsWith("bow") ? " (bows)" : ""} of ${u.seat_id}` : "a destroyed unit";
   };
   function toggleCasualty(figureId: string) {
     if (!chooser || !myOpportunity) return;
+    if (ownCount === 0) return;
     const ids = casualtyIds.includes(figureId) ? casualtyIds.filter((id) => id !== figureId)
-      : [...casualtyIds, figureId].slice(-chooser.count);
-    setPicked({ key: combatKey, ids });
+      : [...casualtyIds, figureId].slice(-ownCount);
+    choose({ ids });
+  }
+  function toggleGuard(figureId: string) {
+    if (!chooser || !prevention || !myOpportunity) return;
+    const guards = guardIds.includes(figureId) ? guardIds.filter((id) => id !== figureId)
+      : [...guardIds, figureId].slice(-guardRoom(chooser.count, prevention, resilience));
+    choose({ guards, ids: [] });
+  }
+  function setResilience(exchanges: number) {
+    if (!chooser || !prevention) return;
+    choose({ resilience: exchanges, guards: guardIds.slice(0, guardRoom(chooser.count, prevention, exchanges)), ids: [] });
   }
 
   function confirmMove(stay = false) {
@@ -380,7 +403,8 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
       </div>}
 
       <CombatPanel game={game} seatId={seatId} canAct={canAct} theme={theme} command={command}
-        casualtyIds={casualtyIds} pickCasualties={(ids) => setPicked({ key: combatKey, ids })} unitName={unitName} />
+        casualtyIds={casualtyIds} pickCasualties={(ids) => choose({ ids })} unitName={unitName}
+        ownCount={ownCount} resilience={resilience} setResilience={setResilience} guardIds={guardIds} />
 
       <div style={row}>
         <span style={{ color: theme.muted, fontSize: 12 }}>Grid: S (4 inches) · blue: seat-1 · orange: seat-2 · numbers: fatigue</span>
@@ -419,13 +443,20 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
             const shown = isPending && positions ? positions : unit.figures;
             return <g key={unit.id}>
               {unit.figures.map((f, index) => <g key={f.id} onPointerDown={(e) => startDrag(e, unit, index)}
-                onClick={() => { if (chooser && unit.id === chooser.unitId) toggleCasualty(f.id); else clickUnit(unit); }}
+                onClick={() => {
+                  if (chooser && unit.id === chooser.unitId) toggleCasualty(f.id);
+                  else if (prevention?.bodyguard_ids.includes(f.id)) toggleGuard(f.id);
+                  else clickUnit(unit);
+                }}
                 style={{ cursor: isPending && active ? "grab" : "pointer" }}>
                 <circle cx={shown[index].x_q} cy={shown[index].y_q} r={f.radius_q + (highlighted ? 28 : 0)}
                   fill={isPending && hint ? "#fb7185" : SEAT_COLORS[unit.seat_id] ?? theme.accent}
                   fillOpacity={unit.fatigue >= EXHAUSTED ? 0.35 : 0.85}
-                  stroke={casualtyIds.includes(f.id) ? "#f43f5e" : unit.id === combat?.target_unit_id ? "#f59e0b" : highlighted ? "#6ee7b7" : theme.text}
-                  strokeWidth={casualtyIds.includes(f.id) || unit.id === combat?.target_unit_id || highlighted ? 22 : 10} />
+                  stroke={casualtyIds.includes(f.id) || guardIds.includes(f.id) ? "#f43f5e"
+                    : prevention?.bodyguard_ids.includes(f.id) ? "#a78bfa"
+                    : unit.id === combat?.target_unit_id ? "#f59e0b" : highlighted ? "#6ee7b7" : theme.text}
+                  strokeWidth={casualtyIds.includes(f.id) || guardIds.includes(f.id) || prevention?.bodyguard_ids.includes(f.id)
+                    || unit.id === combat?.target_unit_id || highlighted ? 22 : 10} />
                 <text x={shown[index].x_q} y={shown[index].y_q + 48} textAnchor="middle" fill="#101827" fontSize={140} fontWeight={700}
                   style={{ pointerEvents: "none", userSelect: "none" }}>{MARKS[unit.profile_id] ?? "•"}</text>
                 <title>{NAMES[unit.profile_id]} · {unit.seat_id} · fatigue {unit.fatigue}</title>
