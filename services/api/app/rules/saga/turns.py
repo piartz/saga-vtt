@@ -587,9 +587,18 @@ def _move_unit(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decisio
         f["id"] for f in unit["figures"]
     }:
         return Rejection("invalid_move", "Give a final position for every figure of the unit once.")
+    turning = {v["id"]: v for v in payload.get("vias", [])}
+    if len(turning) != len(payload.get("vias", [])) or not set(turning) <= set(targets):
+        return Rejection("invalid_move", "Give at most one turning point per figure of the unit.")
     starts = circles(unit)
     ends = [
         Circle(targets[f["id"]]["x_q"], targets[f["id"]]["y_q"], f["radius_q"])
+        for f in unit["figures"]
+    ]
+    vias: list[Circle | None] = [
+        Circle(turning[f["id"]]["x_q"], turning[f["id"]]["y_q"], f["radius_q"])
+        if f["id"] in turning
+        else None
         for f in unit["figures"]
     ]
     loadout = next(item for item in pack.loadouts if item.id == unit["loadout_id"])
@@ -602,11 +611,19 @@ def _move_unit(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decisio
         terrain=state.terrain,
         manoeuvre=action == "manoeuvre",
         reduced=state.pending_reduced,
+        vias=vias,
     )
     if problem:
         return Rejection("invalid_move", problem)
     figures = [{"id": f["id"], "x_q": e.x, "y_q": e.y} for f, e in zip(unit["figures"], ends)]
-    events = [DomainEvent("UNIT_MOVED", {"unit_id": unit_id, "figures": figures}, seat)]
+    turns = [
+        {"id": f["id"], "x_q": v.x, "y_q": v.y}
+        for f, v in zip(unit["figures"], vias)
+        if v is not None
+    ]
+    events = [
+        DomainEvent("UNIT_MOVED", {"unit_id": unit_id, "figures": figures, "vias": turns}, seat)
+    ]
     # Fatigue follows every move/charge/shoot activation after the unit's first one this turn,
     # then each terrain cause at the end of the move. An exhausted unit ignores further fatigue.
     causes = ["repeated_activation"] if unit["move_charge_shoot_this_turn"] > 0 else []

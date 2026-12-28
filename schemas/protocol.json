@@ -3,7 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
-  "protocol_version": 13,
+  "protocol_version": 14,
 
   "definitions": {
     "ActivationType": {
@@ -1295,7 +1295,11 @@
         "type": "object",
         "required": ["figures"],
         "properties": {
-          "figures": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"$ref": "#/definitions/FigureMove"}}
+          "figures": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"$ref": "#/definitions/FigureMove"}},
+          "vias": {
+            "type": "array", "maxItems": 12, "items": {"$ref": "#/definitions/FigureMove"},
+            "description": "Turning points of figures that split an L move into two M moves (p.17): a full M to the turning point, then up to M."
+          }
         },
         "additionalProperties": false
       }
@@ -2252,10 +2256,11 @@
     "UNIT_MOVED": {
       "payload": {
         "type": "object",
-        "required": ["unit_id", "figures"],
+        "required": ["unit_id", "figures", "vias"],
         "properties": {
           "unit_id": {"type": "string"},
-          "figures": {"type": "array", "items": {"$ref": "#/definitions/FigureMove"}}
+          "figures": {"type": "array", "items": {"$ref": "#/definitions/FigureMove"}},
+          "vias": {"type": "array", "items": {"$ref": "#/definitions/FigureMove"}}
         },
         "additionalProperties": false
       }

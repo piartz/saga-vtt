@@ -54,13 +54,41 @@ export function isMounted(game: SagaGame, unit: SagaUnit): boolean {
 }
 
 /** ``reduced``: the opponent spent one of the unit's fatigue to limit this move to S (P08.1). */
-export function moveHint(game: SagaGame, unit: SagaUnit, ends: FigurePosition[], reduced = false): string | null {
+export type Turn = { dx: number; dy: number };
+
+/**
+ * The first M stick of a split L move (p.17) in the direction of (dx, dy): an integer vector whose
+ * length is within one quantum below M, as the server requires.
+ */
+export function bendVector(dx: number, dy: number, m: number): Turn | null {
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return null;
+  const x = (dx * m) / length;
+  const y = (dy * m) / length;
+  const candidates = [Math.floor(x), Math.ceil(x)].flatMap((cx) => [Math.floor(y), Math.ceil(y)].map((cy) => ({ dx: cx, dy: cy })));
+  const fits = candidates.filter((c) => c.dx ** 2 + c.dy ** 2 <= m * m && c.dx ** 2 + c.dy ** 2 >= (m - 1) ** 2);
+  return fits.sort((a, b) => (b.dx * dx + b.dy * dy) / Math.hypot(b.dx, b.dy) - (a.dx * dx + a.dy * dy) / Math.hypot(a.dx, a.dy))[0] ?? null;
+}
+
+/** ``turn``: the unit splits its L move into a full M along ``turn``, then up to M (p.17). */
+export function moveHint(
+  game: SagaGame, unit: SagaUnit, ends: FigurePosition[], reduced = false, turn: Turn | null = null,
+): string | null {
   const b = game.board;
   const mounted = isMounted(game, unit);
   const radius = unit.figures[0]?.radius_q ?? b.foot_radius_q;
-  const slowed = moveSlowed(game, unit.figures, ends, radius);
+  if (turn) {
+    const vias = unit.figures.map((f) => ({ x_q: f.x_q + turn.dx, y_q: f.y_q + turn.dy }));
+    if (!mounted) return "Only a unit that moves L can split its move into two M moves.";
+    if (reduced) return "A move limited to S cannot be split into two moves.";
+    if (moveSlowed(game, unit.figures, vias, radius) || moveSlowed(game, vias, ends, radius)) {
+      return "In uneven or dangerous terrain the unit moves at most S, in a straight line.";
+    }
+    if (vias.some((v, i) => !inReach(v, ends[i], 6 * b.q_per_inch))) return "After turning, each figure may move at most M.";
+  }
+  const slowed = !turn && moveSlowed(game, unit.figures, ends, radius);
   const allowance = (slowed || reduced ? 4 : mounted ? 12 : 6) * b.q_per_inch;
-  if (unit.figures.some((f, i) => !inReach(f, ends[i], allowance))) {
+  if (!turn && unit.figures.some((f, i) => !inReach(f, ends[i], allowance))) {
     return reduced ? "Your opponent limited this move to S."
       : slowed ? "In uneven or dangerous terrain the whole unit moves at most S."
       : `Each figure may move at most ${mounted ? "L" : "M"} from where it started.`;

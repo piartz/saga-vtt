@@ -824,3 +824,73 @@ def test_one_fatigue_limits_a_move_to_s() -> None:
     assert isinstance(
         play(engine, "MOVE_UNIT", {"figures": moved(after["figures"], dy=BANDS["M"])}), Accepted
     )
+
+
+def test_an_l_move_bends_once_after_a_full_m() -> None:
+    m = BANDS["M"]
+    horse = [Circle(3000, 3000, HORSE)]
+    via = [Circle(3000 + m, 3000, HORSE)]
+    end = [Circle(3000 + m, 3000 + m, HORSE)]
+    assert movement_problem(horse, end, True, [], vias=via) is None
+    # A friendly figure on the straight diagonal blocks it, but not the bent path around it.
+    block = Obstacle((Circle(3000 + m // 2, 3000 + m // 2, FOOT),), enemy=False, mounted=False)
+    assert "cross" in str(movement_problem(horse, end, True, [block]))
+    assert movement_problem(horse, end, True, [block], vias=via) is None
+    # Each leg is checked: the same figure on the second leg blocks the bent path.
+    late = Obstacle((Circle(3000 + m, 3000 + m // 2, FOOT),), enemy=False, mounted=False)
+    assert "cross" in str(movement_problem(horse, end, True, [late], vias=via))
+    # The first stick is used in full (one quantum of rounding allowed); the second at most M.
+    nearly = [Circle(3000 + m - 1, 3000, HORSE)]
+    assert (
+        movement_problem(horse, [Circle(3000 + m - 1, 3000 + m, HORSE)], True, [], vias=nearly)
+        is None
+    )
+    short = [Circle(3000 + m - 2, 3000, HORSE)]
+    assert "full M" in str(movement_problem(horse, end, True, [], vias=short))
+    beyond = [Circle(3000 + m, 3001 + m, HORSE)]
+    assert "after turning" in str(movement_problem(horse, beyond, True, [], vias=via))
+    # Only L movers bend, and never when the move is limited to S.
+    foot = [Circle(3000, 3000, FOOT)]
+    foot_end, foot_via = [Circle(3000 + m, 3000 + m, FOOT)], [Circle(3000 + m, 3000, FOOT)]
+    assert "moves L" in str(movement_problem(foot, foot_end, False, [], vias=foot_via))
+    assert "limited to S" in str(movement_problem(horse, end, True, [], reduced=True, vias=via))
+    marsh: Any = {
+        "id": "terrain/1",
+        "type_id": "marsh",
+        "size": "small",
+        "x_q": 3000 + m,
+        "y_q": 3000 + m // 2,
+        "radius_q": 400,
+    }
+    assert "straight line" in str(
+        movement_problem(horse, end, True, [], terrain=(marsh,), vias=via)
+    )
+
+
+def test_a_mounted_unit_splits_its_move_through_the_engine() -> None:
+    engine, rng = battle_engine()
+    finish_pregame(engine, rng)
+    activation_turn(engine, rng, (1, 1, 1, 1), [])
+    play(engine, "END_TURN")
+    activation_turn(engine, rng, (1, 1, 1, 1), ["activate_hero_or_hearthguards"] * 4)
+    rider = unit(engine, "seat-2", "warlord")
+    f, m = rider["figures"][0], BANDS["M"]
+    via = {"id": f["id"], "x_q": f["x_q"] + m, "y_q": f["y_q"]}
+    end = {"id": f["id"], "x_q": f["x_q"] + m, "y_q": f["y_q"] - m}
+    hero_die = placed_on(engine, "seat-2", "activate_hero_or_hearthguards")
+    activate = {"unit_id": rider["id"], "action": "move", "die_id": hero_die}
+    assert isinstance(play(engine, "ACTIVATE_UNIT", activate, "seat-2"), Accepted)
+    refused(engine, "MOVE_UNIT", {"figures": [end], "vias": [via, via]}, "invalid_move", "seat-2")
+    stranger = {**via, "id": "seat-2/unit/9/figure/1"}
+    refused(engine, "MOVE_UNIT", {"figures": [end], "vias": [stranger]}, "invalid_move", "seat-2")
+    assert isinstance(
+        play(engine, "MOVE_UNIT", {"figures": [end], "vias": [via]}, "seat-2"), Accepted
+    )
+    moved_event = next(
+        e.event for e in reversed(engine.store_events()) if e.event.type == "UNIT_MOVED"
+    )
+    assert moved_event.payload["vias"] == [via]
+    schema = PROTOCOL_SCHEMA["events"]["UNIT_MOVED"]["payload"]
+    assert schema_error(dict(moved_event.payload), schema, "UNIT_MOVED") is None
+    after = unit(engine, "seat-2", "warlord")["figures"][0]
+    assert (after["x_q"], after["y_q"]) == (end["x_q"], end["y_q"])

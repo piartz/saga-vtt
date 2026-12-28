@@ -3,7 +3,8 @@ import type { CSSProperties, PointerEvent } from "react";
 import type { CommandType, FigurePosition, FreeGrant, SagaDie, SagaGame, SagaUnit } from "../protocol.generated";
 import { cohesionLinks, dragFormation, referenceFigure, resetFormation } from "./deploymentDraft";
 import type { Point } from "./deploymentDraft";
-import { activatableUnits, faceOf, freeGrants, isMounted, moveHint, payableAbilities } from "./movementDraft";
+import { activatableUnits, bendVector, faceOf, freeGrants, isMounted, moveHint, payableAbilities } from "./movementDraft";
+import type { Turn } from "./movementDraft";
 import { TerrainLayer } from "./TerrainLayer";
 import { casualtyChooser, CombatPanel } from "./CombatPanel";
 import { guardRoom, ownLosses } from "./casualties";
@@ -49,7 +50,9 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const [ranged, setRanged] = useState<Set<string>>(new Set());
   const [picked, setPicked] = useState<Picked | null>(null);
   const [selection, setSelection] = useState<Selection>({ key: "", dieId: null, unitId: null, reclaim: [] });
-  const [draft, setDraft] = useState<{ key: string; positions: FigurePosition[] } | null>(null);
+  // ``turn``: the first M stick when a mounted unit splits its L move (p.17).
+  const [draft, setDraft] = useState<{ key: string; positions: FigurePosition[]; turn?: Turn | null } | null>(null);
+  const [bendingKey, setBendingKey] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [tool, setTool] = useState<"unit" | "figure">("unit");
   const [zoom, setZoom] = useState(1);
@@ -99,6 +102,10 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
     return { x_q: suggested?.x_q ?? f.x_q, y_q: suggested?.y_q ?? f.y_q };
   }) ?? null;
   const positions = draft && draft.key === draftKey ? draft.positions : startPositions;
+  const turnLeg = draft && draft.key === draftKey ? draft.turn ?? null : null;
+  const bending = !!draftKey && bendingKey === draftKey;
+  const setBending = (on: boolean) => setBendingKey(on ? draftKey : null);
+  const vias = turnLeg && pendingUnit ? pendingUnit.figures.map((f) => ({ x_q: f.x_q + turnLeg.dx, y_q: f.y_q + turnLeg.dy })) : null;
 
   const ownDice = game.dice.filter((d) => d.seat_id === seatId);
   const availableCount = ownDice.filter((d) => d.state === "available").length;
@@ -113,9 +120,11 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const grants = step === "activation" && !pending && !response && selectedUnit && selectedUnit.seat_id === seatId
     ? freeGrants(game, selectedUnit, rulesByProfile) : [];
   const chosenGrant = grants.find((g) => g.rule_id === sel.grant?.rule_id && g.source_unit_id === sel.grant?.source_unit_id) ?? null;
-  const hint = pendingUnit && positions && !charging ? moveHint(game, pendingUnit, positions, reduced) : null;
-  const slowed = !!pendingUnit && !!positions && moveSlowed(game, pendingUnit.figures, positions, pendingUnit.figures[0].radius_q);
-  const allowanceInches = slowed || reduced ? 4 : pendingUnit && isMounted(game, pendingUnit) ? 12 : 6;
+  const hint = pendingUnit && positions && !charging ? moveHint(game, pendingUnit, positions, reduced, turnLeg) : null;
+  const slowed = !!pendingUnit && !!positions && !turnLeg && moveSlowed(game, pendingUnit.figures, positions, pendingUnit.figures[0].radius_q);
+  const allowanceInches = slowed || reduced ? 4 : turnLeg ? 6 : pendingUnit && isMounted(game, pendingUnit) ? 12 : 6;
+  // Only an unlimited L move can split into two M moves; charges never do (p.17, R23).
+  const canBend = !!pendingUnit && !charging && !reduced && isMounted(game, pendingUnit);
   const toRoll = turn ? Math.min(turn.dice_to_roll, availableCount + sel.reclaim.length) : 0;
   const row: CSSProperties = { display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" };
   const button = (chosen = false): CSSProperties => ({
@@ -203,9 +212,12 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
       command("CHARGE_UNIT", { figures: pending.suggested_figures.map((s) => ({ id: s.id, ...at.get(s.id)! })) });
       return;
     }
-    command("MOVE_UNIT", { figures: pendingUnit.figures.map((f, i) => ({
-      id: f.id, x_q: stay ? f.x_q : positions[i].x_q, y_q: stay ? f.y_q : positions[i].y_q,
-    })) });
+    command("MOVE_UNIT", {
+      figures: pendingUnit.figures.map((f, i) => ({
+        id: f.id, x_q: stay ? f.x_q : positions[i].x_q, y_q: stay ? f.y_q : positions[i].y_q,
+      })),
+      vias: stay || !vias ? [] : pendingUnit.figures.map((f, i) => ({ id: f.id, ...vias[i] })),
+    });
   }
 
   function point(event: PointerEvent): Point | null {
@@ -230,12 +242,18 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
     if (!p) return;
     const moved = dragFormation(drag.original, drag.origin, p, drag.figureIndex,
       pendingUnit.figures[0].radius_q, b.width_q, b.height_q);
-    setDraft({ key: draftKey, positions: moved });
+    setDraft({ key: draftKey, positions: moved, turn: turnLeg });
   }
 
   function pointerUp(event: PointerEvent<SVGSVGElement>) {
     if (!drag || drag.pointerId !== event.pointerId) return;
     setDrag(null);
+    if (bending && pendingUnit && positions && draftKey && drag.figureIndex === null) {
+      // The drag only gives the direction: the unit goes a full M that way, then moves on from there.
+      const leg = bendVector(positions[0].x_q - pendingUnit.figures[0].x_q, positions[0].y_q - pendingUnit.figures[0].y_q, 6 * b.q_per_inch);
+      if (leg) setDraft({ key: draftKey, turn: leg, positions: pendingUnit.figures.map((f) => ({ x_q: f.x_q + leg.dx, y_q: f.y_q + leg.dy })) });
+      setBending(false);
+    }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
@@ -387,7 +405,9 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
       {myTurn && pendingUnit && !response && <div style={{ ...card, display: "grid", gap: 8 }}>
         <span>{charging ? `Charge ${unitName(pending?.target_unit_id ?? undefined)}${reduced ? " (limited to S by your opponent)" : ""}: the suggested placement puts the first figure in contact and closes the others in. Adjust it if you like, then confirm.`
           : pending?.action === "manoeuvre" ? "Manoeuvre: stay further than L from every enemy figure."
-          : `Move: each figure up to ${reduced ? "S (limited by your opponent)" : slowed ? "S (uneven or dangerous terrain)" : isMounted(game, pendingUnit) ? "L" : "M"}.`} Drag the unit, or choose Arrange figures.</span>
+          : turnLeg ? "Move: a full M, then each figure up to M more from the turning point."
+          : bending ? "Drag the unit in the direction of its first M stick; it moves a full M that way."
+          : `Move: each figure up to ${reduced ? "S (limited by your opponent)" : slowed ? "S (uneven or dangerous terrain)" : isMounted(game, pendingUnit) ? "L, or a full M then M (Turn after M)" : "M"}.`} Drag the unit, or choose Arrange figures.</span>
         <div style={row}>
           <button style={button(tool === "unit")} aria-pressed={tool === "unit"} onClick={() => setTool("unit")}>Move unit</button>
           <button style={button(tool === "figure")} aria-pressed={tool === "figure"} onClick={() => setTool("figure")}>Arrange figures</button>
@@ -396,7 +416,10 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
             if (positions && draftKey) setDraft({ key: draftKey, positions: resetFormation(positions, pendingUnit.figures[0].radius_q,
               { x0: 0, y0: 0, x1: b.width_q, y1: b.height_q }) });
           }}>Reset formation</button>
-          <button style={button()} disabled={!active} onClick={() => setDraft(null)}>{charging ? "Back to suggestion" : "Back to start"}</button>
+          {canBend && <button style={button(bending || !!turnLeg)} aria-pressed={bending || !!turnLeg} disabled={!active}
+            onClick={() => { if (turnLeg) setDraft(null); setBending(!bending && !turnLeg); setTool("unit"); }}>
+            {turnLeg ? "Straight move" : bending ? "Drag the first M…" : "Turn after M"}</button>}
+          <button style={button()} disabled={!active} onClick={() => { setDraft(null); setBending(false); }}>{charging ? "Back to suggestion" : "Back to start"}</button>
           {!charging && <button style={button()} disabled={!active} onClick={() => confirmMove(true)}>Stay in place</button>}
         </div>
         <div role="status" style={{ color: hint ? "#fda4af" : theme.muted }}>{hint ?? "The server checks paths, gaps between other units' figures, and cohesion."}</div>
@@ -421,11 +444,15 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
           {Array.from({ length: 10 }, (_, i) => <line key={`y${i}`} y1={i * 4 * b.q_per_inch} y2={i * 4 * b.q_per_inch} x2={b.width_q} stroke={theme.border} strokeWidth={8} />)}
           <g style={{ pointerEvents: "none" }}><TerrainLayer game={game} textColor={theme.text} /></g>
           {pendingUnit && positions && <g style={{ pointerEvents: "none" }}>
-            {pendingUnit.figures.map((f, i) => <g key={f.id}>
-              <circle cx={f.x_q} cy={f.y_q} r={allowanceInches * b.q_per_inch} fill="none"
-                stroke="#6ee7b7" strokeWidth={6} strokeDasharray="30 40" opacity={0.25} />
-              <line x1={f.x_q} y1={f.y_q} x2={positions[i].x_q} y2={positions[i].y_q} stroke="#6ee7b7" strokeWidth={14} opacity={0.6} />
-            </g>)}
+            {pendingUnit.figures.map((f, i) => {
+              const from = vias ? vias[i] : f;
+              return <g key={f.id}>
+                <circle cx={from.x_q} cy={from.y_q} r={allowanceInches * b.q_per_inch} fill="none"
+                  stroke="#6ee7b7" strokeWidth={6} strokeDasharray="30 40" opacity={0.25} />
+                {vias && <line x1={f.x_q} y1={f.y_q} x2={from.x_q} y2={from.y_q} stroke="#6ee7b7" strokeWidth={14} opacity={0.6} />}
+                <line x1={from.x_q} y1={from.y_q} x2={positions[i].x_q} y2={positions[i].y_q} stroke="#6ee7b7" strokeWidth={14} opacity={0.6} />
+              </g>;
+            })}
             {cohesionLinks(positions, 2 * b.q_per_inch + 2 * pendingUnit.figures[0].radius_q).map(([i, j]) =>
               <line key={`${i}:${j}`} x1={positions[i].x_q} y1={positions[i].y_q} x2={positions[j].x_q} y2={positions[j].y_q} stroke="#6ee7b7" strokeWidth={18} opacity={0.4} />)}
             {(() => {

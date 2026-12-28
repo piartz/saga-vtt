@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 13
+PROTOCOL_VERSION = 14
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -491,6 +491,7 @@ class REMOVE_CASUALTIESPayload(TypedDict):
 
 class MOVE_UNITPayload(TypedDict):
     figures: List[FigureMove]
+    vias: NotRequired[List[FigureMove]]
 
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
@@ -800,6 +801,7 @@ class UNIT_ACTIVATEDPayload(TypedDict):
 class UNIT_MOVEDPayload(TypedDict):
     unit_id: str
     figures: List[FigureMove]
+    vias: List[FigureMove]
 
 class FATIGUE_CHANGEDPayload(TypedDict):
     unit_id: str
@@ -819,7 +821,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 13,
+    "protocol_version": 14,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -3461,6 +3463,14 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                         "items": {
                             "$ref": "#/definitions/FigureMove"
                         }
+                    },
+                    "vias": {
+                        "type": "array",
+                        "maxItems": 12,
+                        "items": {
+                            "$ref": "#/definitions/FigureMove"
+                        },
+                        "description": "Turning points of figures that split an L move into two M moves (p.17): a full M to the turning point, then up to M."
                     }
                 },
                 "additionalProperties": False
@@ -5021,13 +5031,20 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                 "type": "object",
                 "required": [
                     "unit_id",
-                    "figures"
+                    "figures",
+                    "vias"
                 ],
                 "properties": {
                     "unit_id": {
                         "type": "string"
                     },
                     "figures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/FigureMove"
+                        }
+                    },
+                    "vias": {
                         "type": "array",
                         "items": {
                             "$ref": "#/definitions/FigureMove"
