@@ -193,7 +193,8 @@ def _path_problem(
             if unit.enemy:
                 if distance2 <= reach * reach:
                     return f"Figure {number} would come into contact with an enemy figure."
-                if manoeuvre and distance2 <= (reach + BANDS["L"]) ** 2:
+                # A manoeuvre starts further than L away and stays at least L away (p.19).
+                if manoeuvre and distance2 < (reach + BANDS["L"]) ** 2:
                     return f"Figure {number} would come within L of an enemy figure during the manoeuvre."
             elif distance2 < reach * reach:
                 return f"Figure {number} would cross a figure of another unit."
