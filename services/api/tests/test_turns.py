@@ -453,8 +453,9 @@ def test_manoeuvre_is_a_free_first_activation_far_from_the_enemy() -> None:
     )
     assert BANDS["L"] < gap < BANDS["L"] + BANDS["M"]
     assert isinstance(play(engine, "ACTIVATE_UNIT", manoeuvre), Accepted)
-    blocked = gap - BANDS["L"]  # would end exactly L from the enemy Warlord
-    refused(engine, "MOVE_UNIT", {"figures": moved(warlord["figures"], dy=blocked)}, "invalid_move")
+    blocked = gap - BANDS["L"]  # would end exactly L from the enemy Warlord, which is allowed
+    too_close = moved(warlord["figures"], dy=blocked + 1)  # one quantum closer than L is not
+    refused(engine, "MOVE_UNIT", {"figures": too_close}, "invalid_move")
     assert isinstance(
         play(engine, "MOVE_UNIT", {"figures": moved(warlord["figures"], dy=blocked - 1)}), Accepted
     )
@@ -600,6 +601,16 @@ def test_manoeuvre_needs_more_than_l_from_every_enemy() -> None:
     assert manoeuvre_problem(own, [beyond]) is None
     friend = Obstacle(at_l.figures, enemy=False, mounted=False)
     assert manoeuvre_problem(own, [friend]) is None
+    # During the move the unit must stay at least L away: exactly L is fine, one quantum less is not.
+    start, end = [Circle(3000, 3000, FOOT)], [Circle(3000 + BANDS["M"], 3000, FOOT)]
+    for gap, ok in ((BANDS["L"], True), (BANDS["L"] - 1, False)):
+        enemy = Obstacle(
+            (Circle(3000 + BANDS["M"] // 2, 3000 + 2 * FOOT + gap, FOOT),),
+            enemy=True,
+            mounted=False,
+        )
+        problem = movement_problem(start, end, False, [enemy], manoeuvre=True)
+        assert (problem is None) == ok, (gap, problem)
 
 
 def test_web_battle_fixture_matches_the_server_contract() -> None:

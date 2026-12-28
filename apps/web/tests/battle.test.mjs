@@ -4,7 +4,7 @@ import test from "node:test";
 import { load } from "./load.mjs";
 
 const { deriveSagaView } = await load("sagaView");
-const { activatableUnits, bendVector, moveHint, payableAbilities } = await load("movementDraft");
+const { activatableUnits, bendVector, manoeuvreBlock, moveHint, payableAbilities, usableDice } = await load("movementDraft");
 const { catalogProblem, moveSlowed, terrainPositionHint } = await load("terrainDraft");
 const fixture = JSON.parse(await readFile(new URL("./fixtures/battle.json", import.meta.url), "utf8"));
 const index = (type, from = 0) => fixture.events.findIndex((e, i) => i >= from && e.type === type);
@@ -134,4 +134,31 @@ test("a mounted move can turn after a full M, then go up to M more", () => {
   const foot = game.units.find((u) => u.seat_id === "seat-1" && u.profile_id === "warlord");
   const g = foot.figures[0];
   assert.match(moveHint(game, foot, [{ x_q: g.x_q + m, y_q: g.y_q + 100 }], false, turn), /moves L/);
+});
+
+test("clicking a unit lists the dice that can activate it and why it cannot manoeuvre", () => {
+  const game = structuredClone(fixture.final.payload.game);
+  const classes = { warlord: "hero", hearthguards: "hearthguards", warriors: "warriors", levies: "levies" };
+  const own = (profile) => game.units.find((u) => u.seat_id === "seat-1" && u.profile_id === profile);
+  const warlord = own("warlord");
+  game.dice = game.dice.map((d, i) => d.seat_id === "seat-1" && i < 2
+    ? { ...d, state: "placed", value: 1, ability_id: i === 0 ? "activate_hero_or_hearthguards" : "activate_warriors" } : d);
+  assert.deepEqual(usableDice(game, warlord, classes).map((d) => d.ability_id), ["activate_hero_or_hearthguards"]);
+  assert.deepEqual(usableDice(game, own("warriors"), classes).map((d) => d.ability_id), ["activate_warriors"]);
+  // A lone Warlord on an empty, open table, with one enemy figure placed at a chosen distance.
+  const L = 12 * 254;
+  const f = warlord.figures[0];
+  const foe = { ...game.units.find((u) => u.seat_id === "seat-2"), figures: [{ id: "foe", x_q: f.x_q, y_q: 0, radius_q: 125 }] };
+  const at = (edge) => ({ ...game, terrain: [], units: [{ ...warlord, activations_this_turn: 0, fatigue: 0 },
+    { ...foe, figures: [{ ...foe.figures[0], y_q: f.y_q + f.radius_q + 125 + edge }] }] });
+  assert.equal(manoeuvreBlock(at(L + 1), at(L + 1).units[0]), null);
+  assert.match(manoeuvreBlock(at(L), at(L).units[0]), /within L/);
+  assert.match(manoeuvreBlock(at(L + 1), { ...warlord, activations_this_turn: 1 }), /first activation/);
+  assert.match(manoeuvreBlock(at(L + 1), { ...warlord, fatigue: 3 }), /exhausted/);
+  // During the manoeuvre the unit may come to exactly L, never closer (p.19).
+  const far = at(L + 600);
+  const towards = (dy) => [{ x_q: f.x_q, y_q: f.y_q + dy }];
+  assert.equal(moveHint(far, far.units[0], towards(600), false, null, true), null);
+  assert.match(moveHint(far, far.units[0], towards(601), false, null, true), /at least L/);
+  assert.equal(moveHint(far, far.units[0], towards(601)), null);  // an ordinary move may close in
 });

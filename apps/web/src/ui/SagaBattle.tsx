@@ -3,7 +3,9 @@ import type { CSSProperties, PointerEvent } from "react";
 import type { CommandType, FigurePosition, FreeGrant, SagaDie, SagaGame, SagaUnit } from "../protocol.generated";
 import { cohesionLinks, dragFormation, referenceFigure, resetFormation } from "./deploymentDraft";
 import type { Point } from "./deploymentDraft";
-import { activatableUnits, bendVector, faceOf, freeGrants, isMounted, moveHint, payableAbilities } from "./movementDraft";
+import {
+  activatableUnits, bendVector, faceOf, freeGrants, isMounted, manoeuvreBlock, moveHint, payableAbilities, usableDice,
+} from "./movementDraft";
 import type { Turn } from "./movementDraft";
 import { TerrainLayer } from "./TerrainLayer";
 import { casualtyChooser, CombatPanel } from "./CombatPanel";
@@ -53,6 +55,9 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   // ``turn``: the first M stick when a mounted unit splits its L move (p.17).
   const [draft, setDraft] = useState<{ key: string; positions: FigurePosition[]; turn?: Turn | null } | null>(null);
   const [bendingKey, setBendingKey] = useState<string | null>(null);
+  // Conceding takes two deliberate steps: open the confirmation, then type CONCEDE.
+  const [conceding, setConceding] = useState(false);
+  const [concedeText, setConcedeText] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [tool, setTool] = useState<"unit" | "figure">("unit");
   const [zoom, setZoom] = useState(1);
@@ -120,7 +125,13 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const grants = step === "activation" && !pending && !response && selectedUnit && selectedUnit.seat_id === seatId
     ? freeGrants(game, selectedUnit, rulesByProfile) : [];
   const chosenGrant = grants.find((g) => g.rule_id === sel.grant?.rule_id && g.source_unit_id === sel.grant?.source_unit_id) ?? null;
-  const hint = pendingUnit && positions && !charging ? moveHint(game, pendingUnit, positions, reduced, turnLeg) : null;
+  // Clicking one of your units shows what can activate it; the die it would spend defaults to the first that can.
+  const ownSelected = selectedUnit && selectedUnit.seat_id === seatId ? selectedUnit : undefined;
+  const unitDice = ownSelected ? usableDice(game, ownSelected, troopClasses) : [];
+  const spendDie = chosenGrant ? null : unitDice.find((d) => d.id === selectedDie?.id) ?? unitDice[0] ?? null;
+  const manoeuvreWhy = ownSelected ? manoeuvreBlock(game, ownSelected) : null;
+  const hint = pendingUnit && positions && !charging
+    ? moveHint(game, pendingUnit, positions, reduced, turnLeg, pending?.action === "manoeuvre") : null;
   const slowed = !!pendingUnit && !!positions && !turnLeg && moveSlowed(game, pendingUnit.figures, positions, pendingUnit.figures[0].radius_q);
   const allowanceInches = slowed || reduced ? 4 : turnLeg ? 6 : pendingUnit && isMounted(game, pendingUnit) ? 12 : 6;
   // Only an unlimited L move can split into two M moves; charges never do (p.17, R23).
@@ -150,14 +161,32 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
 
   function activate(unit: SagaUnit, action: "move" | "rest" | "manoeuvre") {
     const grant = action === "manoeuvre" ? null : chosenGrant;
-    command("ACTIVATE_UNIT", { unit_id: unit.id, action, die_id: action === "manoeuvre" || grant ? null : selectedDie?.id ?? null, grant });
+    command("ACTIVATE_UNIT", { unit_id: unit.id, action, die_id: action === "manoeuvre" || grant ? null : spendDie?.id ?? null, grant });
+  }
+
+  function unitInfo(unit: SagaUnit) {
+    return `${unitName(unit.id)} · ${unit.figures.length} ${unit.figures.length === 1 ? "figure" : "figures"} · fatigue ${unit.fatigue}`
+      + `${unit.fatigue >= EXHAUSTED ? " (exhausted)" : ""}.`;
+  }
+
+  /** What an activation of ``unit`` would cost or risk, before the player commits (pp.31-32). */
+  function activationNotes(unit: SagaUnit): string[] {
+    const notes: string[] = [];
+    if (unit.fatigue >= EXHAUSTED) notes.push("Exhausted: it can only rest, which removes one fatigue.");
+    else if (unit.move_charge_shoot_this_turn > 0) {
+      notes.push(`Moving, charging, or shooting again this turn will add 1 fatigue after the activation${unit.fatigue + 1 >= EXHAUSTED ? ", leaving it exhausted" : ""}.`);
+    }
+    if (unit.fatigue >= 1) {
+      notes.push(`When it activates, your opponent may spend its fatigue: ${unit.fatigue >= 2 ? "two to cancel the activation, or " : ""}one to limit a move or charge to S.`);
+    }
+    return notes;
   }
 
   function clickUnit(unit: SagaUnit) {
     if (pending || combat || response) return;
     if (sel.aiming && selectedUnit && unit.seat_id !== seatId) {
       command("ACTIVATE_UNIT", {
-        unit_id: selectedUnit.id, action: sel.aiming, die_id: chosenGrant ? null : selectedDie?.id ?? null, target_unit_id: unit.id,
+        unit_id: selectedUnit.id, action: sel.aiming, die_id: chosenGrant ? null : spendDie?.id ?? null, target_unit_id: unit.id,
         grant: chosenGrant,
       });
       select({ aiming: null });
@@ -318,8 +347,6 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
         <div><h2 style={{ margin: 0 }}>{header}</h2><small style={{ color: theme.muted }}>{status}</small></div>
         <div style={{ ...row, justifyContent: "flex-end" }}>
           {turn && !ended && <strong style={{ color: myTurn ? "#6ee7b7" : theme.muted }}>{myTurn ? "Your turn" : `Waiting for ${turn.active_seat_id}`}</strong>}
-          {!ended && seatId && <button style={button()} disabled={!canAct}
-            onClick={() => { if (window.confirm("Concede the game? Your opponent wins.")) command("CONCEDE", {}); }}>Concede</button>}
         </div>
       </div>
       {!ended && <small style={{ color: theme.muted }}>Massacre points so far: {live.map((sc) => `${sc.seat_id} ${sc.points}`).join(" · ")}
@@ -363,32 +390,56 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
       {myTurn && step === "activation" && !pending && !combat && !response && <div style={{ ...card, display: "grid", gap: 8 }}>
         <span>{sel.aiming === "shoot" ? "Click the enemy unit to shoot at. Figures without range or sight do not shoot."
           : sel.aiming === "charge" ? "Click the enemy unit to charge; the server suggests a placement you can adjust."
-          : chosenGrant ? `Free activation from ${GRANT_NAMES[chosenGrant.rule_id]}: move, charge, rest, or shoot.`
-          : selectedDie ? eligible.size ? "Choose a highlighted unit, then move, charge, rest, or shoot."
+          : !selectedUnit ? selectedDie ? eligible.size ? "The highlighted units can use this die. Click one."
           : "That die cannot activate one of your units."
-          : grants.length ? "Use a free activation, or select a die on an Activation ability."
-          : "Select a die on an Activation ability, or select a unit to manoeuvre."}</span>
-        {selectedUnit && selectedUnit.seat_id === seatId && <div style={row}>
-          <strong>{NAMES[selectedUnit.profile_id]} · unit {selectedUnit.id.split("/").at(-1)}</strong>
-          {grants.map((g) => {
-            const chosen = g === chosenGrant;
-            return <button key={g.rule_id} style={button(chosen)} aria-pressed={chosen} disabled={!active}
-              onClick={() => select({ grant: chosen ? null : g, dieId: null, aiming: null })}>
-              Free: {GRANT_NAMES[g.rule_id]}</button>;
-          })}
-          {(eligible.has(selectedUnit.id) || chosenGrant) && <>
-            <button style={button(true)} disabled={!active || selectedUnit.fatigue >= EXHAUSTED} onClick={() => activate(selectedUnit, "move")}>Move</button>
-            <button style={button()} disabled={!active || selectedUnit.activations_this_turn > 0} onClick={() => activate(selectedUnit, "rest")}>Rest</button>
-            <button style={button(sel.aiming === "charge")} disabled={!active || selectedUnit.fatigue >= EXHAUSTED}
-              onClick={() => select({ aiming: sel.aiming === "charge" ? null : "charge" })}>{sel.aiming === "charge" ? "Cancel charge" : "Charge"}</button>
-            {ranged.has(selectedUnit.loadout_id) && <button style={button(sel.aiming === "shoot")} disabled={!active || selectedUnit.fatigue >= EXHAUSTED}
-              onClick={() => select({ aiming: sel.aiming === "shoot" ? null : "shoot" })}>{sel.aiming === "shoot" ? "Cancel shooting" : "Shoot"}</button>}
-          </>}
-          <button style={button()} disabled={!active || selectedUnit.activations_this_turn > 0 || selectedUnit.fatigue >= EXHAUSTED}
-            onClick={() => activate(selectedUnit, "manoeuvre")}>Manoeuvre (free)</button>
+          : "Click one of your units to see how it can activate, or pick a die on your battle board to highlight the units it can activate."
+          : null}</span>
+        {ownSelected && !sel.aiming && <div style={{ display: "grid", gap: 6 }}>
+          <strong>{NAMES[ownSelected.profile_id]} · unit {ownSelected.id.split("/").at(-1)} · {ownSelected.figures.length} {ownSelected.figures.length === 1 ? "figure" : "figures"} · fatigue {ownSelected.fatigue}{ownSelected.fatigue >= EXHAUSTED ? " (exhausted)" : ""}</strong>
+          <small style={{ color: theme.muted }}>{ownSelected.activations_this_turn
+            ? `Activated ${ownSelected.activations_this_turn}× this turn${ownSelected.move_charge_shoot_this_turn ? ` (${ownSelected.move_charge_shoot_this_turn} move, charge, or shot)` : ""}.`
+            : "Not activated yet this turn."}</small>
+          <div style={row}>
+            <span>Activate with:</span>
+            {[...new Set(unitDice.map((d) => d.ability_id))].map((abilityId) => {
+              // Dice on one Activation ability are interchangeable: one choice per ability.
+              const dice = unitDice.filter((d) => d.ability_id === abilityId);
+              const chosen = !!spendDie && spendDie.ability_id === abilityId;
+              const ability = game.battle_board.abilities.find((a) => a.id === abilityId);
+              return <button key={abilityId} style={button(chosen)} aria-pressed={chosen} disabled={!active}
+                onClick={() => select({ dieId: dice[0].id, grant: null })}>
+                {ability?.name}{dice.length > 1 ? ` (${dice.length} dice)` : ""}</button>;
+            })}
+            {grants.map((g) => {
+              const chosen = g === chosenGrant;
+              return <button key={g.rule_id} style={button(chosen)} aria-pressed={chosen} disabled={!active}
+                onClick={() => select({ grant: chosen ? null : g, dieId: null, aiming: null })}>
+                Free: {GRANT_NAMES[g.rule_id]}</button>;
+            })}
+            {!unitDice.length && !grants.length && <span style={{ color: theme.muted }}>no die on your battle board can activate it.</span>}
+          </div>
+          {(spendDie || chosenGrant) && <div style={row}>
+            <button style={button(true)} disabled={!active || ownSelected.fatigue >= EXHAUSTED} onClick={() => activate(ownSelected, "move")}>Move</button>
+            <button style={button()} disabled={!active || ownSelected.activations_this_turn > 0}
+              title={ownSelected.activations_this_turn > 0 ? "Rest must be the unit's first activation this turn." : undefined}
+              onClick={() => activate(ownSelected, "rest")}>Rest</button>
+            <button style={button()} disabled={!active || ownSelected.fatigue >= EXHAUSTED}
+              onClick={() => select({ aiming: "charge" })}>Charge</button>
+            {ranged.has(ownSelected.loadout_id) && <button style={button()} disabled={!active || ownSelected.fatigue >= EXHAUSTED}
+              onClick={() => select({ aiming: "shoot" })}>Shoot</button>}
+          </div>}
+          <div style={row}>
+            <button style={button()} disabled={!active || !!manoeuvreWhy} onClick={() => activate(ownSelected, "manoeuvre")}>Manoeuvre (free)</button>
+            {manoeuvreWhy && <small style={{ color: theme.muted }}>No manoeuvre: {manoeuvreWhy}</small>}
+          </div>
+          {activationNotes(ownSelected).map((note) => <div key={note} role="note" style={{ color: "#fbbf24" }}>⚠ {note}</div>)}
         </div>}
+        {sel.aiming && <div><button style={button()} onClick={() => select({ aiming: null })}>
+          {sel.aiming === "charge" ? "Cancel charge" : "Cancel shooting"}</button></div>}
+        {selectedUnit && !ownSelected && <span>{unitInfo(selectedUnit)}</span>}
         <div><button style={button()} disabled={!active} onClick={() => command("END_TURN", {})}>End turn</button></div>
       </div>}
+      {!myTurn && step === "activation" && selectedUnit && !combat && <div style={card}>{unitInfo(selectedUnit)}</div>}
       {response && responseUnit && <div style={{ ...card, display: "grid", gap: 8 }}>
         <span>{unitName(response.unit_id)} activates to {RESPONSE_ACTIONS[response.action]}
           {response.target_unit_id ? ` ${unitName(response.target_unit_id)}` : ""} with {responseUnit.fatigue} fatigue. {myTurn
@@ -510,6 +561,20 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
           {unit.activations_this_turn > 0 ? ` · activated ${unit.activations_this_turn}× this turn` : ""}
         </button>)}
       </div>
+      {!ended && seatId && <div style={{ ...row, justifyContent: "flex-end" }}>
+        {!conceding ? <button style={{ ...button(), fontSize: 12, opacity: 0.75 }} disabled={!canAct} onClick={() => setConceding(true)}>Concede…</button>
+          : <div role="dialog" aria-label="Concede the game" style={{ ...card, border: "1px solid #fb7185", display: "grid", gap: 8, maxWidth: 460 }}>
+            <strong>Concede the game?</strong>
+            <span>Your opponent wins at once and the game ends. This cannot be undone. Type CONCEDE to confirm.</span>
+            <input aria-label="Type CONCEDE to confirm" value={concedeText} autoComplete="off" onChange={(e) => setConcedeText(e.target.value)}
+              style={{ background: theme.inputBg, color: theme.text, border: `1px solid ${theme.border}`, borderRadius: 6, padding: "6px 8px" }} />
+            <div style={row}>
+              <button style={button(true)} onClick={() => { setConceding(false); setConcedeText(""); }}>Keep playing</button>
+              <button style={{ ...button(), background: "#7f1d1d", borderColor: "#fb7185", color: "#fff" }}
+                disabled={!canAct || concedeText.trim().toUpperCase() !== "CONCEDE"} onClick={() => command("CONCEDE", {})}>Concede the game</button>
+            </div>
+          </div>}
+      </div>}
     </section>
   );
 }

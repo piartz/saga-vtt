@@ -38,7 +38,7 @@ export function terrainPositionHint(
   return null;
 }
 
-function segmentDistance2(p: FigurePosition, a: FigurePosition, b: FigurePosition): number {
+export function segmentDistance2(p: FigurePosition, a: FigurePosition, b: FigurePosition): number {
   const dx = b.x_q - a.x_q;
   const dy = b.y_q - a.y_q;
   const length2 = dx * dx + dy * dy;

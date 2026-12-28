@@ -1,7 +1,7 @@
 // Local move previews only. The server validates paths, gaps, and the final formation on Move.
 import type { FigurePosition, FreeGrant, SagaDie, SagaGame, SagaUnit } from "../protocol.generated";
 import { cohesionLinks, inReach, referenceFigure } from "./deploymentDraft";
-import { moveSlowed } from "./terrainDraft";
+import { moveSlowed, segmentDistance2 } from "./terrainDraft";
 
 export type Face = "normal" | "uncommon" | "rare";
 
@@ -40,6 +40,24 @@ export function freeGrants(game: SagaGame, unit: SagaUnit, rulesByProfile: Recor
   return grants;
 }
 
+/** Placed dice of the unit's seat whose Activation ability may activate it, in die order. */
+export function usableDice(game: SagaGame, unit: SagaUnit, troopClasses: Record<string, string>): SagaDie[] {
+  return game.dice.filter((d) => d.seat_id === unit.seat_id && d.state === "placed" && game.battle_board.abilities.some((a) =>
+    a.id === d.ability_id && a.timings.includes("activation") && a.troop_classes.includes(troopClasses[unit.profile_id])));
+}
+
+/** Why the unit cannot manoeuvre now (p.19), or null: first activation, open terrain, further than L from the enemy. */
+export function manoeuvreBlock(game: SagaGame, unit: SagaUnit): string | null {
+  if (unit.fatigue >= EXHAUSTED) return "An exhausted unit can only rest.";
+  if (unit.activations_this_turn > 0) return "Only as the unit's first activation this turn.";
+  const radius = unit.figures[0]?.radius_q ?? game.board.foot_radius_q;
+  if (moveSlowed(game, unit.figures, unit.figures, radius)) return "It must start in open terrain.";
+  const reach = 12 * game.board.q_per_inch;
+  const near = game.units.some((other) => other.seat_id !== unit.seat_id && other.figures.some((g) =>
+    unit.figures.some((f) => inReach(f, g, reach + f.radius_q + g.radius_q))));
+  return near ? "A figure is within L of the enemy." : null;
+}
+
 /** Units of the seat that the die's Activation ability may activate (troop class by profile id). */
 export function activatableUnits(
   game: SagaGame, die: SagaDie | undefined, seatId: string | null, troopClasses: Record<string, string>,
@@ -72,11 +90,22 @@ export function bendVector(dx: number, dy: number, m: number): Turn | null {
 
 /** ``turn``: the unit splits its L move into a full M along ``turn``, then up to M (p.17). */
 export function moveHint(
-  game: SagaGame, unit: SagaUnit, ends: FigurePosition[], reduced = false, turn: Turn | null = null,
+  game: SagaGame, unit: SagaUnit, ends: FigurePosition[], reduced = false, turn: Turn | null = null, manoeuvre = false,
 ): string | null {
   const b = game.board;
   const mounted = isMounted(game, unit);
   const radius = unit.figures[0]?.radius_q ?? b.foot_radius_q;
+  if (manoeuvre) {
+    // During a manoeuvre every figure stays at least L from every enemy figure (p.19).
+    const legs = unit.figures.flatMap((f, i) => {
+      const via = turn ? { x_q: f.x_q + turn.dx, y_q: f.y_q + turn.dy } : null;
+      return via ? [[f, via], [via, ends[i]]] : [[f, ends[i]]];
+    });
+    const reach = 12 * b.q_per_inch;
+    const close = game.units.some((other) => other.seat_id !== unit.seat_id && other.figures.some((g) =>
+      legs.some(([a, z]) => segmentDistance2(g, a, z) < (reach + radius + g.radius_q) ** 2)));
+    if (close) return "A manoeuvre must stay at least L from every enemy figure.";
+  }
   if (turn) {
     const vias = unit.figures.map((f) => ({ x_q: f.x_q + turn.dx, y_q: f.y_q + turn.dy }));
     if (!mounted) return "Only a unit that moves L can split its move into two M moves.";
