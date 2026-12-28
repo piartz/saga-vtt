@@ -7,6 +7,7 @@ const urls = new Map();
 const DEPENDENCIES = {
   sagaView: ["scoring"],
   movementDraft: ["deploymentDraft", "terrainDraft"],
+  diceDraft: ["movementDraft"],
 };
 
 export async function moduleUrl(name) {

@@ -41,6 +41,7 @@ TURN_COMMANDS = frozenset(
     {
         "ROLL_SAGA_DICE",
         "PLACE_SAGA_DIE",
+        "PLACE_SAGA_DICE",
         "TRIGGER_ORDERS_ABILITY",
         "END_ORDERS",
         "ACTIVATE_UNIT",
@@ -74,6 +75,7 @@ TURN_EVENTS = frozenset(
 STEP_OF_COMMAND = {
     "ROLL_SAGA_DICE": "roll",
     "PLACE_SAGA_DIE": "orders",
+    "PLACE_SAGA_DICE": "orders",
     "TRIGGER_ORDERS_ABILITY": "orders",
     "END_ORDERS": "orders",
     "ACTIVATE_UNIT": "activation",
@@ -178,6 +180,7 @@ def decide_turn(pack: Pack, state: SagaState, command: Any) -> Decision:
     handlers = {
         "ROLL_SAGA_DICE": _roll,
         "PLACE_SAGA_DIE": _place,
+        "PLACE_SAGA_DICE": _place_many,
         "TRIGGER_ORDERS_ABILITY": _trigger,
         "END_ORDERS": _end_orders,
         "ACTIVATE_UNIT": _activate,
@@ -212,25 +215,39 @@ def _roll(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision:
     return Plan(tuple(events), draws=(DrawRequest(ROLL_PURPOSE, 6, count),))
 
 
-def _place(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision:
-    die = _own_die(state, seat, payload["die_id"], "inactive")
+def _placed(pack: Pack, state: SagaState, seat: str, placement: Any) -> DomainEvent | Rejection:
+    die = _own_die(state, seat, placement["die_id"], "inactive")
     if die is None:
         return Rejection("invalid_die", "Only dice you rolled this Orders phase can be placed.")
-    ability = _ability(pack, payload["ability_id"])
+    ability = _ability(pack, placement["ability_id"])
     if ability is None:
         return Rejection("unknown_ability", "That ability is not on your battle board.")
     assert die["value"] is not None
     if not ability.payable_with((pack.battle_board.face(die["value"]),)):
-        return Rejection("wrong_face", f"That die cannot pay for {ability.name}.")
-    return Plan(
-        (
-            DomainEvent(
-                "SAGA_DIE_PLACED",
-                {"seat_id": seat, "die_id": die["id"], "ability_id": ability.id},
-                seat,
-            ),
-        )
+        return Rejection("wrong_face", f"Die {die_number(die['id'])} cannot pay for {ability.name}.")
+    return DomainEvent(
+        "SAGA_DIE_PLACED", {"seat_id": seat, "die_id": die["id"], "ability_id": ability.id}, seat
     )
+
+
+def _place(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision:
+    placed = _placed(pack, state, seat, payload)
+    return placed if isinstance(placed, Rejection) else Plan((placed,))
+
+
+def _place_many(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision:
+    """A confirmed placement draft: every die is placed, or none is."""
+    placements = list(payload["placements"])
+    ids = [p["die_id"] for p in placements]
+    if len(set(ids)) != len(ids):
+        return Rejection("invalid_die", "Each die can only be placed once.")
+    events = []
+    for placement in placements:
+        placed = _placed(pack, state, seat, placement)
+        if isinstance(placed, Rejection):
+            return placed
+        events.append(placed)
+    return Plan(tuple(events))
 
 
 def _trigger(pack: Pack, state: SagaState, seat: str, payload: Any) -> Decision:

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, PointerEvent } from "react";
+import type { CSSProperties, DragEvent, PointerEvent } from "react";
 import type { CommandType, FigurePosition, FreeGrant, SagaDie, SagaGame, SagaUnit } from "../protocol.generated";
 import { cohesionLinks, dragFormation, referenceFigure, resetFormation } from "./deploymentDraft";
 import type { Point } from "./deploymentDraft";
@@ -10,6 +10,8 @@ import type { Turn } from "./movementDraft";
 import { TerrainLayer } from "./TerrainLayer";
 import { casualtyChooser, CombatPanel } from "./CombatPanel";
 import { guardRoom, ownLosses } from "./casualties";
+import { draftCommand, liveDraft, placeInDraft } from "./diceDraft";
+import type { Placements } from "./diceDraft";
 import { massacrePoints, TURN_LIMIT } from "./scoring";
 import { moveSlowed } from "./terrainDraft";
 
@@ -55,6 +57,10 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   // ``turn``: the first M stick when a mounted unit splits its L move (p.17).
   const [draft, setDraft] = useState<{ key: string; positions: FigurePosition[]; turn?: Turn | null } | null>(null);
   const [bendingKey, setBendingKey] = useState<string | null>(null);
+  // Dice placement is a local draft until confirmed (drag and drop, or click a die then an ability).
+  const [dicePlan, setDicePlan] = useState<{ key: string; placements: Placements } | null>(null);
+  const [draggingDie, setDraggingDie] = useState<string | null>(null);
+  const [placeError, setPlaceError] = useState<string | null>(null);
   // Conceding takes two deliberate steps: open the confirmation, then type CONCEDE.
   const [conceding, setConceding] = useState(false);
   const [concedeText, setConcedeText] = useState("");
@@ -113,6 +119,10 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
   const vias = turnLeg && pendingUnit ? pendingUnit.figures.map((f) => ({ x_q: f.x_q + turnLeg.dx, y_q: f.y_q + turnLeg.dy })) : null;
 
   const ownDice = game.dice.filter((d) => d.seat_id === seatId);
+  // The draft belongs to this Orders step and these rolled dice; new rolls start a new one.
+  const planKey = `${turn?.number}:${step}:${ownDice.filter((d) => d.state === "inactive").map((d) => d.id).join(",")}`;
+  const placements = dicePlan && dicePlan.key === planKey ? liveDraft(game, seatId, dicePlan.placements) : {};
+  const draftCount = Object.keys(placements).length;
   const availableCount = ownDice.filter((d) => d.state === "available").length;
   // A die spent by an activation (even a cancelled one) is back among the available dice: no longer selected.
   const selectedDie = game.dice.find((d) => d.id === sel.dieId && d.state !== "available");
@@ -153,11 +163,42 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
     }
   }
 
-  function clickAbility(abilityId: string) {
-    if (active && step === "orders" && selectedDie?.state === "inactive" && payable.includes(abilityId)) {
-      command("PLACE_SAGA_DIE", { die_id: selectedDie.id, ability_id: abilityId });
+  function putDie(dieId: string, abilityId: string | null) {
+    const next = placeInDraft(game, seatId, placements, dieId, abilityId);
+    if (typeof next === "string") {
+      setPlaceError(next);
+      return;
     }
+    setDicePlan({ key: planKey, placements: next });
+    setPlaceError(null);
+    select({ dieId: null });
   }
+
+  function clickAbility(abilityId: string) {
+    if (active && step === "orders" && selectedDie?.state === "inactive") putDie(selectedDie.id, abilityId);
+  }
+
+  const canDrag = (die: SagaDie) => active && step === "orders" && die.seat_id === seatId && die.state === "inactive";
+  const dragProps = (die: SagaDie) => canDrag(die) ? {
+    draggable: true,
+    onDragStart: (e: DragEvent) => { e.dataTransfer.setData("text/plain", die.id); e.dataTransfer.effectAllowed = "move"; setDraggingDie(die.id); },
+    onDragEnd: () => setDraggingDie(null),
+  } : {};
+  const dragged = game.dice.find((d) => d.id === draggingDie);
+  const dropProps = (abilityId: string | null) => ({
+    onDragOver: (e: DragEvent) => {
+      if (dragged && (abilityId === null ? !!placements[dragged.id] : payableAbilities(game, dragged).includes(abilityId))) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      }
+    },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      const id = e.dataTransfer.getData("text/plain") || draggingDie;
+      if (id) putDie(id, abilityId);
+      setDraggingDie(null);
+    },
+  });
 
   function activate(unit: SagaUnit, action: "move" | "rest" | "manoeuvre") {
     const grant = action === "manoeuvre" ? null : chosenGrant;
@@ -286,46 +327,60 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
-  function dieChip(die: SagaDie) {
+  function dieChip(die: SagaDie, draft = false) {
     const face = faceOf(game, die);
     const chosen = sel.dieId === die.id;
     const reclaiming = sel.reclaim.includes(die.id);
     const own = die.seat_id === seatId;
     return <button key={die.id} onClick={(e) => { e.stopPropagation(); clickDie(die); }} disabled={!own || !active}
-      title={`Die ${dieNumber(die)}: ${die.value ?? "-"} (${face ?? "not rolled"})${reclaiming ? " · taking back" : ""}`}
-      style={{ width: 38, height: 38, borderRadius: 7, fontWeight: 700, cursor: own && active ? "pointer" : "default",
-        background: face ? FACE_COLORS[face] : theme.surface, color: "#101827", opacity: reclaiming ? 0.4 : 1,
-        border: `3px solid ${chosen ? "#6ee7b7" : reclaiming ? "#fb7185" : "transparent"}` }}>
+      {...dragProps(die)}
+      title={`Die ${dieNumber(die)}: ${die.value ?? "-"} (${face ?? "not rolled"})${reclaiming ? " · taking back" : ""}${draft ? " · not confirmed yet" : ""}`}
+      style={{ width: 38, height: 38, borderRadius: 7, fontWeight: 700, cursor: canDrag(die) ? "grab" : own && active ? "pointer" : "default",
+        background: face ? FACE_COLORS[face] : theme.surface, color: "#101827", opacity: reclaiming || draggingDie === die.id ? 0.4 : 1,
+        border: `3px ${draft ? "dashed" : "solid"} ${chosen ? "#6ee7b7" : reclaiming ? "#fb7185" : draft ? "#101827" : "transparent"}` }}>
       {die.value}<span style={{ fontSize: 10 }}>{face ? FACE_MARKS[face] : ""}</span>
     </button>;
   }
 
   function boardColumn(seat: string) {
     const own = seat === seatId;
-    const inactive = game.dice.filter((d) => d.seat_id === seat && d.state === "inactive").sort((x, y) => dieNumber(x) - dieNumber(y));
+    const inactive = game.dice.filter((d) => d.seat_id === seat && d.state === "inactive" && !(own && placements[d.id]))
+      .sort((x, y) => dieNumber(x) - dieNumber(y));
     const available = game.dice.filter((d) => d.seat_id === seat && d.state === "available").length;
     return <div key={seat} style={{ display: "grid", gap: 8, flex: "1 1 320px" }}>
       <strong style={{ color: SEAT_COLORS[seat] }}>{own ? "Your battle board" : `${seat} battle board`}</strong>
       {game.battle_board.abilities.map((a) => {
         const dice = game.dice.filter((d) => d.seat_id === seat && d.state === "placed" && d.ability_id === a.id)
           .sort((x, y) => dieNumber(x) - dieNumber(y));
-        const target = own && active && step === "orders" && payable.includes(a.id);
-        return <div key={a.id} onClick={() => clickAbility(a.id)} role={target ? "button" : undefined}
-          style={{ ...card, cursor: target ? "pointer" : "default", border: `1px solid ${target ? "#6ee7b7" : theme.border}` }}>
+        const drafted = own ? game.dice.filter((d) => placements[d.id] === a.id).sort((x, y) => dieNumber(x) - dieNumber(y)) : [];
+        const target = own && active && step === "orders"
+          && (payable.includes(a.id) || (!!dragged && payableAbilities(game, dragged).includes(a.id)));
+        return <div key={a.id} onClick={() => clickAbility(a.id)} role={target ? "button" : undefined} aria-label={own ? `Ability ${a.name}` : undefined}
+          {...(own ? dropProps(a.id) : {})}
+          style={{ ...card, cursor: target ? "pointer" : "default", border: `1px ${dragged && target ? "dashed" : "solid"} ${target ? "#6ee7b7" : theme.border}` }}>
           <div style={{ ...row, justifyContent: "space-between" }}>
             <strong>{a.name}</strong>
             <small style={{ color: theme.muted }}>{a.timings.join(" · ")} · {a.costs.map((c) => c.join("+")).join(" / ")}</small>
           </div>
-          {dice.length > 0 && <div style={{ ...row, marginTop: 6 }}>{dice.map(dieChip)}</div>}
+          {dice.length + drafted.length > 0 && <div style={{ ...row, marginTop: 6 }}>
+            {dice.map((d) => dieChip(d))}{drafted.map((d) => dieChip(d, true))}</div>}
         </div>;
       })}
-      <div style={row}>
+      <div style={{ ...row, padding: 6, borderRadius: 8, border: `1px dashed ${own && dragged && placements[dragged.id] ? "#6ee7b7" : "transparent"}` }}
+        aria-label={own ? "Rolled dice" : undefined} {...(own ? dropProps(null) : {})}
+        onClick={() => { if (own && selectedDie && placements[selectedDie.id]) putDie(selectedDie.id, null); }}>
         <span style={{ color: theme.muted }}>Rolled, not placed:</span>
-        {inactive.length ? inactive.map(dieChip) : <span style={{ color: theme.muted }}>none</span>}
+        {inactive.length ? inactive.map((d) => dieChip(d)) : <span style={{ color: theme.muted }}>none</span>}
         <span style={{ color: theme.muted }}>· {available} available</span>
       </div>
     </div>;
   }
+
+  // During your Orders the battle boards come before the battlefield, next to the placement controls.
+  const ordersFirst = myTurn && (step === "roll" || step === "orders");
+  const boards = <div style={{ ...row, alignItems: "flex-start" }}>
+    {[...new Set(game.dice.map((d) => d.seat_id))].sort((x, y) => (x === seatId ? -1 : y === seatId ? 1 : x.localeCompare(y))).map(boardColumn)}
+  </div>;
 
   const header = ended ? "Game over" : !turn ? "Battle" : turn.number === 0 ? "Pregame SAGA dice"
     : `Turn ${turn.number} of ${TURN_LIMIT} · round ${Math.ceil(turn.number / 2)} · ${step === "activation" ? "Activation" : "Orders"}`;
@@ -375,17 +430,26 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
           Roll {toRoll} {toRoll === 1 ? "die" : "dice"}
         </button>
       </div>}
-      {turn && myTurn && step === "orders" && <div style={{ ...card, ...row, justifyContent: "space-between" }}>
-        <span>{selectedDie?.state === "inactive" ? "Click a highlighted ability to place the die."
-          : selectedAbility?.timings.includes("orders") && turn.number > 0 ? `Trigger ${selectedAbility.name}?`
-            : "Select a rolled die, then the ability to place it on."}</span>
+      {turn && myTurn && step === "orders" && <div style={{ ...card, display: "grid", gap: 8 }}>
+        <span>{selectedDie?.state === "inactive" ? placements[selectedDie.id]
+          ? "Click another ability to move the die, or the rolled dice to take it back."
+          : "Click a highlighted ability to put the die there."
+          : selectedAbility?.timings.includes("orders") && selectedDie?.state === "placed" && turn.number > 0 ? `Trigger ${selectedAbility.name}?`
+          : "Drag your rolled dice onto abilities (or click a die, then an ability). Rearrange them freely: nothing is placed until you confirm."}</span>
         <div style={row}>
+          <button style={button(draftCount > 0)} disabled={!active || draftCount === 0}
+            onClick={() => command("PLACE_SAGA_DICE", draftCommand(placements))}>
+            Confirm placement{draftCount ? ` (${draftCount} ${draftCount === 1 ? "die" : "dice"})` : ""}</button>
+          {draftCount > 0 && <button style={button()} onClick={() => setDicePlan(null)}>Clear draft</button>}
           {selectedDie?.state === "placed" && selectedAbility?.timings.includes("orders") && turn.number > 0 &&
-            <button style={button(true)} disabled={!active} onClick={() => command("TRIGGER_ORDERS_ABILITY", { die_id: selectedDie.id })}>
+            <button style={button(true)} disabled={!active || draftCount > 0} onClick={() => command("TRIGGER_ORDERS_ABILITY", { die_id: selectedDie.id })}>
               Trigger {selectedAbility.name}</button>}
-          <button style={button()} disabled={!active} onClick={() => command("END_ORDERS", {})}>
+          <button style={button()} disabled={!active || draftCount > 0}
+            title={draftCount > 0 ? "Confirm or clear your dice placement first." : undefined}
+            onClick={() => command("END_ORDERS", {})}>
             {turn.number === 0 ? "Finish pregame placement" : "End Orders"}</button>
         </div>
+        {placeError && <div role="alert" style={{ color: "#fda4af" }}>{placeError}</div>}
       </div>}
       {myTurn && step === "activation" && !pending && !combat && !response && <div style={{ ...card, display: "grid", gap: 8 }}>
         <span>{sel.aiming === "shoot" ? "Click the enemy unit to shoot at. Figures without range or sight do not shoot."
@@ -480,6 +544,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
         casualtyIds={casualtyIds} pickCasualties={(ids) => choose({ ids })} unitName={unitName}
         ownCount={ownCount} resilience={resilience} setResilience={setResilience} guardIds={guardIds} />
 
+      {ordersFirst && boards}
       <div style={row}>
         <span style={{ color: theme.muted, fontSize: 12 }}>Grid: S (4 inches) · blue: seat-1 · orange: seat-2 · numbers: fatigue</span>
         <button style={button()} aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom(Math.max(1, zoom - 0.5))}>−</button>
@@ -548,9 +613,7 @@ export function SagaBattle({ game, seatId, canAct, apiBaseUrl, theme, lastError,
         </svg>
       </div>
 
-      <div style={{ ...row, alignItems: "flex-start" }}>
-        {[...new Set(game.dice.map((d) => d.seat_id))].sort((x, y) => (x === seatId ? -1 : y === seatId ? 1 : x.localeCompare(y))).map(boardColumn)}
-      </div>
+      {!ordersFirst && boards}
 
       <div style={{ display: "grid", gap: 6 }}>
         <strong>Units</strong>

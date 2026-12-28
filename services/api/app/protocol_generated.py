@@ -7,7 +7,7 @@ Run 'poetry run python tools/generate_types.py' to regenerate
 
 from typing import Any, Dict, List, Literal, NotRequired, TypedDict
 
-PROTOCOL_VERSION = 14
+PROTOCOL_VERSION = 15
 
 ActivationType = Literal["move", "charge", "shoot", "rest"]
 Phase = Literal["lobby", "running"]
@@ -452,6 +452,9 @@ class PLACE_SAGA_DIEPayload(TypedDict):
     die_id: str
     ability_id: str
 
+class PLACE_SAGA_DICEPayload(TypedDict):
+    placements: List[Dict[str, Any]]
+
 class TRIGGER_ORDERS_ABILITYPayload(TypedDict):
     die_id: str
 
@@ -496,7 +499,7 @@ class MOVE_UNITPayload(TypedDict):
 class RESYNCPayload(TypedDict):
     after_position: NotRequired[int]
 
-CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "CONCEDE", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "CLOSE_RANKS", "RESPOND_TO_ACTIVATION", "CHARGE_UNIT", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
+CommandType = Literal["PING", "MOVE_TOKEN", "ACTIVATE_TOKEN", "START_GAME", "CHOOSE_TURN_ORDER", "END_TURN", "REQUEST_UNDO", "RESPOND_UNDO_REQUEST", "ROLL_DICE", "CLAIM_SEAT", "RESUME_SEAT", "ROLL_FIRST_PLAYER", "DECLARE_UNIT_COUNT", "REPOSITION_DEPLOYMENT_UNIT", "RETURN_DEPLOYMENT_UNIT", "FINISH_DEPLOYMENT", "DEPLOY_UNIT", "SUBMIT_RECRUITMENT", "PLACE_TERRAIN", "MOVE_TERRAIN", "DECLINE_TERRAIN", "CONCEDE", "ROLL_SAGA_DICE", "PLACE_SAGA_DIE", "PLACE_SAGA_DICE", "TRIGGER_ORDERS_ABILITY", "END_ORDERS", "ACTIVATE_UNIT", "TRIGGER_COMBAT_ABILITY", "USE_ENEMY_FATIGUE", "CLOSE_RANKS", "RESPOND_TO_ACTIVATION", "CHARGE_UNIT", "PASS_COMBAT", "REMOVE_CASUALTIES", "MOVE_UNIT", "RESYNC"]
 
 
 # Event Payloads
@@ -821,7 +824,7 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
     "$id": "https://saga-vtt.dev/schemas/protocol.json",
     "title": "Saga VTT Protocol Schema",
     "description": "Single source of truth for all WebSocket commands and events",
-    "protocol_version": 14,
+    "protocol_version": 15,
     "definitions": {
         "ActivationType": {
             "type": "string",
@@ -3246,6 +3249,39 @@ PROTOCOL_SCHEMA: Dict[str, Any] = {
                     },
                     "ability_id": {
                         "type": "string"
+                    }
+                },
+                "additionalProperties": False
+            }
+        },
+        "PLACE_SAGA_DICE": {
+            "payload": {
+                "type": "object",
+                "description": "Place several rolled dice at once, all or none: the confirmed result of a drag-and-drop placement draft.",
+                "required": [
+                    "placements"
+                ],
+                "properties": {
+                    "placements": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 8,
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "die_id",
+                                "ability_id"
+                            ],
+                            "properties": {
+                                "die_id": {
+                                    "type": "string"
+                                },
+                                "ability_id": {
+                                    "type": "string"
+                                }
+                            },
+                            "additionalProperties": False
+                        }
                     }
                 },
                 "additionalProperties": False
