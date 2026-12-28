@@ -889,7 +889,8 @@
             "y_q": 4177
           }
         ],
-        "unit_id": "seat-1/unit/2"
+        "unit_id": "seat-1/unit/2",
+        "vias": []
       }
     },
     {

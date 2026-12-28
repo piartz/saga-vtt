@@ -857,7 +857,8 @@
             "y_q": 3023
           }
         ],
-        "unit_id": "seat-1/unit/1"
+        "unit_id": "seat-1/unit/1",
+        "vias": []
       }
     },
     {
@@ -900,7 +901,8 @@
             "y_q": 3123
           }
         ],
-        "unit_id": "seat-1/unit/1"
+        "unit_id": "seat-1/unit/1",
+        "vias": []
       }
     },
     {

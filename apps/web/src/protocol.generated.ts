@@ -5,7 +5,7 @@
  * Run 'pnpm generate-types' to regenerate
  */
 
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 
 export type ActivationType = "move" | "charge" | "shoot" | "rest";
 
@@ -558,6 +558,7 @@ export type REMOVE_CASUALTIESPayload = {
 
 export type MOVE_UNITPayload = {
   figures: FigureMove[];
+  vias?: FigureMove[];
 };
 
 export type RESYNCPayload = {
@@ -944,6 +945,7 @@ export type UNIT_ACTIVATEDPayload = {
 export type UNIT_MOVEDPayload = {
   unit_id: string;
   figures: FigureMove[];
+  vias: FigureMove[];
 };
 
 export type FATIGUE_CHANGEDPayload = {

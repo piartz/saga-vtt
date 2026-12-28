@@ -4,7 +4,7 @@ import test from "node:test";
 import { load } from "./load.mjs";
 
 const { deriveSagaView } = await load("sagaView");
-const { activatableUnits, moveHint, payableAbilities } = await load("movementDraft");
+const { activatableUnits, bendVector, moveHint, payableAbilities } = await load("movementDraft");
 const { catalogProblem, moveSlowed, terrainPositionHint } = await load("terrainDraft");
 const fixture = JSON.parse(await readFile(new URL("./fixtures/battle.json", import.meta.url), "utf8"));
 const index = (type, from = 0) => fixture.events.findIndex((e, i) => i >= from && e.type === type);
@@ -112,4 +112,26 @@ test("terrain events build the same table as the server snapshot", () => {
   const deployment = fixture.events.filter((e) => e.type.startsWith("TERRAIN_"));
   assert.equal(deployment.length, 0, "the battle fixture starts after terrain setup");
   assert.deepEqual(fixture.initial.payload.game.terrain, fixture.final.payload.game.terrain);
+});
+
+test("a mounted move can turn after a full M, then go up to M more", () => {
+  const game = fixture.final.payload.game;
+  const m = 6 * 254;
+  // The first stick is an integer vector a full M long, within one quantum, in any direction.
+  for (const [dx, dy] of [[1, 0], [3, 4], [1, 1], [-7, 2], [123, -457], [0, -1]]) {
+    const leg = bendVector(dx, dy, m);
+    const length2 = leg.dx ** 2 + leg.dy ** 2;
+    assert.ok(length2 <= m * m && length2 >= (m - 1) ** 2, `${dx},${dy}`);
+    assert.ok(leg.dx * dx + leg.dy * dy > 0);
+  }
+  assert.equal(bendVector(0, 0, m), null);
+  const rider = game.units.find((u) => u.seat_id === "seat-2" && u.profile_id === "warlord");
+  const f = rider.figures[0];
+  const turn = { dx: m, dy: 0 };
+  assert.equal(moveHint(game, rider, [{ x_q: f.x_q + m, y_q: f.y_q - m }], false, turn), null);
+  assert.match(moveHint(game, rider, [{ x_q: f.x_q + m, y_q: f.y_q - m - 1 }], false, turn), /After turning/);
+  assert.match(moveHint(game, rider, [{ x_q: f.x_q + m, y_q: f.y_q - m }], true, turn), /limited to S/);
+  const foot = game.units.find((u) => u.seat_id === "seat-1" && u.profile_id === "warlord");
+  const g = foot.figures[0];
+  assert.match(moveHint(game, foot, [{ x_q: g.x_q + m, y_q: g.y_q + 100 }], false, turn), /moves L/);
 });

@@ -854,7 +854,8 @@
             "y_q": 1600
           }
         ],
-        "unit_id": "seat-1/unit/1"
+        "unit_id": "seat-1/unit/1",
+        "vias": []
       }
     },
     {
@@ -897,7 +898,8 @@
             "y_q": 1700
           }
         ],
-        "unit_id": "seat-1/unit/1"
+        "unit_id": "seat-1/unit/1",
+        "vias": []
       }
     },
     {
@@ -990,7 +992,8 @@
             "y_q": 2716
           }
         ],
-        "unit_id": "seat-1/unit/1"
+        "unit_id": "seat-1/unit/1",
+        "vias": []
       }
     },
     {
@@ -1071,7 +1074,8 @@
             "y_q": 4240
           }
         ],
-        "unit_id": "seat-1/unit/1"
+        "unit_id": "seat-1/unit/1",
+        "vias": []
       }
     },
     {
