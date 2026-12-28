@@ -905,3 +905,45 @@ def test_a_mounted_unit_splits_its_move_through_the_engine() -> None:
     assert schema_error(dict(moved_event.payload), schema, "UNIT_MOVED") is None
     after = unit(engine, "seat-2", "warlord")["figures"][0]
     assert (after["x_q"], after["y_q"]) == (end["x_q"], end["y_q"])
+
+
+def test_a_placement_draft_is_confirmed_all_or_nothing() -> None:
+    engine, rng = battle_engine()
+    finish_pregame(engine, rng)
+    rng.push(1, 4, 6, 6)  # normal, uncommon, rare, rare
+    play(engine, "ROLL_SAGA_DICE", {"reclaim_die_ids": []})
+    hero, warriors, pool = "activate_hero_or_hearthguards", "activate_warriors", "activation_pool"
+    draft = [
+        {"die_id": "seat-1/die/1", "ability_id": hero},
+        {"die_id": "seat-1/die/3", "ability_id": pool},
+        {"die_id": "seat-1/die/4", "ability_id": warriors},
+    ]
+    # One die that cannot pay, a die placed twice, or a die not rolled: nothing is placed.
+    wrong = [*draft[:2], {"die_id": "seat-1/die/2", "ability_id": pool}]
+    refused(engine, "PLACE_SAGA_DICE", {"placements": wrong}, "wrong_face")
+    refused(engine, "PLACE_SAGA_DICE", {"placements": [draft[0], draft[0]]}, "invalid_die")
+    stray = [{"die_id": "seat-1/die/7", "ability_id": hero}]
+    refused(engine, "PLACE_SAGA_DICE", {"placements": stray}, "invalid_die")
+    refused(
+        engine,
+        "PLACE_SAGA_DICE",
+        {"placements": [{"die_id": "x", "ability_id": hero}]},
+        "invalid_die",
+    )
+    refused(engine, "PLACE_SAGA_DICE", {"placements": draft}, "not_your_turn", "seat-2")
+    before = engine.head.position
+    assert isinstance(play(engine, "PLACE_SAGA_DICE", {"placements": draft}), Accepted)
+    events = [e.event for e in engine.store_events(before)]
+    assert [(e.type, e.payload["die_id"], e.payload["ability_id"]) for e in events] == [
+        ("SAGA_DIE_PLACED", p["die_id"], p["ability_id"]) for p in draft
+    ]
+    assert [die(engine, "seat-1", n)["state"] for n in (1, 2, 3, 4)] == [
+        "placed",
+        "inactive",
+        "placed",
+        "placed",
+    ]
+    # Placed dice stay placed: the next draft only takes dice still rolled.
+    refused(engine, "PLACE_SAGA_DICE", {"placements": draft[:1]}, "invalid_die")
+    play(engine, "END_ORDERS")
+    refused(engine, "PLACE_SAGA_DICE", {"placements": draft[:1]}, "wrong_step")

@@ -3,7 +3,7 @@
   "$id": "https://saga-vtt.dev/schemas/protocol.json",
   "title": "Saga VTT Protocol Schema",
   "description": "Single source of truth for all WebSocket commands and events",
-  "protocol_version": 14,
+  "protocol_version": 15,
 
   "definitions": {
     "ActivationType": {
@@ -1188,6 +1188,26 @@
         "properties": {
           "die_id": {"type": "string"},
           "ability_id": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "PLACE_SAGA_DICE": {
+      "payload": {
+        "type": "object",
+        "description": "Place several rolled dice at once, all or none: the confirmed result of a drag-and-drop placement draft.",
+        "required": ["placements"],
+        "properties": {
+          "placements": {
+            "type": "array", "minItems": 1, "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": ["die_id", "ability_id"],
+              "properties": {"die_id": {"type": "string"}, "ability_id": {"type": "string"}},
+              "additionalProperties": false
+            }
+          }
         },
         "additionalProperties": false
       }
